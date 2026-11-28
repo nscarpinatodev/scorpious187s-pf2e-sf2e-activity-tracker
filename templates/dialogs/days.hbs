@@ -1,0 +1,21 @@
+<div class="pf2e-activity-manager pf2eam-dialog">
+  <p class="pf2eam-hint">{{hint}}</p>
+  <div class="form-group">
+    <label for="pf2eam-days">{{localize "PF2EAM.Downtime.days"}}</label>
+    <div class="form-fields"><input id="pf2eam-days" type="number" name="days" min="1" max="365" step="1" value="{{days}}" required autofocus></div>
+  </div>
+  {{#if members.length}}
+    <fieldset>
+      <legend>{{localize "PF2EAM.Downtime.who"}}</legend>
+      <ul class="pf2eam-checklist">
+        {{#each members}}
+          <li><label><input type="checkbox" name="actor" value="{{uuid}}" checked> <span>{{name}}</span>{{#if detail}} <span class="pf2eam-tag pf2eam-tag--muted">{{detail}}</span>{{/if}}</label></li>
+        {{/each}}
+      </ul>
+    </fieldset>
+  {{/if}}
+  {{#if offerClock}}
+    <label class="pf2eam-radio"><input type="checkbox" name="advanceClock"> {{localize "PF2EAM.Downtime.advanceClock"}}</label>
+    <p class="pf2eam-hint">{{localize "PF2EAM.Downtime.advanceClockHint"}}</p>
+  {{/if}}
+</div>

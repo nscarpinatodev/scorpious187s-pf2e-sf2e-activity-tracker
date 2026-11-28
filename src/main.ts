@@ -1,0 +1,167 @@
+import { AttestationTracker, clearProposal, readProposals, userOwnsActor, writeProposal } from "./adapters/authority.ts";
+import { evaluateEnvironment, localize, log, logError, newId, notify, readEnvironment } from "./adapters/foundry.ts";
+import { snapshotRosters } from "./adapters/pf2e.ts";
+import { PrivateNotesStore, WorldStateStore } from "./adapters/storage.ts";
+import { worldTime } from "./adapters/time.ts";
+import { executor } from "./adapters/executors.ts";
+import { checks, clock, dice, readings } from "./adapters/runtime.ts";
+import { registerSecretQueries, SecretStore } from "./adapters/secret-store.ts";
+import { PlannerRegistry } from "./rules/planners.ts";
+import { EXPLORATION_PLANNERS } from "./rules/exploration.ts";
+import { DOWNTIME_PLANNERS } from "./rules/downtime-planners.ts";
+import { customProject, customProjectActivity } from "./rules/project-planner.ts";
+import { createApi } from "./api.ts";
+import { ActivityController } from "./app/controller.ts";
+import { isSupportedSystem, MODULE_ID, TEMPLATES } from "./constants.ts";
+import { ActivityRegistry } from "./domain/registry.ts";
+import { builtinActivities } from "./rules/builtin.ts";
+import { autoAcceptTrackOnly, playerVisibility, privateNotesIO, registerSettings, stateIO } from "./settings.ts";
+import { registerSceneControl } from "./ui/launcher.ts";
+import { ManagerApp } from "./ui/manager/manager-app.ts";
+import { registerPartySheetButton } from "./ui/party-integration/party-sheet.ts";
+
+/**
+ * Entry point. Wires adapters to the domain and registers hooks. Hook names and signatures used
+ * here (`init`, `setup`, `ready`, `updateActor`, `createActor`, `deleteActor`, `updateWorldTime`)
+ * are documented in Foundry 14.371 client/hooks.mjs.
+ */
+
+const environment = { supported: false };
+const planners = new PlannerRegistry();
+const secrets = new SecretStore();
+const registry = new ActivityRegistry();
+const attestations = new AttestationTracker();
+let controller: ActivityController | null = null;
+let emitStatus: () => void = () => undefined;
+let onChange: () => void = () => undefined;
+
+function open(options?: { rosterKey?: string; tab?: string }): Promise<void> {
+  if (!controller || !game.ready) {
+    ui.notifications.warn(localize("PF2EAM.Gate.notReady"));
+    return Promise.resolve();
+  }
+  return ManagerApp.open(controller, options).then(() => undefined);
+}
+
+Hooks.once("init", () => {
+  const report = evaluateEnvironment(readEnvironment());
+  environment.supported = report.supported;
+  const systemId = game.system.id;
+  if (!report.supported || !isSupportedSystem(systemId)) {
+    // Do nothing at all on an unsupported system or core generation; explain why once the UI is up.
+    Hooks.once("ready", () => {
+      if (!game.user.isGM) return;
+      for (const problem of report.problems) notify("error", problem.key, problem.data);
+    });
+    return;
+  }
+
+  registerSettings(() => onChange());
+  // Only this world's system: pf2e and sf2e activities are never registered side by side.
+  for (const definition of builtinActivities(systemId)) registry.register(definition);
+  // Rules automation is PF2e-only until SF2e is audited and tested on its own (AGENTS.md).
+  if (systemId === "pf2e") {
+    for (const planner of [...EXPLORATION_PLANNERS, ...DOWNTIME_PLANNERS, customProject]) planners.register(planner);
+    // Custom projects pay and reward in coins, so they wait for an sf2e (credits) audit.
+    registry.register(customProjectActivity());
+  }
+  registerSecretQueries();
+
+  controller = new ActivityController({
+    store: new WorldStateStore(stateIO),
+    notes: new PrivateNotesStore(privateNotesIO),
+    registry,
+    user: () => ({ id: game.user.id, isGM: game.user.isGM, isActiveGM: game.user.isActiveGM }),
+    worldTime,
+    newId,
+    rosters: (load) => snapshotRosters(load.state.rosters),
+    proposals: (actorUuids) => readProposals(actorUuids, attestations),
+    writeProposal,
+    clearProposal,
+    userOwnsActor,
+    autoAccept: autoAcceptTrackOnly,
+    planners,
+    readings,
+    checks,
+    dice,
+    clock,
+    executor,
+    secrets,
+  });
+
+  const created = createApi({
+    controller,
+    open,
+    viewer: () => ({ userId: game.user.id, isGM: game.user.isGM }),
+    policy: playerVisibility,
+  });
+  emitStatus = created.emitStatus;
+  const module = game.modules.get(MODULE_ID);
+  if (module) module.api = created.api;
+
+  registerSceneControl(() => void open());
+  registerPartySheetButton((rosterKey) => void open({ rosterKey }));
+  void foundry.applications.handlebars.loadTemplates(Object.values(TEMPLATES));
+
+  if (report.warnings.length > 0) {
+    Hooks.once("ready", () => {
+      for (const warning of report.warnings) {
+        const message = localize(warning.key, warning.data);
+        console.warn(`${MODULE_ID} | ${message}`);
+        if (game.user.isGM) ui.notifications.warn(message);
+      }
+    });
+  }
+});
+
+Hooks.once("setup", () => {
+  if (!environment.supported) return;
+  // Trusted module code may register its own activities here, before the registry locks.
+  Hooks.callAll(`${MODULE_ID}.registerActivities`, game.modules.get(MODULE_ID)?.api);
+});
+
+Hooks.once("ready", () => {
+  if (!environment.supported || !controller) return;
+  registry.lock();
+  const active = controller;
+
+  const process = foundry.utils.debounce(() => {
+    active.processPending().catch((error: unknown) => {
+      logError("Could not process pending proposals.", error);
+    });
+  }, 250);
+
+  onChange = foundry.utils.debounce(() => {
+    ManagerApp.refresh();
+    emitStatus();
+  }, 100);
+
+  Hooks.on("updateActor", (actor: FoundryActor, changed: unknown, _options: unknown, userId: string) => {
+    // `userId` is stamped by the server from the writer's session; see adapters/authority.ts.
+    attestations.observe(actor, changed, userId);
+    onChange();
+    process();
+  });
+  Hooks.on("createActor", () => onChange());
+  Hooks.on("deleteActor", () => onChange());
+  // Any clock change, from any source, marks work started or due. Only the active GM writes.
+  const sync = foundry.utils.debounce(() => {
+    active
+      .syncClock()
+      .then(({ rewoundBy }) => {
+        if (rewoundBy > 0 && game.user.isGM) notify("warn", "PF2EAM.Clock.rewound");
+      })
+      .catch((error: unknown) => logError("Could not bring activities up to date with the clock.", error));
+  }, 250);
+  Hooks.on("updateWorldTime", () => {
+    onChange();
+    sync();
+  });
+
+  // A GM on a new browser picks up secret records the other connected GMs hold.
+  if (game.user.isGM) void secrets.syncFromOtherGMs().catch((error: unknown) => logError("Could not sync secret records.", error));
+
+  process();
+  sync();
+  log(`ready (state schema v${active.snapshot().load.state.schemaVersion}, ${registry.all().length} activities)`);
+});

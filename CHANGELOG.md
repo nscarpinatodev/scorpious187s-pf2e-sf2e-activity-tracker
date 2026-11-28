@@ -1,0 +1,51 @@
+# Changelog
+
+All notable changes to this module. No version has been released yet.
+
+## Unreleased (manifest version 0.1.0)
+
+Release date: **OWNER DECISION NEEDED.** Version number: **OWNER DECISION NEEDED** (the manifest
+currently says 0.1.0).
+
+### Systems
+
+- `pf2e`: Phases 1–6 below. Runtime-tested in part on Foundry 14.371 / PF2e 8.7.2.
+- `sf2e`: tracking, proposals, history and the scheduler only. Every SF2e activity is track only.
+  **Not tested in Foundry.**
+
+### Added
+
+- Activity tracking per party actor or GM-defined roster; player proposals with GM review;
+  history with export; the manager window; launchers (token controls, macro, party sheet button);
+  a public API (`docs/EXTENSION-API.md`). Both systems.
+- Scheduler: travel, task and downtime lanes per character; queueing; overriding busy work with a
+  logged reason; timed tasks that become due from the world clock; clock preview and a single
+  advance; rewind detection (recorded, never undone); per-character downtime days; cooldowns.
+- Operations ledger: every document change is planned and written to state first, carries a
+  receipt on the changed document, and runs strictly in order. Failed, uncertain and manual steps
+  wait for a GM ("It happened", "Skip", "Retry", "Continue applying").
+- Checks rolled with PF2e's own roller on the GM's client. Secret checks post nothing by default;
+  their details stay in GM-only browser storage, shared between GMs through Foundry user queries.
+  Optional setting to post the system's blind card, with its leak explained.
+- PF2e exploration, assisted: Treat Wounds, Refocus, Repair, Identify Magic, checks during travel,
+  and an encounter handoff (Avoid Notice, Scout, Defend).
+- PF2e downtime, assisted: Earn Income, Craft, Subsist, Treat Disease, Create Forgery, Learn a
+  Spell, Long-Term Rest, Retraining.
+- PF2e custom projects (house rules): templates with phases, costs and rewards; a JSON template
+  editor; import and export; four example templates; history filters by category.
+- State schema 2, with an in-memory upgrade from schema 1.
+
+### Fixed during testing
+
+See `docs/IMPLEMENTATION-STATUS.md`, "Changelog of defects fixed during Phase 7 testing", and
+`docs/MANUAL-QA.md` for the runtime runs.
+
+### Upgrade notes
+
+- Schema-1 state is upgraded in memory and written as schema 2 on the first change. **No automatic
+  backup is made.** Copy your state first (`docs/MIGRATION-RECOVERY.md`).
+- After the upgrade is written, an older build sees the state as "newer" and is read-only.
+
+### Known limitations
+
+See `docs/IMPLEMENTATION-STATUS.md`, "Known gaps and limitations".

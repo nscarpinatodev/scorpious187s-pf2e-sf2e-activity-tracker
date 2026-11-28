@@ -1,0 +1,98 @@
+<header class="pf2eam-header">
+  {{#if view.readOnlyLabel}}
+    <div class="pf2eam-banner pf2eam-banner--warn" role="alert">
+      <p>{{view.readOnlyLabel}}</p>
+      {{#if view.storeProblem}}<p class="pf2eam-detail">{{view.storeProblem}}</p>{{/if}}
+      {{#if view.showRecovery}}
+        <button type="button" data-action="recoverState">
+          <i class="fa-solid fa-life-ring" inert></i> {{localize "PF2EAM.Recovery.action"}}
+        </button>
+      {{/if}}
+    </div>
+  {{/if}}
+
+  <div class="pf2eam-toolbar">
+    {{#if view.hasRosters}}
+      <label class="pf2eam-roster">
+        <span>{{localize "PF2EAM.Roster.label"}}</span>
+        <select name="roster" data-roster-select>
+          {{#each view.rosters}}
+            <option value="{{key}}" {{#if selected}}selected{{/if}}>{{name}}</option>
+          {{/each}}
+        </select>
+      </label>
+    {{else}}
+      <p class="pf2eam-empty">{{localize "PF2EAM.Roster.none"}}</p>
+    {{/if}}
+
+    {{#if view.canWrite}}
+      <button type="button" data-action="newRoster">
+        <i class="fa-solid fa-plus" inert></i> {{localize "PF2EAM.Roster.new"}}
+      </button>
+      {{#if view.selectedIsCustom}}
+        <button type="button" data-action="editRoster">
+          <i class="fa-solid fa-pen" inert></i> {{localize "PF2EAM.Roster.edit"}}
+        </button>
+        <button type="button" data-action="deleteRoster">
+          <i class="fa-solid fa-trash" inert></i> {{localize "PF2EAM.Roster.delete"}}
+        </button>
+      {{/if}}
+    {{/if}}
+
+    <span class="pf2eam-spacer"></span>
+    {{#if clock}}
+      <span class="pf2eam-clock">
+        <i class="fa-solid fa-clock" inert></i>
+        {{localize "PF2EAM.Clock.label"}} <time>{{clock}}</time>
+      </span>
+    {{/if}}
+    <button type="button" class="pf2eam-icon-button" data-action="refresh"
+            data-tooltip aria-label="{{localize "PF2EAM.Action.refresh"}}">
+      <i class="fa-solid fa-rotate" inert></i>
+    </button>
+  </div>
+
+  {{#if view.canAdvance}}
+    <div class="pf2eam-toolbar pf2eam-clock-controls" role="group" aria-label="{{localize "PF2EAM.Clock.advanceLabel"}}">
+      <span class="pf2eam-detail">{{localize "PF2EAM.Clock.advanceLabel"}}</span>
+      <button type="button" data-action="advanceClock" data-seconds="600">{{localize "PF2EAM.Clock.tenMinutes"}}</button>
+      <button type="button" data-action="advanceClock" data-seconds="3600">{{localize "PF2EAM.Clock.oneHour"}}</button>
+      <button type="button" data-action="advanceClock" data-seconds="custom">{{localize "PF2EAM.Clock.custom"}}</button>
+      {{#if view.nextEventLabel}}
+        <button type="button" data-action="advanceClock" data-seconds="next">{{view.nextEventLabel}}</button>
+      {{/if}}
+    </div>
+  {{/if}}
+
+  {{#if view.attention.length}}
+    <section class="pf2eam-banner pf2eam-banner--warn pf2eam-attention" aria-labelledby="pf2eam-attention-title">
+      <h3 id="pf2eam-attention-title">{{localize "PF2EAM.Operation.attention"}}</h3>
+      {{#each view.attention as |op|}}
+        <div class="pf2eam-operation" data-operation-id="{{op.id}}">
+          <p><strong>{{op.actorName}}{{#if op.activityLabel}} · {{op.activityLabel}}{{/if}}</strong> · {{op.statusLabel}}{{#if op.summary}} · {{op.summary}}{{/if}}</p>
+          <ol class="pf2eam-steps">
+            {{#each op.steps as |step|}}
+              <li data-step-id="{{step.id}}">
+                <span class="pf2eam-tag pf2eam-step--{{step.status}}">{{step.statusLabel}}</span> {{step.label}}
+                {{#if step.error}}<span class="pf2eam-detail">{{step.error}}</span>{{/if}}
+                {{#if step.canMarkDone}}<button type="button" data-action="reconcile" data-reconcile="mark-done">{{localize "PF2EAM.Operation.markDone"}}</button>{{/if}}
+                {{#if step.canSkip}}<button type="button" data-action="reconcile" data-reconcile="skip">{{localize "PF2EAM.Operation.skip"}}</button>{{/if}}
+                {{#if step.canRetry}}<button type="button" data-action="reconcile" data-reconcile="retry">{{localize "PF2EAM.Operation.retry"}}</button>{{/if}}
+              </li>
+            {{/each}}
+          </ol>
+          {{#if op.canContinue}}<button type="button" data-action="continueOperation">{{localize "PF2EAM.Operation.continue"}}</button>{{/if}}
+        </div>
+      {{/each}}
+    </section>
+  {{/if}}
+
+  {{#if view.missingMembers.length}}
+    <div class="pf2eam-banner" role="status">
+      <p>{{localize "PF2EAM.Roster.missingMembers"}}</p>
+      <ul class="pf2eam-uuid-list">
+        {{#each view.missingMembers}}<li><code>{{this}}</code></li>{{/each}}
+      </ul>
+    </div>
+  {{/if}}
+</header>

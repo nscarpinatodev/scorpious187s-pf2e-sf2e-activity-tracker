@@ -1,0 +1,56 @@
+<div class="pf2e-activity-manager pf2eam-dialog">
+  <p class="pf2eam-hint"><strong>{{actorName}}</strong> · {{activityLabel}}{{#if actionLabel}} · {{actionLabel}}{{/if}}</p>
+
+  <fieldset>
+    <legend>{{localize "PF2EAM.Resolve.method"}}</legend>
+    {{#if canRoll}}
+      <label class="pf2eam-radio"><input type="radio" name="method" value="rolled" {{#if defaultRoll}}checked{{/if}}> {{localize "PF2EAM.Resolve.roll"}}</label>
+    {{/if}}
+    <label class="pf2eam-radio"><input type="radio" name="method" value="manual" {{#unless defaultRoll}}{{#unless noCheck}}checked{{/unless}}{{/unless}}> {{localize "PF2EAM.Resolve.manual"}}</label>
+    {{#if allowNoCheck}}
+      <label class="pf2eam-radio"><input type="radio" name="method" value="no-check" {{#if noCheck}}checked{{/if}}> {{localize "PF2EAM.Resolve.noCheck"}}</label>
+    {{/if}}
+  </fieldset>
+
+  <div class="form-group">
+    <label for="pf2eam-resolve-statistic">{{localize "PF2EAM.Resolve.statistic"}}</label>
+    <div class="form-fields">
+      <select id="pf2eam-resolve-statistic" name="statistic">
+        {{#each statistics}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
+      </select>
+    </div>
+  </div>
+
+  <div class="form-group">
+    <label for="pf2eam-resolve-dc">{{localize "PF2EAM.Resolve.dc"}}</label>
+    <div class="form-fields"><input id="pf2eam-resolve-dc" type="number" name="dc" min="0" max="200" step="1" value="{{dc}}"></div>
+    <p class="hint">{{dcNote}}</p>
+  </div>
+
+  <div class="form-group">
+    <label for="pf2eam-resolve-degree">{{localize "PF2EAM.Resolve.degree"}}</label>
+    <div class="form-fields">
+      <select id="pf2eam-resolve-degree" name="degree">
+        <option value="3">{{localize "PF2EAM.Degree.3"}}</option>
+        <option value="2" selected>{{localize "PF2EAM.Degree.2"}}</option>
+        <option value="1">{{localize "PF2EAM.Degree.1"}}</option>
+        <option value="0">{{localize "PF2EAM.Degree.0"}}</option>
+      </select>
+    </div>
+    <p class="hint">{{localize "PF2EAM.Resolve.degreeHint"}}</p>
+  </div>
+
+  <label class="pf2eam-radio">
+    <input type="checkbox" name="secret" {{#if secret}}checked{{/if}}>
+    {{localize "PF2EAM.Resolve.secret"}}
+  </label>
+  <p class="pf2eam-hint">{{localize "PF2EAM.Resolve.secretHint"}}</p>
+
+  {{#if needsEarlyReason}}
+    <div class="form-group">
+      <label for="pf2eam-resolve-early">{{localize "PF2EAM.Resolve.early"}}</label>
+      <div class="form-fields"><input id="pf2eam-resolve-early" type="text" name="earlyReason" maxlength="280" required></div>
+      <p class="hint">{{localize "PF2EAM.Resolve.earlyHint"}}</p>
+    </div>
+  {{/if}}
+</div>

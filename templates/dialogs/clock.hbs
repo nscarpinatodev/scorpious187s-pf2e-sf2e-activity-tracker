@@ -1,0 +1,11 @@
+<div class="pf2e-activity-manager pf2eam-dialog">
+  <p>{{headline}}</p>
+  {{#if events.length}}
+    <ol class="pf2eam-steps">
+      {{#each events}}<li><strong>{{when}}</strong> · {{actorName}} · {{activityLabel}} · {{kindLabel}}</li>{{/each}}
+    </ol>
+  {{else}}
+    <p class="pf2eam-empty">{{localize "PF2EAM.Clock.nothingDue"}}</p>
+  {{/if}}
+  <p class="pf2eam-hint">{{localize "PF2EAM.Clock.previewHint"}}</p>
+</div>

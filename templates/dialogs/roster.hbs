@@ -1,0 +1,26 @@
+<div class="pf2e-activity-manager pf2eam-dialog">
+  <div class="form-group">
+    <label>
+      <span>{{localize "PF2EAM.Roster.name"}}</span>
+      <input type="text" name="name" value="{{name}}" maxlength="60" required autofocus>
+    </label>
+  </div>
+  <fieldset>
+    <legend>{{localize "PF2EAM.Roster.members"}}</legend>
+    {{#if candidates.length}}
+      <ul class="pf2eam-checklist">
+        {{#each candidates}}
+          <li>
+            <label>
+              <input type="checkbox" name="actor" value="{{uuid}}" {{#if checked}}checked{{/if}}>
+              <span>{{name}}</span>
+              <span class="pf2eam-tag pf2eam-tag--muted">{{type}}</span>
+            </label>
+          </li>
+        {{/each}}
+      </ul>
+    {{else}}
+      <p class="pf2eam-empty">{{localize "PF2EAM.Roster.noCandidates"}}</p>
+    {{/if}}
+  </fieldset>
+</div>

@@ -1,0 +1,3 @@
+# Phase 6 — Custom projects, UI and interoperability
+
+Implement GM custom template editor, personal/shared project phases and dependencies, typed costs and rewards, per-degree progress, contributor allocations, safe validated JSON import/export, template versioning and project receipts. Include sample fortress improvement and research templates labeled house-rule. Add history filters, capability indicators, meaningful errors, accessibility, themes and localization coverage. Verify non-conflicting party sheet integration and document other-module interoperability (do not require optional modules). Test E4 and all UI acceptance criteria. Add public extension API documentation and sample trusted developer integration. Avoid arbitrary user-entered code execution.

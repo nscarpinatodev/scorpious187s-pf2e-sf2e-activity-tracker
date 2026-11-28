@@ -1,0 +1,498 @@
+import { localize } from "../../adapters/foundry.ts";
+import { readActor } from "../../adapters/runtime.ts";
+import { formatWorldClock, worldTime } from "../../adapters/time.ts";
+import type { ActivityController, Decision, Preview } from "../../app/controller.ts";
+import { TEMPLATES } from "../../constants.ts";
+import { nextClockEvent } from "../../domain/clock.ts";
+import { formatDuration } from "../../domain/format.ts";
+import { laneAssignments, laneOf, type AssignmentBase } from "../../domain/operations.ts";
+import { DomainError, type Degree, type Lane } from "../../domain/types.ts";
+import { DEGREE_LABELS, type FieldSpec } from "../../rules/planners.ts";
+import { validateTemplate } from "../../domain/projects.ts";
+import { MAX_IMPORT_BYTES } from "../../domain/project-io.ts";
+
+/**
+ * The GM's step-by-step dialogs. Each flow gathers input, asks the controller to work out what
+ * would happen, shows that to the GM, and only then asks the controller to do it. Nothing here
+ * computes rules or writes documents.
+ */
+
+const { DialogV2 } = foundry.applications.api;
+const render = (path: string, data: object) => foundry.applications.handlebars.renderTemplate(path, data);
+
+type FormValues = Record<string, unknown>;
+
+/** Reads a dialog form: checkboxes as booleans, repeated checkbox names as arrays, the rest as strings. */
+function readForm(form: HTMLFormElement | null | undefined): FormValues {
+  const values: FormValues = {};
+  if (!form) return values;
+  for (const element of Array.from(form.elements) as (HTMLInputElement | HTMLSelectElement)[]) {
+    if (!element.name) continue;
+    if (element instanceof HTMLInputElement && element.type === "checkbox") {
+      if (element.name === "actor") {
+        if (element.checked) values.actor = [...((values.actor as string[]) ?? []), element.value];
+      } else values[element.name] = element.checked;
+    } else if (element instanceof HTMLInputElement && element.type === "radio") {
+      if (element.checked) values[element.name] = element.value;
+    } else {
+      values[element.name] = element.value;
+    }
+  }
+  return values;
+}
+
+async function formDialog(title: string, content: string, okLabel: string): Promise<FormValues | null> {
+  const result = await DialogV2.prompt({
+    window: { title },
+    content,
+    rejectClose: false,
+    position: { width: 480 },
+    ok: { label: okLabel, callback: (_event, button) => readForm(button.form) },
+  });
+  return typeof result === "object" && result !== null ? (result as FormValues) : null;
+}
+
+function parseBase(raw: string | undefined): AssignmentBase {
+  if (!raw) return { assignmentId: null, revision: null };
+  const [assignmentId, revision] = raw.split(":");
+  const rev = Number(revision);
+  if (!assignmentId || !Number.isSafeInteger(rev)) throw new DomainError("stale-revision");
+  return { assignmentId, revision: rev };
+}
+
+/* ---------------------------------------- Assign ---------------------------------------- */
+
+export interface AssignContext {
+  rosterKey: string;
+  actorUuid: string;
+  actorName: string;
+  activityId: string;
+  bases: Partial<Record<Lane, string>>;
+  members: { uuid: string; name: string }[];
+}
+
+function fieldView(field: FieldSpec, ctx: AssignContext) {
+  const label = localize(field.labelKey);
+  switch (field.kind) {
+    case "member":
+      return { name: field.name, label, isSelect: true, options: ctx.members.map((m) => ({ value: m.uuid, label: m.name, selected: false })) };
+    case "item": {
+      const actor = readActor(ctx.actorUuid);
+      const items = (actor?.items ?? []).filter((item) =>
+        field.filter === "damaged" ? item.hp !== null && item.hp.value > 0 && item.hp.value < item.hp.max : field.filter === "unidentified" ? !item.identified : true,
+      );
+      const options = items.map((item) => ({
+        value: item.uuid,
+        label: item.hp ? `${item.name} (${item.hp.value}/${item.hp.max} HP)` : item.name,
+        selected: false,
+      }));
+      if (!field.required) options.unshift({ value: "", label: localize("PF2EAM.Field.none"), selected: true });
+      return { name: field.name, label, isSelect: true, options };
+    }
+    case "select":
+      return { name: field.name, label, isSelect: true, options: field.options.map((o) => ({ value: o.value, label: localize(o.labelKey), selected: o.value === field.default })) };
+    case "number":
+      return { name: field.name, label, isNumber: true, value: field.default, min: field.min, max: field.max };
+    case "checkbox":
+      return { name: field.name, label, isCheckbox: true, value: field.default };
+    case "uuid":
+      return { name: field.name, label, isText: true, value: "", placeholder: "Compendium.pf2e.equipment-srd.Item.…" };
+  }
+}
+
+export async function assignFlow(controller: ActivityController, ctx: AssignContext): Promise<void> {
+  const definition = controller.registry.get(ctx.activityId);
+  if (!definition) throw new DomainError("unknown-activity");
+  const planner = controller.planners.for(ctx.activityId);
+  const lane = laneOf(definition);
+  const base = parseBase(ctx.bases[lane]);
+  const state = controller.snapshot().load.state;
+  const busyWith = lane === "travel" ? [] : laneAssignments(state, ctx.rosterKey, ctx.actorUuid, lane);
+  const askDuration = lane === "task" && definition.duration.type === "gm-set" && !planner.parseInputs;
+  const needsDialog = (planner.fields?.length ?? 0) > 0 || askDuration || busyWith.length > 0;
+  const activityLabel = localize(definition.labelKey);
+
+  let values: FormValues = {};
+  if (needsDialog) {
+    const canQueue = busyWith.length > 0 && definition.duration.type === "fixed";
+    const content = await render(TEMPLATES.assignDialog, {
+      actorName: ctx.actorName,
+      activityLabel,
+      fields: (planner.fields ?? []).map((field) => fieldView(field, ctx)),
+      askDuration,
+      busy: busyWith.length > 0,
+      busyLabel: localize("PF2EAM.Assign.busyWith", { activities: busyWith.map((a) => localize(controller.registry.get(a.activityId)?.labelKey ?? a.activityId)).join(", ") }),
+      canQueue,
+    });
+    const result = await formDialog(localize("PF2EAM.Assign.title", { activity: activityLabel }), content, localize("PF2EAM.Action.assign"));
+    if (!result) return;
+    values = result;
+  }
+
+  const parsed = controller.parseInputs(ctx.activityId, ctx.actorUuid, values);
+  if (parsed.problems.length > 0) throw new DomainError("invalid-inputs", parsed.problems.join(" "));
+  let durationSeconds = parsed.durationSeconds;
+  if (askDuration && values.minutes !== undefined && String(values.minutes).trim() !== "") {
+    const minutes = Number(values.minutes);
+    if (!Number.isSafeInteger(minutes) || minutes <= 0) throw new DomainError("invalid-duration");
+    durationSeconds = minutes * 60;
+  }
+  let overrideReason = typeof values.overrideReason === "string" ? values.overrideReason.trim() : "";
+  const placement = values.placement === "queue" ? "queue" : "now";
+  if (busyWith.length > 0 && placement === "now" && !overrideReason) throw new DomainError("lane-busy");
+
+  const eligibility = await controller.eligibility(ctx.activityId, ctx.actorUuid, parsed.targetUuids, parsed.inputs);
+  if (eligibility.problems.length > 0 && !overrideReason) {
+    // A rule problem is never silently ignored: the GM sees it and either stops or overrides with a reason.
+    const content = `<div class="pf2e-activity-manager pf2eam-dialog"><p>${foundry.utils.escapeHTML(localize("PF2EAM.Assign.problems"))}</p><ul>${eligibility.problems
+      .map((p) => `<li>${foundry.utils.escapeHTML(problemText(p))}</li>`)
+      .join("")}</ul><label><span>${foundry.utils.escapeHTML(localize("PF2EAM.Assign.reason"))}</span><input type="text" name="overrideReason" maxlength="280"></label></div>`;
+    const result = await formDialog(localize("PF2EAM.Assign.problemsTitle"), content, localize("PF2EAM.Assign.overrideConfirm"));
+    overrideReason = typeof result?.overrideReason === "string" ? result.overrideReason.trim() : "";
+    if (!overrideReason) return;
+  }
+  await controller.assign(ctx.rosterKey, ctx.actorUuid, ctx.activityId, base, {
+    placement,
+    overrideReason: overrideReason || null,
+    durationSeconds,
+    inputs: parsed.inputs,
+    targetUuids: parsed.targetUuids,
+  });
+}
+
+function problemText(problem: string): string {
+  const cooldown = /^cooldown:(\d+)$/.exec(problem);
+  if (!cooldown) return problem;
+  return localize("PF2EAM.Assign.cooldown", { duration: formatDuration(Number(cooldown[1]) - worldTime(), localize) });
+}
+
+/* ---------------------------------------- Resolve ---------------------------------------- */
+
+export interface ResolveContext {
+  rosterKey: string;
+  assignmentId: string;
+  actorName: string;
+  actionId?: string;
+  actionLabel?: string;
+  needsCheck?: boolean;
+}
+
+export async function resolveFlow(controller: ActivityController, ctx: ResolveContext): Promise<void> {
+  const state = controller.snapshot().load.state;
+  const assignment = state.rosterStates[ctx.rosterKey]?.assignments[ctx.assignmentId];
+  if (!assignment) throw new DomainError("unknown-assignment");
+  const definition = controller.registry.get(assignment.activityId);
+  if (!definition) throw new DomainError("unknown-activity");
+  const activityLabel = localize(definition.labelKey);
+
+  let decision: Decision;
+  let earlyReason: string | undefined;
+  const noCheckAction = ctx.actionId !== undefined && ctx.needsCheck === false;
+  if (noCheckAction) {
+    decision = { method: "no-check", secret: false, actionId: ctx.actionId };
+  } else {
+    const suggestion = await controller.suggest(ctx.rosterKey, ctx.assignmentId);
+    const actor = readActor(assignment.actorUuid);
+    const skills = Object.entries(actor?.skills ?? {}).sort(([, a], [, b]) => a.label.localeCompare(b.label));
+    const suggested = suggestion.statistics.filter((s) => actor?.skills[s]);
+    const ordered = [...suggested, ...skills.map(([slug]) => slug).filter((slug) => !suggested.includes(slug))];
+    const noCheck = definition.resolution === "no-check";
+    const needsEarlyReason = !ctx.actionId && assignment.lane === "task" && assignment.status === "active" && assignment.due !== null;
+    const content = await render(TEMPLATES.resolveDialog, {
+      actorName: ctx.actorName,
+      activityLabel,
+      actionLabel: ctx.actionLabel,
+      canRoll: !noCheck && ordered.length > 0,
+      defaultRoll: !noCheck && ordered.length > 0,
+      noCheck,
+      allowNoCheck: noCheck,
+      statistics: ordered.map((slug, index) => ({ value: slug, label: actor?.skills[slug]?.label ?? slug, selected: index === 0 })),
+      dc: suggestion.dc ?? "",
+      dcNote: suggestion.dcNote,
+      secret: suggestion.secret,
+      needsEarlyReason,
+    });
+    const values = await formDialog(localize("PF2EAM.Resolve.title", { activity: activityLabel }), content, localize("PF2EAM.Resolve.next"));
+    if (!values) return;
+    const method = values.method === "rolled" || values.method === "no-check" ? values.method : "manual";
+    const dcRaw = String(values.dc ?? "").trim();
+    const dc = dcRaw === "" ? null : Number(dcRaw);
+    if (dc !== null && (!Number.isSafeInteger(dc) || dc < 0 || dc > 200)) throw new DomainError("invalid-dc");
+    const statistic = typeof values.statistic === "string" ? values.statistic : "";
+    const secret = values.secret === true;
+    earlyReason = typeof values.earlyReason === "string" && values.earlyReason.trim() ? values.earlyReason.trim() : undefined;
+    if (needsEarlyReason && !earlyReason) throw new DomainError("not-due");
+    if (method === "rolled") {
+      const check = await controller.rollCheck(ctx.rosterKey, ctx.assignmentId, { statistic, dc, secret, label: activityLabel, rollOptions: [`action:${definition.id.split(".")[1]}`] });
+      decision = { method, check, secret, actionId: ctx.actionId };
+    } else if (method === "manual") {
+      decision = { method, degree: Number(values.degree) as Degree, statistic, dc, secret, actionId: ctx.actionId };
+    } else {
+      decision = { method: "no-check", secret: false, actionId: ctx.actionId };
+    }
+  }
+
+  const preview = await controller.preview(ctx.rosterKey, ctx.assignmentId, decision);
+  const confirmed = await previewDialog(preview, activityLabel);
+  if (!confirmed) return;
+  if (confirmed.reason) preview.plan.outcome.summary = `${preview.plan.outcome.summary} · ${localize("PF2EAM.Preview.overrideNote", { reason: confirmed.reason })}`;
+  await controller.apply(preview, { earlyReason, overrideReason: confirmed.reason || undefined });
+}
+
+async function previewDialog(preview: Preview, activityLabel: string): Promise<{ reason: string } | null> {
+  const { plan, decision } = preview;
+  const check = decision.check;
+  const degreeText = check?.degree !== null && check?.degree !== undefined ? DEGREE_LABELS[check.degree] : decision.degree !== undefined && decision.degree !== null ? DEGREE_LABELS[decision.degree] : "";
+  const checkLine = check?.total !== null && check?.total !== undefined ? localize("PF2EAM.Preview.checkLine", { total: check.total, dc: check.dc ?? "—", degree: degreeText }) : degreeText;
+  const secretDetail = decision.secret ? [checkLine, plan.secretNote].filter(Boolean).join(" · ") : "";
+  const content = await render(TEMPLATES.previewDialog, {
+    secretDetail,
+    checkLine: decision.secret ? "" : checkLine,
+    summary: plan.outcome.summary,
+    problems: preview.problems.map(problemText),
+    warnings: plan.warnings,
+    steps: plan.steps.map((s) => ({ label: s.label, manual: s.kind === "manual" })),
+    manualLabel: localize("PF2EAM.Preview.manualStep"),
+    cooldowns: plan.cooldowns.map((c) => localize("PF2EAM.Preview.cooldown", { until: formatWorldClock(c.expires) })),
+    gmDecisions: plan.gmDecisions,
+  });
+  const withReason =
+    preview.problems.length > 0
+      ? `${content}<div class="pf2e-activity-manager pf2eam-dialog"><label><span>${foundry.utils.escapeHTML(localize("PF2EAM.Assign.reason"))}</span><input type="text" name="reason" maxlength="280" required></label></div>`
+      : content;
+  const values = await formDialog(localize("PF2EAM.Preview.title", { activity: activityLabel }), withReason, localize("PF2EAM.Preview.apply"));
+  if (!values) return null;
+  const reason = typeof values.reason === "string" ? values.reason.trim() : "";
+  if (preview.problems.length > 0 && !reason) throw new DomainError("not-eligible");
+  return { reason };
+}
+
+/* ---------------------------------------- Clock ---------------------------------------- */
+
+export async function clockFlow(controller: ActivityController, request: string, names: Map<string, string>): Promise<void> {
+  let seconds: number;
+  const now = worldTime();
+  if (request === "next") {
+    const next = nextClockEvent(controller.snapshot().load.state, now);
+    if (next === null) return;
+    seconds = next - now;
+  } else if (request === "custom") {
+    const values = await formDialog(
+      localize("PF2EAM.Clock.custom"),
+      `<div class="pf2e-activity-manager pf2eam-dialog"><label><span>${foundry.utils.escapeHTML(localize("PF2EAM.Field.minutes"))}</span><input type="number" name="minutes" min="1" max="525600" step="1" required autofocus></label></div>`,
+      localize("PF2EAM.Resolve.next"),
+    );
+    if (!values) return;
+    seconds = Number(values.minutes) * 60;
+  } else {
+    seconds = Number(request);
+  }
+  const preview = controller.previewClock(seconds);
+  const events = preview.events.map((event) => ({
+    when: formatWorldClock(event.at),
+    actorName: names.get(event.actorUuid) ?? "",
+    activityLabel: localize(controller.registry.get(event.activityId)?.labelKey ?? event.activityId),
+    kindLabel: localize(event.kind === "due" ? "PF2EAM.Clock.becomesDue" : "PF2EAM.Clock.starts"),
+  }));
+  const content = await render(TEMPLATES.clockDialog, {
+    headline: localize("PF2EAM.Clock.headline", { duration: formatDuration(seconds, localize), from: formatWorldClock(preview.from), to: formatWorldClock(preview.to) }),
+    events,
+  });
+  const confirmed = await DialogV2.confirm({ window: { title: localize("PF2EAM.Clock.advanceLabel") }, content, rejectClose: false });
+  if (confirmed !== true) return;
+  await controller.advanceClock(preview.from, seconds);
+}
+
+/* ---------------------------------------- Downtime days ---------------------------------------- */
+
+export async function grantFlow(controller: ActivityController, rosterKey: string, members: { uuid: string; name: string }[]): Promise<void> {
+  const content = await render(TEMPLATES.daysDialog, { hint: localize("PF2EAM.Downtime.grantHint"), days: 7, members, offerClock: false });
+  const values = await formDialog(localize("PF2EAM.Downtime.grant"), content, localize("PF2EAM.Downtime.grant"));
+  if (!values) return;
+  const actors = Array.isArray(values.actor) ? (values.actor as string[]) : [];
+  await controller.grantDowntime(rosterKey, actors, Number(values.days));
+}
+
+export async function workFlow(controller: ActivityController, rosterKey: string, members: { uuid: string; name: string; detail: string }[]): Promise<void> {
+  const content = await render(TEMPLATES.daysDialog, { hint: localize("PF2EAM.Downtime.workHint"), days: 1, members: [], offerClock: true, info: members });
+  const values = await formDialog(localize("PF2EAM.Downtime.work"), content, localize("PF2EAM.Downtime.work"));
+  if (!values) return;
+  await controller.spendDowntime(rosterKey, Number(values.days), values.advanceClock === true);
+}
+
+/* ---------------------------------------- Encounter handoff ---------------------------------------- */
+
+export async function handoffFlow(controller: ActivityController, rosterKey: string): Promise<void> {
+  const plan = controller.previewHandoff(rosterKey);
+  const content = await render(TEMPLATES.handoffDialog, {
+    lines: plan.lines.map((line) => ({ ...line, activityLabel: line.activityId ? localize(controller.registry.get(line.activityId)?.labelKey ?? line.activityId) : localize("PF2EAM.NoActivity") })),
+    steps: plan.steps,
+    gmDecisions: plan.gmDecisions,
+  });
+  const confirmed = await DialogV2.confirm({ window: { title: localize("PF2EAM.Handoff.button") }, content, rejectClose: false });
+  if (confirmed !== true) return;
+  await controller.applyHandoff(rosterKey, plan);
+}
+
+
+/* ---------------------------------------- Custom projects ---------------------------------------- */
+
+const esc = (value: string) => foundry.utils.escapeHTML(value);
+
+/** Starts a project from one of the saved templates. */
+export async function startProjectFlow(controller: ActivityController, rosterKey: string): Promise<void> {
+  const templates = Object.values(controller.snapshot().load.state.projectTemplates).sort((a, b) => a.name.localeCompare(b.name));
+  if (templates.length === 0) throw new DomainError("no-templates");
+  const options = templates.map((t) => `<option value="${esc(t.id)}">${esc(t.name)} (v${t.version})</option>`).join("");
+  const content = `<div class="pf2e-activity-manager pf2eam-dialog">
+    <p class="pf2eam-hint">${esc(localize("PF2EAM.Project.startHint"))}</p>
+    <label><span>${esc(localize("PF2EAM.Project.template"))}</span><select name="templateId" required>${options}</select></label>
+    <label><span>${esc(localize("PF2EAM.Project.name"))}</span><input type="text" name="name" maxlength="100" placeholder="${esc(localize("PF2EAM.Project.namePlaceholder"))}"></label>
+  </div>`;
+  const values = await formDialog(localize("PF2EAM.Project.start"), content, localize("PF2EAM.Project.start"));
+  if (!values) return;
+  const name = String(values.name ?? "").trim();
+  await controller.startProject({ templateId: String(values.templateId), rosterKey, name: name || undefined, visibility: "public" });
+}
+
+export interface ProjectWorkContext {
+  rosterKey: string;
+  projectId: string;
+  phaseId: string;
+  /** Party members with each one's downtime base ("assignmentId:revision", or empty). */
+  members: { uuid: string; name: string; base: string; busyWith: string }[];
+}
+
+/** Puts a party member to work on a phase. Replacing their current downtime work needs a reason. */
+export async function projectWorkFlow(controller: ActivityController, ctx: ProjectWorkContext): Promise<void> {
+  const rec = controller.snapshot().load.state.projects[ctx.projectId];
+  const phase = rec?.template.phases.find((p) => p.id === ctx.phaseId);
+  if (!rec || !phase) throw new DomainError("unknown-project");
+  const memberOptions = ctx.members
+    .map((m) => `<option value="${esc(m.uuid)}">${esc(m.name)}${m.busyWith ? ` — ${esc(m.busyWith)}` : ""}</option>`)
+    .join("");
+  const skills = phase.skills.length
+    ? `<select name="statistic">${phase.skills.map((s) => `<option value="${esc(s)}">${esc(s)}</option>`).join("")}</select>`
+    : `<input type="text" name="statistic" maxlength="60" pattern="[a-z0-9]+(-[a-z0-9]+)*">`;
+  const content = `<div class="pf2e-activity-manager pf2eam-dialog">
+    <p class="pf2eam-hint">${esc(localize("PF2EAM.Project.assignHint", { phase: phase.name, days: phase.cadenceDays }))}</p>
+    <label><span>${esc(localize("PF2EAM.Project.who"))}</span><select name="actorUuid" required>${memberOptions}</select></label>
+    <label><span>${esc(localize("PF2EAM.Resolve.statistic"))}</span>${skills}</label>
+    <label><span>${esc(localize("PF2EAM.Assign.reason"))}</span><input type="text" name="reason" maxlength="280" placeholder="${esc(localize("PF2EAM.Project.reasonHint"))}"></label>
+  </div>`;
+  const values = await formDialog(localize("PF2EAM.Project.assign"), content, localize("PF2EAM.Project.assign"));
+  if (!values) return;
+  const member = ctx.members.find((m) => m.uuid === values.actorUuid);
+  if (!member) throw new DomainError("no-actors");
+  const reason = String(values.reason ?? "").trim();
+  if (member.base && !reason) throw new DomainError("lane-busy");
+  await controller.assignProjectWork(
+    ctx.rosterKey,
+    member.uuid,
+    { projectId: ctx.projectId, phaseId: ctx.phaseId, statistic: String(values.statistic ?? "") },
+    parseBase(member.base || undefined),
+    reason ? { overrideReason: reason, placement: "now" } : { placement: "now" },
+  );
+}
+
+/** A minimal valid template to start from. */
+function blankTemplate(): Record<string, unknown> {
+  return {
+    schema: 1,
+    id: foundry.utils.randomID(16),
+    name: localize("PF2EAM.Template.blankName"),
+    description: "",
+    version: 1,
+    houseRule: true,
+    phases: [
+      {
+        id: "work",
+        name: localize("PF2EAM.Template.blankPhase"),
+        dependsOn: [],
+        skills: ["crafting"],
+        dc: { type: "level", level: 1, adjustment: "normal" },
+        cadenceDays: 1,
+        progressByDegree: [-1, 0, 1, 2],
+        target: 10,
+        costs: [],
+        rewards: [],
+        requiredContributors: 1,
+      },
+    ],
+  };
+}
+
+/**
+ * Edits a template as JSON. The text is parsed with JSON.parse and validated; nothing in it is
+ * ever run. Invalid text reopens the editor with the problems listed and the text kept.
+ */
+export async function templateEditFlow(controller: ActivityController, templateId: string | null): Promise<void> {
+  const stored = templateId ? controller.snapshot().load.state.projectTemplates[templateId] : undefined;
+  if (templateId && !stored) throw new DomainError("unknown-template");
+  let text = JSON.stringify(stored ? { ...stored, version: stored.version + 1 } : blankTemplate(), null, 2);
+  let problems: string[] = [];
+  for (;;) {
+    const problemList = problems.length
+      ? `<div class="pf2eam-banner pf2eam-banner--warn" role="alert"><p>${esc(localize("PF2EAM.Template.problems"))}</p><ul>${problems
+          .slice(0, 20)
+          .map((p) => `<li>${esc(p)}</li>`)
+          .join("")}</ul></div>`
+      : "";
+    const content = `<div class="pf2e-activity-manager pf2eam-dialog">
+      <p class="pf2eam-hint">${esc(localize(stored ? "PF2EAM.Template.editHint" : "PF2EAM.Template.newHint"))}</p>
+      ${problemList}
+      <label><span>${esc(localize("PF2EAM.Template.json"))}</span><textarea name="json" rows="18" spellcheck="false" class="pf2eam-code">${esc(text)}</textarea></label>
+    </div>`;
+    const values = await formDialog(localize(stored ? "PF2EAM.Template.edit" : "PF2EAM.Template.new"), content, localize("PF2EAM.Template.save"));
+    if (!values) return;
+    text = String(values.json ?? "");
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(text);
+    } catch (error) {
+      problems = [`${localize("PF2EAM.Template.notJson")} ${error instanceof Error ? error.message : ""}`];
+      continue;
+    }
+    const check = validateTemplate(parsed);
+    if (!check.ok) {
+      problems = check.problems;
+      continue;
+    }
+    try {
+      await controller.saveTemplate(check.template);
+      return;
+    } catch (error) {
+      if (!(error instanceof DomainError)) throw error;
+      problems = [error.message];
+    }
+  }
+}
+
+/** Imports a template file the GM picks or pastes. Read as text; never run. */
+export async function templateImportFlow(controller: ActivityController): Promise<number> {
+  const content = `<div class="pf2e-activity-manager pf2eam-dialog">
+    <p class="pf2eam-hint">${esc(localize("PF2EAM.Template.importHint"))}</p>
+    <label><span>${esc(localize("PF2EAM.Template.file"))}</span><input type="file" name="file" accept=".json,application/json"></label>
+    <label><span>${esc(localize("PF2EAM.Template.paste"))}</span><textarea name="json" rows="8" spellcheck="false" class="pf2eam-code"></textarea></label>
+  </div>`;
+  const result = await DialogV2.prompt({
+    window: { title: localize("PF2EAM.Template.import") },
+    content,
+    rejectClose: false,
+    position: { width: 520 },
+    ok: {
+      label: localize("PF2EAM.Template.import"),
+      callback: async (_event, button) => {
+        const form = button.form;
+        const file = (form?.elements.namedItem("file") as HTMLInputElement | null)?.files?.[0];
+        if (file) {
+          if (file.size > MAX_IMPORT_BYTES) throw new DomainError("import-too-large");
+          return file.text();
+        }
+        return String((form?.elements.namedItem("json") as HTMLTextAreaElement | null)?.value ?? "");
+      },
+    },
+  });
+  if (typeof result !== "string" || result.trim() === "") return 0;
+  return controller.importTemplates(result);
+}

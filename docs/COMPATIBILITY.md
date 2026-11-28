@@ -1,0 +1,173 @@
+# Compatibility and platform limits
+
+Last updated: 2026-11-28 (Phase 7).
+
+## What has been tested
+
+| Foundry VTT | System | Module | Source audit | Automated tests (mocks) | Runtime test in Foundry |
+|---|---|---|---|---|---|
+| 14.371 | PF2e 8.7.2 | 0.1.0 (working tree) | Done (`API-AUDIT.md`) | 24 files, 816 passed, 4 todo | Run 1 and Run 2, 2026-11-28, with gaps: other modules active, one player client, no second GM, several activities not run (`MANUAL-QA.md`) |
+| 14.371 | SF2e 1.7.2 | 0.1.0 (working tree) | Done for what the module reads at the track-only level | Included in the same suite | **Not run** |
+
+Automated tests run against in-memory fakes. They never establish compatibility.
+
+What follows from the gaps:
+
+- `module.json` has no `compatibility.verified`. Foundry shows the module's compatibility as
+  unknown. Add `verified` only after a clean runtime pass.
+- At startup the module warns a GM if the Foundry build or the system version differs from the
+  audited one (each system is compared with its own audited version). It does not claim support.
+
+No other version has been audited or tested. No compatibility with any other module has been
+tested, and none is claimed. Both runs had other modules active; a BBMM module prompt appeared in
+Run 2, unrelated to this module.
+
+## Supported scope
+
+| | `pf2e` | `sf2e` |
+|---|---|---|
+| Tracking, proposals, history, rosters | Yes | Yes |
+| Scheduler: lanes, queueing, due times, clock preview and advance, downtime days, cooldowns | Yes | Yes (no SF2e activity has a cooldown, because no SF2e activity has a planner) |
+| Assisted checks and document changes (planners) | Yes | **No** |
+| Encounter handoff | Yes | **No** (button hidden) |
+| Custom projects | Yes | **No** (not registered: they pay and reward in PF2e coins) |
+| Runtime tested | Partly | **No** |
+
+- Foundry VTT generation 14 only. On any other generation the module does nothing and tells the GM.
+- On any system other than `pf2e` and `sf2e` the module does nothing and tells the GM.
+- The two systems are separate: separate activity lists, compendium IDs and activity IDs. A world
+  only gets its own system's list. PF2e results never count for SF2e.
+- PF2e: Remaster rules only. SF2e: Starfinder Second Edition, at the track-only level.
+- No hard dependency on any other module. No external service. No module socket (`socket: false`).
+
+## Platform limits that shape the design
+
+These come from reading the Foundry 14.371 and PF2e 8.7.2 source (`API-AUDIT.md`) and from the
+runtime runs.
+
+### 1. Secret checks exist in Foundry, but their secrecy is enforced in the interface only
+
+Foundry and PF2e do have secret, blind and whispered rolls. PF2e marks a check with the `secret`
+trait and posts its card in a GM-only or blind mode. **That secrecy is enforced by the interface,
+not by the server.** Foundry sends every chat message, document, flag and world setting to every
+connected client. A blind or whispered roll message still reaches every player's browser with
+its total, DC and degree of success; the player's interface simply does not display it. A player
+can read it from the browser console. The module's source notes this was confirmed in a running
+world on 2026-11-28 (`src/domain/secrets.ts`).
+
+So the module does not rely on blind or whispered messages for secrecy. Its design:
+
+1. **The system rolls on the GM's client, with `createMessage: false`.** PF2e's own
+   `Statistic#roll` computes the total and degree of success (with the system's modifiers and
+   adjustments) and posts nothing. A check is never rolled on a player's client, because that
+   would put the DC and outcome into that player's data.
+2. **Details go to GM-only storage.** The total, DC, natural die, degree and a GM note are saved in
+   the `secretRecords` setting, which is client-scoped: it lives in that GM's browser storage and
+   is never sent to the server.
+3. **Sharing between GMs uses `User#query` only**, under the names
+   `pf2e-activity-manager.secretPull` (a GM on a new browser asks the others for their records) and
+   `pf2e-activity-manager.secretPush` (a GM hands a new record to the other connected GMs). The
+   Foundry server delivers a query to the recipient alone and tells the handler who sent it. Both
+   handlers refuse any sender the server does not report as a GM, and refuse to run on a client
+   whose user is not a GM.
+4. **Public world state holds no secret detail.** A secret outcome is stored with degree `null`
+   and a generic summary such as "Resolved by the GM." The state validator refuses a secret
+   outcome that carries a degree. Healing or damage dice for a secret outcome are rolled without a
+   chat message.
+5. **Optional chat card.** The world setting `secretChatCards` (off by default) also posts the
+   system's blind card. Its settings hint states the leak: players cannot see the card, but its
+   total, DC and result are still sent to their browsers.
+
+Limits that remain:
+
+- **A GM must be connected** to roll a secret check, to resolve one, and to receive a shared record.
+- **Records are per browser.** A GM on a new browser or device pulls records only from GMs who are
+  connected at that moment. A record held only by a GM who clears their site data is lost.
+- **A rolled secret check saves two records** (one when rolled, one with the outcome). Both are GM-only.
+- **Document changes are visible.** When a secret outcome changes a document, that change is not
+  secret. Example: a successful Identify Magic on an item marks it identified, which the item's
+  owner sees; a critical failure leaves it unidentified. The module does not invent false
+  information; the GM narrates.
+- **A failed Identify Magic records a public one-day wait** on the item. That matches what the
+  character knows (they know they failed). A critical failure records no public wait, because the
+  character believes they succeeded.
+- Activities whose results are shared world data cannot be secret: Earn Income (the job's rate
+  reveals the degree) and custom project checks (progress is public). The module refuses a secret
+  check for them.
+
+What players can read, by design: the whole `state` world setting, including other parties'
+assignments, job rates, cooldowns, project templates and project progress. Nothing secret is in it.
+
+GM private notes use a separate client-scoped setting (`privateNotes`). They are not shared with
+other GMs at all.
+
+### 2. Writes are restricted by the platform; the module relies on that and nothing weaker
+
+| Data | Who can write (enforced by the Foundry server) | Module use |
+|---|---|---|
+| World settings | Users with the Modify Configuration Settings permission (Assistant GM by default) | Authoritative activity state; backups |
+| An actor's flags | That actor's owners, and GMs | A player's pending proposal for that actor; step receipts (written by a GM) |
+| Embedded items | The actor's owners, and GMs | Coins, effects, created items, each with a receipt (written by a GM) |
+| Client settings | Only that browser | GM private notes; secret records |
+
+A player cannot change activity state. They can only leave a proposal on an actor they own. Every
+document change the module makes is made by a GM's client (`executor.execute` refuses on a
+non-GM client). Ownership and roster membership are re-read at execution time, never taken from a
+request.
+
+An Assistant GM without the settings permission can open the manager but cannot change anything.
+
+### 3. No compare-and-swap for settings
+
+The server offers no "write only if unchanged". Protection against conflicting writes:
+
+- One client: writes are queued, and each starts from a fresh read.
+- Stale requests: every change names the revision it was based on and is refused if it moved on.
+- Replays: every operation has an ID; repeating one changes nothing.
+- Document steps: each leaves a receipt on its document, so a repeated step changes nothing.
+- Clock: an advance names the world time it was previewed at and is refused if the clock moved.
+- Encounter handoff: one per party per world time.
+- Background work (clock sync, clearing handled proposals, optional auto-accept) runs only on the
+  single active GM's client.
+
+What remains: two GMs who write state in the same instant can still overwrite each other; the
+later write wins. **No exactly-once guarantee across several GM clients is claimed.** This has not
+been tested with two real GM clients.
+
+### 4. State is one bounded setting
+
+History keeps the latest 200 entries; each roster keeps its latest 40 finished assignments; 60
+finished operations are kept (unfinished ones are never pruned); the last 300 handled proposal IDs
+are remembered; up to 100 templates and 50 projects. Receipts on documents are not pruned: a
+`receiptsPerDocument` limit (50) is declared in `src/constants.ts` but nothing enforces it yet.
+
+### 5. Party sheet integration
+
+The PF2e party sheet is an ApplicationV1 sheet. The module adds a header button through Foundry's
+documented ApplicationV1 header-button hook and does not patch the sheet. ApplicationV1 is
+deprecated; if the sheet moves to ApplicationV2, the button disappears and the standalone manager
+keeps working.
+
+### 6. World time
+
+- The module reads `game.time.worldTime` and never uses wall-clock time as game time.
+- A GM can preview an advance (what will start and become due) and then advance the clock once.
+  `game.time.advance` writes the core clock as "the client's current time plus the delta", so the
+  module refuses an advance if the clock moved since the preview.
+- On every `updateWorldTime`, from any source, the single active GM marks queued work started and
+  timed work due. Nothing is resolved by time alone.
+- Moving the clock backwards is recorded in history and warned about. Nothing is undone or refunded.
+- Downtime days are per character. Granting days never moves the clock. Working days with
+  "advance the clock" moves it once by the number of days, not once per character.
+- The time of day shown comes from the system's world clock (in PF2e, the world creation date plus
+  world time). Players see it only when PF2e lets players view its clock.
+
+## Upgrade and recovery
+
+See `MIGRATION-RECOVERY.md`. In short: older state is upgraded in memory and written on the next
+change, **without an automatic backup**; newer state makes the manager read-only; unreadable state
+makes it read-only and offers "Back up and start fresh".
+
+## Known gaps
+
+See `IMPLEMENTATION-STATUS.md`.

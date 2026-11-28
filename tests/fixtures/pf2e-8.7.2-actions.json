@@ -1,0 +1,335 @@
+{
+  "_comment": "Extracted from the PF2e system source. Facts only (IDs, names, traits, publication); no rules text.",
+  "repository": "https://github.com/foundryvtt/pf2e",
+  "tag": "pf2e-8.7.2",
+  "commit": "42040d8b7850e7a99389887e2e0d8ae166b08815",
+  "pack": "pf2e.actionspf2e",
+  "actions": [
+    {
+      "sourcePath": "packs/pf2e/actions/exploration/avoid-notice.json",
+      "slug": "avoid-notice",
+      "_id": "IE2nThCmoyhQA0Jn",
+      "name": "Avoid Notice",
+      "traits": [
+        "exploration"
+      ],
+      "publication": "Pathfinder Player Core",
+      "remaster": true
+    },
+    {
+      "sourcePath": "packs/pf2e/actions/exploration/defend.json",
+      "slug": "defend",
+      "_id": "cYtYKa1gDEl7y2N0",
+      "name": "Defend",
+      "traits": [
+        "exploration"
+      ],
+      "publication": "Pathfinder Player Core",
+      "remaster": true
+    },
+    {
+      "sourcePath": "packs/pf2e/actions/exploration/detect-magic.json",
+      "slug": "detect-magic",
+      "_id": "Yb0C1uLzeHrVLl7a",
+      "name": "Detect Magic",
+      "traits": [
+        "concentrate",
+        "exploration"
+      ],
+      "publication": "Pathfinder Player Core",
+      "remaster": true
+    },
+    {
+      "sourcePath": "packs/pf2e/actions/exploration/follow-the-expert.json",
+      "slug": "follow-the-expert",
+      "_id": "tfa4Sh7wcxCEqL29",
+      "name": "Follow the Expert",
+      "traits": [
+        "auditory",
+        "concentrate",
+        "exploration",
+        "visual"
+      ],
+      "publication": "Pathfinder Player Core",
+      "remaster": true
+    },
+    {
+      "sourcePath": "packs/pf2e/actions/exploration/hustle.json",
+      "slug": "hustle",
+      "_id": "JuqmIAnkL9hVGai8",
+      "name": "Hustle",
+      "traits": [
+        "exploration",
+        "move"
+      ],
+      "publication": "Pathfinder Player Core",
+      "remaster": true
+    },
+    {
+      "sourcePath": "packs/pf2e/actions/exploration/investigate.json",
+      "slug": "investigate",
+      "_id": "EwgTZBWsc8qKaViP",
+      "name": "Investigate",
+      "traits": [
+        "concentrate",
+        "exploration"
+      ],
+      "publication": "Pathfinder Player Core",
+      "remaster": true
+    },
+    {
+      "sourcePath": "packs/pf2e/actions/exploration/repeat-a-spell.json",
+      "slug": "repeat-a-spell",
+      "_id": "OQaFzDtVEOMWizJJ",
+      "name": "Repeat a Spell",
+      "traits": [
+        "concentrate",
+        "exploration"
+      ],
+      "publication": "Pathfinder Player Core",
+      "remaster": true
+    },
+    {
+      "sourcePath": "packs/pf2e/actions/exploration/scout.json",
+      "slug": "scout",
+      "_id": "kV3XM0YJeS2KCSOb",
+      "name": "Scout",
+      "traits": [
+        "concentrate",
+        "exploration"
+      ],
+      "publication": "Pathfinder Player Core",
+      "remaster": true
+    },
+    {
+      "sourcePath": "packs/pf2e/actions/exploration/search.json",
+      "slug": "search",
+      "_id": "TiNDYUGlMmxzxBYU",
+      "name": "Search",
+      "traits": [
+        "concentrate",
+        "exploration"
+      ],
+      "publication": "Pathfinder Player Core",
+      "remaster": true
+    },
+    {
+      "sourcePath": "packs/pf2e/actions/exploration/sustain-an-effect.json",
+      "slug": "sustain-an-effect",
+      "_id": "UqUDWO0TuSzEAKpw",
+      "name": "Sustain an Effect",
+      "traits": [
+        "concentrate",
+        "exploration"
+      ],
+      "publication": "Pathfinder Player Core",
+      "remaster": true
+    },
+    {
+      "sourcePath": "packs/pf2e/actions/skill/cover-tracks.json",
+      "slug": "cover-tracks",
+      "_id": "SB7cMECVtE06kByk",
+      "name": "Cover Tracks",
+      "traits": [
+        "concentrate",
+        "exploration",
+        "move"
+      ],
+      "publication": "Pathfinder Player Core",
+      "remaster": true
+    },
+    {
+      "sourcePath": "packs/pf2e/actions/skill/track.json",
+      "slug": "track",
+      "_id": "EA5vuSgJfiHH7plD",
+      "name": "Track",
+      "traits": [
+        "concentrate",
+        "exploration",
+        "move"
+      ],
+      "publication": "Pathfinder Player Core",
+      "remaster": true
+    },
+    {
+      "sourcePath": "packs/pf2e/actions/skill/sense-direction.json",
+      "slug": "sense-direction",
+      "_id": "fJImDBQfqfjKJOhk",
+      "name": "Sense Direction",
+      "traits": [
+        "exploration",
+        "secret"
+      ],
+      "publication": "Pathfinder Player Core",
+      "remaster": true
+    },
+    {
+      "sourcePath": "packs/pf2e/actions/skill/treat-wounds.json",
+      "slug": "treat-wounds",
+      "_id": "1kGNdIIhuglAjIp9",
+      "name": "Treat Wounds",
+      "traits": [
+        "exploration",
+        "healing",
+        "manipulate"
+      ],
+      "publication": "Pathfinder Player Core",
+      "remaster": true
+    },
+    {
+      "sourcePath": "packs/pf2e/actions/exploration/refocus.json",
+      "slug": "refocus",
+      "_id": "OSefkMgojBLqmRDh",
+      "name": "Refocus",
+      "traits": [
+        "concentrate",
+        "exploration"
+      ],
+      "publication": "Pathfinder Player Core",
+      "remaster": true
+    },
+    {
+      "sourcePath": "packs/pf2e/actions/skill/repair.json",
+      "slug": "repair",
+      "_id": "bT3skovyLUtP22ME",
+      "name": "Repair",
+      "traits": [
+        "exploration",
+        "manipulate"
+      ],
+      "publication": "Pathfinder Player Core",
+      "remaster": true
+    },
+    {
+      "sourcePath": "packs/pf2e/actions/skill/identify-magic.json",
+      "slug": "identify-magic",
+      "_id": "eReSHVEPCsdkSL4G",
+      "name": "Identify Magic",
+      "traits": [
+        "concentrate",
+        "exploration",
+        "secret"
+      ],
+      "publication": "Pathfinder Player Core",
+      "remaster": true
+    },
+    {
+      "sourcePath": "packs/pf2e/actions/skill/identify-alchemy.json",
+      "slug": "identify-alchemy",
+      "_id": "Q4kdWVOf2ztIBFg1",
+      "name": "Identify Alchemy",
+      "traits": [
+        "concentrate",
+        "exploration",
+        "secret"
+      ],
+      "publication": "Pathfinder Player Core",
+      "remaster": true
+    },
+    {
+      "sourcePath": "packs/pf2e/actions/skill/decipher-writing.json",
+      "slug": "decipher-writing",
+      "_id": "d9gbpiQjChYDYA2L",
+      "name": "Decipher Writing",
+      "traits": [
+        "concentrate",
+        "exploration",
+        "secret"
+      ],
+      "publication": "Pathfinder Player Core",
+      "remaster": true
+    },
+    {
+      "sourcePath": "packs/pf2e/actions/skill/learn-a-spell.json",
+      "slug": "learn-a-spell",
+      "_id": "Q5iIYCFdqJFM31GW",
+      "name": "Learn a Spell",
+      "traits": [
+        "concentrate",
+        "exploration"
+      ],
+      "publication": "Pathfinder Player Core",
+      "remaster": true
+    },
+    {
+      "sourcePath": "packs/pf2e/actions/skill/earn-income.json",
+      "slug": "earn-income",
+      "_id": "QyzlsLrqM0EEwd7j",
+      "name": "Earn Income",
+      "traits": [
+        "downtime"
+      ],
+      "publication": "Pathfinder Player Core",
+      "remaster": true
+    },
+    {
+      "sourcePath": "packs/pf2e/actions/skill/craft.json",
+      "slug": "craft",
+      "_id": "rmwa3OyhTZ2i2AHl",
+      "name": "Craft",
+      "traits": [
+        "downtime",
+        "manipulate"
+      ],
+      "publication": "Pathfinder Player Core",
+      "remaster": true
+    },
+    {
+      "sourcePath": "packs/pf2e/actions/skill/subsist.json",
+      "slug": "subsist",
+      "_id": "49y9Ec4bDii8pcD3",
+      "name": "Subsist",
+      "traits": [
+        "downtime"
+      ],
+      "publication": "Pathfinder Player Core",
+      "remaster": true
+    },
+    {
+      "sourcePath": "packs/pf2e/actions/downtime/retraining.json",
+      "slug": "retraining",
+      "_id": "24PSsn1SKpUwYA1X",
+      "name": "Retraining",
+      "traits": [
+        "downtime"
+      ],
+      "publication": "Pathfinder Player Core",
+      "remaster": true
+    },
+    {
+      "sourcePath": "packs/pf2e/actions/skill/treat-disease.json",
+      "slug": "treat-disease",
+      "_id": "TC7OcDa7JlWbqMaN",
+      "name": "Treat Disease",
+      "traits": [
+        "downtime",
+        "manipulate"
+      ],
+      "publication": "Pathfinder Player Core",
+      "remaster": true
+    },
+    {
+      "sourcePath": "packs/pf2e/actions/downtime/long-term-rest.json",
+      "slug": "long-term-rest",
+      "_id": "DXIZ4DHGxhZiWNWb",
+      "name": "Long-Term Rest",
+      "traits": [
+        "downtime"
+      ],
+      "publication": "Pathfinder Player Core",
+      "remaster": true
+    },
+    {
+      "sourcePath": "packs/pf2e/actions/skill/create-forgery.json",
+      "slug": "create-forgery",
+      "_id": "ftG89SjTSa9DYDOD",
+      "name": "Create Forgery",
+      "traits": [
+        "downtime",
+        "secret"
+      ],
+      "publication": "Pathfinder Player Core",
+      "remaster": true
+    }
+  ]
+}

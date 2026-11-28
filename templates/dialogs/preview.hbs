@@ -1,0 +1,38 @@
+<div class="pf2e-activity-manager pf2eam-dialog">
+  {{#if secretDetail}}
+    <div class="pf2eam-banner pf2eam-banner--secret">
+      <p><i class="fa-solid fa-user-secret" inert></i> {{localize "PF2EAM.Preview.secretOnly"}}</p>
+      <p>{{secretDetail}}</p>
+    </div>
+  {{/if}}
+  {{#if checkLine}}<p><strong>{{checkLine}}</strong></p>{{/if}}
+  <p>{{summary}}</p>
+
+  {{#if problems.length}}
+    <div class="pf2eam-banner pf2eam-banner--warn" role="alert">
+      <p>{{localize "PF2EAM.Preview.problems"}}</p>
+      <ul>{{#each problems}}<li>{{this}}</li>{{/each}}</ul>
+    </div>
+  {{/if}}
+  {{#if warnings.length}}
+    <ul class="pf2eam-warnings">{{#each warnings}}<li>{{this}}</li>{{/each}}</ul>
+  {{/if}}
+
+  <h4>{{localize "PF2EAM.Preview.changes"}}</h4>
+  {{#if steps.length}}
+    <ol class="pf2eam-steps">
+      {{#each steps}}<li>{{label}}{{#if manual}} <span class="pf2eam-tag pf2eam-tag--muted">{{../manualLabel}}</span>{{/if}}</li>{{/each}}
+    </ol>
+  {{else}}
+    <p class="pf2eam-empty">{{localize "PF2EAM.Preview.noChanges"}}</p>
+  {{/if}}
+
+  {{#if cooldowns.length}}
+    <ul class="pf2eam-warnings">{{#each cooldowns}}<li>{{this}}</li>{{/each}}</ul>
+  {{/if}}
+
+  {{#if gmDecisions.length}}
+    <h4>{{localize "PF2EAM.Preview.decisions"}}</h4>
+    <ul>{{#each gmDecisions}}<li>{{this}}</li>{{/each}}</ul>
+  {{/if}}
+</div>

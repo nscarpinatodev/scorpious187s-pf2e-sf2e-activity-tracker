@@ -1,0 +1,9 @@
+<nav class="tabs pf2eam-tabs" aria-label="{{localize "PF2EAM.Tab.navLabel"}}">
+  {{#each tabs as |tab|}}
+    <button type="button" class="pf2eam-tab-button {{tab.cssClass}}" data-action="tab" data-group="{{tab.group}}" data-tab="{{tab.id}}"
+            aria-pressed="{{#if tab.active}}true{{else}}false{{/if}}">
+      {{#if tab.icon}}<i class="{{tab.icon}}" inert></i>{{/if}}
+      <span>{{localize tab.label}}</span>
+    </button>
+  {{/each}}
+</nav>

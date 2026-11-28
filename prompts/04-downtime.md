@@ -1,0 +1,3 @@
+# Phase 4 — Downtime and income
+
+Implement allocation and scheduling UI for individual and parallel downtime projects. Build Earn Income first using verified native helper or exact sourced table, persistent job check, workday rate, preview, payout and receipts. Add Subsist, Retrain, Long-Term Rest, Treat Disease, Create Forgery and Learn a Spell at their verified automation levels; retain manual actions for narrative outcomes, character changes and unverified variants. Implement task-level/DC selection, day budgets, interruptions and manual GM override auditing. Test E1 and E3 plus relevant scheduler cases. No PFS-specific defaults or daily automatic rerolls.

@@ -1,0 +1,42 @@
+{
+  "id": "pf2e-activity-manager",
+  "title": "PF2e Activity Manager",
+  "description": "<p>A party-oriented manager for exploration and downtime activities in the Pathfinder Second Edition (Remaster) and Starfinder Second Edition systems. In Pathfinder worlds it rolls checks with the system and applies their results after GM approval; in Starfinder worlds it tracks activities only.</p>",
+  "version": "0.1.0",
+  "compatibility": {
+    "minimum": "14",
+    "maximum": "14"
+  },
+  "relationships": {
+    "systems": [
+      {
+        "id": "pf2e",
+        "type": "system",
+        "compatibility": {
+          "minimum": "8.7.2"
+        }
+      },
+      {
+        "id": "sf2e",
+        "type": "system",
+        "compatibility": {
+          "minimum": "1.7.2"
+        }
+      }
+    ]
+  },
+  "esmodules": [
+    "scripts/main.js"
+  ],
+  "styles": [
+    "styles/pf2e-activity-manager.css"
+  ],
+  "languages": [
+    {
+      "lang": "en",
+      "name": "English",
+      "path": "lang/en.json"
+    }
+  ],
+  "socket": false
+}

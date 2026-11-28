@@ -1,0 +1,485 @@
+/*
+ * PF2e Activity Manager styles.
+ *
+ * Every rule is scoped under .pf2e-activity-manager (the manager window and the module's own
+ * dialog content), and every class the module defines is prefixed pf2eam-. Colors and font sizes
+ * come from Foundry's own custom properties, so the light and dark interface themes both apply
+ * without any theme-specific rules here. No animations or transitions are used.
+ */
+
+.pf2e-activity-manager .window-content {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.pf2e-activity-manager .pf2eam-header {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.pf2e-activity-manager .pf2eam-tabs {
+  flex: none;
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  padding: 4px 12px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+/* Real buttons, so the sections can be reached and switched from the keyboard. */
+.pf2e-activity-manager .pf2eam-tab-button {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+  padding: 6px 8px;
+  border: none;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--color-text-secondary);
+}
+
+.pf2e-activity-manager .pf2eam-tab-button.active {
+  border-bottom-color: var(--color-level-info);
+  color: var(--color-text-primary);
+  font-weight: bold;
+}
+
+.pf2e-activity-manager .pf2eam-tab h3 {
+  margin: 12px 0 6px;
+  border: none;
+  font-size: var(--font-size-16, 1rem);
+  font-weight: bold;
+}
+
+.pf2e-activity-manager .pf2eam-tab h3:first-child {
+  margin-top: 0;
+}
+
+.pf2e-activity-manager .pf2eam-detail code,
+.pf2e-activity-manager .pf2eam-uuid-list code {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.pf2e-activity-manager .pf2eam-tab {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px;
+}
+
+.pf2e-activity-manager .pf2eam-tab:not(.active) {
+  display: none;
+}
+
+.pf2e-activity-manager .pf2eam-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.pf2e-activity-manager .pf2eam-toolbar button,
+.pf2e-activity-manager .pf2eam-buttons button,
+.pf2e-activity-manager .pf2eam-member-actions button,
+.pf2e-activity-manager .pf2eam-banner button {
+  flex: none;
+  width: auto;
+}
+
+.pf2e-activity-manager .pf2eam-roster {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pf2e-activity-manager .pf2eam-roster select {
+  min-width: 12rem;
+  max-width: 20rem;
+}
+
+.pf2e-activity-manager .pf2eam-spacer {
+  flex: 1 1 auto;
+}
+
+.pf2e-activity-manager .pf2eam-clock {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-13);
+  white-space: nowrap;
+}
+
+.pf2e-activity-manager .pf2eam-banner {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--color-border);
+  border-left: 4px solid var(--color-level-info);
+}
+
+.pf2e-activity-manager .pf2eam-banner--warn {
+  border-left-color: var(--color-level-warning);
+}
+
+.pf2e-activity-manager .pf2eam-banner p {
+  margin: 0 0 4px;
+}
+
+.pf2e-activity-manager .pf2eam-hint,
+.pf2e-activity-manager .pf2eam-empty {
+  margin: 0 0 8px;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-13);
+}
+
+.pf2e-activity-manager .pf2eam-members {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pf2e-activity-manager .pf2eam-member {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 0;
+  padding: 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+}
+
+.pf2e-activity-manager .pf2eam-portrait {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  object-fit: cover;
+}
+
+.pf2e-activity-manager .pf2eam-member-body {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.pf2e-activity-manager .pf2eam-name {
+  margin: 0 0 4px;
+  border: none;
+  font-size: var(--font-size-16, 1rem);
+}
+
+.pf2e-activity-manager .pf2eam-activity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 4px;
+}
+
+.pf2e-activity-manager .pf2eam-tag {
+  display: inline-block;
+  padding: 1px 6px;
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  font-size: var(--font-size-12);
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.pf2e-activity-manager .pf2eam-tag--muted {
+  color: var(--color-text-secondary);
+}
+
+.pf2e-activity-manager .pf2eam-tag--accent {
+  border-color: var(--color-level-info);
+}
+
+/* Status is always written out in text; the border color is only a secondary cue. */
+.pf2e-activity-manager .pf2eam-status--active,
+.pf2e-activity-manager .pf2eam-status--resolved {
+  border-color: var(--color-level-success);
+}
+
+.pf2e-activity-manager .pf2eam-status--paused,
+.pf2e-activity-manager .pf2eam-status--due,
+.pf2e-activity-manager .pf2eam-status--needs-adjudication {
+  border-color: var(--color-level-warning);
+}
+
+.pf2e-activity-manager .pf2eam-status--failed-partial {
+  border-color: var(--color-level-error);
+}
+
+.pf2e-activity-manager .pf2eam-detail {
+  display: block;
+  margin: 2px 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-12);
+  overflow-wrap: anywhere;
+}
+
+.pf2e-activity-manager .pf2eam-detail--warn,
+.pf2e-activity-manager .pf2eam-native--differs {
+  color: var(--color-text-primary);
+  font-weight: bold;
+}
+
+.pf2e-activity-manager .pf2eam-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.pf2e-activity-manager .pf2eam-proposal {
+  margin-top: 8px;
+  padding: 8px;
+  border: 1px dashed var(--color-level-info);
+  border-radius: 4px;
+}
+
+.pf2e-activity-manager .pf2eam-proposal--invalid {
+  border-color: var(--color-level-warning);
+}
+
+.pf2e-activity-manager .pf2eam-member-actions {
+  flex: 0 1 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.pf2e-activity-manager .pf2eam-member-actions select {
+  width: 12rem;
+  max-width: 100%;
+}
+
+.pf2e-activity-manager .pf2eam-icon-button {
+  flex: none;
+  min-width: 2rem;
+}
+
+.pf2e-activity-manager .pf2eam-orphans {
+  margin-top: 16px;
+}
+
+.pf2e-activity-manager .pf2eam-table {
+  width: 100%;
+  margin: 0;
+  font-size: var(--font-size-13);
+}
+
+.pf2e-activity-manager .pf2eam-table th,
+.pf2e-activity-manager .pf2eam-table td {
+  padding: 4px 6px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.pf2e-activity-manager .pf2eam-capabilities,
+.pf2e-activity-manager .pf2eam-uuid-list,
+.pf2e-activity-manager .pf2eam-checklist {
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.pf2e-activity-manager .pf2eam-capabilities li {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  margin: 0 0 4px;
+}
+
+.pf2e-activity-manager .pf2eam-checklist {
+  max-height: 16rem;
+  overflow-y: auto;
+}
+
+.pf2e-activity-manager .pf2eam-checklist label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pf2e-activity-manager.pf2eam-dialog textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+.pf2e-activity-manager .pf2eam-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Keyboard focus must stay clearly visible on every control the module renders. */
+.pf2e-activity-manager button:focus-visible,
+.pf2e-activity-manager select:focus-visible,
+.pf2e-activity-manager input:focus-visible,
+.pf2e-activity-manager textarea:focus-visible {
+  outline: 2px solid var(--color-level-info);
+  outline-offset: 1px;
+}
+
+/* Clock controls, the "changes that need you" panel, and lanes (Phases 2–5). */
+
+.pf2e-activity-manager .pf2eam-clock-controls button {
+  flex: none;
+  width: auto;
+}
+
+.pf2e-activity-manager .pf2eam-attention h3 {
+  margin: 0 0 6px;
+}
+
+.pf2e-activity-manager .pf2eam-operation + .pf2eam-operation {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--color-border);
+}
+
+.pf2e-activity-manager .pf2eam-steps {
+  margin: 4px 0;
+  padding-left: 1.5em;
+}
+
+.pf2e-activity-manager .pf2eam-steps li {
+  margin: 0 0 4px;
+}
+
+.pf2e-activity-manager .pf2eam-steps li button {
+  width: auto;
+  margin-left: 4px;
+}
+
+/* Step status is written out; color is a secondary cue only. */
+.pf2e-activity-manager .pf2eam-step--done {
+  border-color: var(--color-level-success);
+}
+
+.pf2e-activity-manager .pf2eam-step--failed,
+.pf2e-activity-manager .pf2eam-step--uncertain {
+  border-color: var(--color-level-error);
+  font-weight: bold;
+}
+
+.pf2e-activity-manager .pf2eam-step--skipped {
+  color: var(--color-text-secondary);
+}
+
+.pf2e-activity-manager .pf2eam-assignment {
+  margin: 0 0 6px;
+  padding: 0 0 0 8px;
+  border-left: 3px solid var(--color-border);
+}
+
+.pf2e-activity-manager .pf2eam-assignment--task {
+  border-left-color: var(--color-level-info);
+}
+
+.pf2e-activity-manager .pf2eam-assignment--downtime {
+  border-left-color: var(--color-level-success);
+}
+
+.pf2e-activity-manager .pf2eam-outcome {
+  color: var(--color-text-primary);
+}
+
+.pf2e-activity-manager .pf2eam-budget {
+  font-weight: bold;
+}
+
+/* Secret details. Only rendered on GM clients; the styling only marks them as GM-only. */
+.pf2e-activity-manager .pf2eam-banner--secret {
+  border-left-color: var(--color-level-error);
+}
+
+.pf2e-activity-manager.pf2eam-dialog .pf2eam-radio {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0;
+}
+
+.pf2e-activity-manager.pf2eam-dialog .pf2eam-radio input {
+  flex: none;
+  margin: 0;
+}
+
+.pf2e-activity-manager.pf2eam-dialog > label:not(.pf2eam-radio) {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 0 8px;
+}
+
+.pf2e-activity-manager.pf2eam-dialog fieldset {
+  margin: 0 0 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--color-border);
+}
+
+/* Custom projects (Phase 6). */
+
+.pf2e-activity-manager .pf2eam-projects {
+  margin-top: 16px;
+}
+
+.pf2e-activity-manager .pf2eam-projects > .pf2eam-toolbar h3 {
+  margin: 0;
+}
+
+.pf2e-activity-manager .pf2eam-phases {
+  margin: 6px 0 0;
+  padding-left: 1.5em;
+}
+
+.pf2e-activity-manager .pf2eam-phase {
+  margin: 0 0 8px;
+}
+
+.pf2e-activity-manager .pf2eam-progress-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--font-size-13);
+}
+
+.pf2e-activity-manager .pf2eam-progress-label progress {
+  flex: 1 1 auto;
+  max-width: 16rem;
+}
+
+.pf2e-activity-manager .pf2eam-filter {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.pf2e-activity-manager .pf2eam-filter select {
+  width: auto;
+}
+
+.pf2e-activity-manager.pf2eam-dialog .pf2eam-code {
+  width: 100%;
+  font-family: var(--font-mono, monospace);
+  font-size: var(--font-size-12);
+  resize: vertical;
+}

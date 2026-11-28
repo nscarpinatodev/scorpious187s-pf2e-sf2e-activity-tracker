@@ -1,0 +1,393 @@
+{
+  "_comment": "Extracted from the SF2e system source and confirmed identical to the installed sf2e 1.7.2 'actions' compendium. Facts only (IDs, names, traits, publication); no rules text.",
+  "repository": "https://github.com/foundryvtt/pf2e",
+  "tag": "sf2e-1.7.2",
+  "commit": "42040d8b7850e7a99389887e2e0d8ae166b08815",
+  "pack": "sf2e.actions",
+  "absentFromPack": [
+    "Sustain an Effect",
+    "Identify Alchemy",
+    "Long-Term Rest"
+  ],
+  "actions": [
+    {
+      "sourcePath": "packs/pf2e/actions/exploration/avoid-notice.json",
+      "builtFrom": "pf2e source file, copied into the sf2e pack by build/duplicates.json",
+      "slug": "avoid-notice",
+      "_id": "IE2nThCmoyhQA0Jn",
+      "name": "Avoid Notice",
+      "traits": [
+        "exploration"
+      ],
+      "publication": "Starfinder Player Core",
+      "remaster": true
+    },
+    {
+      "sourcePath": "packs/pf2e/actions/exploration/defend.json",
+      "builtFrom": "pf2e source file, copied into the sf2e pack by build/duplicates.json",
+      "slug": "defend",
+      "_id": "cYtYKa1gDEl7y2N0",
+      "name": "Defend",
+      "traits": [
+        "exploration"
+      ],
+      "publication": "Starfinder Player Core",
+      "remaster": true
+    },
+    {
+      "sourcePath": "packs/pf2e/actions/exploration/detect-magic.json",
+      "builtFrom": "pf2e source file, copied into the sf2e pack by build/duplicates.json",
+      "slug": "detect-magic",
+      "_id": "Yb0C1uLzeHrVLl7a",
+      "name": "Detect Magic",
+      "traits": [
+        "concentrate",
+        "exploration"
+      ],
+      "publication": "Starfinder Player Core",
+      "remaster": true
+    },
+    {
+      "sourcePath": "packs/pf2e/actions/exploration/follow-the-expert.json",
+      "builtFrom": "pf2e source file, copied into the sf2e pack by build/duplicates.json",
+      "slug": "follow-the-expert",
+      "_id": "tfa4Sh7wcxCEqL29",
+      "name": "Follow the Expert",
+      "traits": [
+        "auditory",
+        "concentrate",
+        "exploration",
+        "visual"
+      ],
+      "publication": "Starfinder Player Core",
+      "remaster": true
+    },
+    {
+      "sourcePath": "packs/pf2e/actions/exploration/hustle.json",
+      "builtFrom": "pf2e source file, copied into the sf2e pack by build/duplicates.json",
+      "slug": "hustle",
+      "_id": "JuqmIAnkL9hVGai8",
+      "name": "Hustle",
+      "traits": [
+        "exploration",
+        "move"
+      ],
+      "publication": "Starfinder Player Core",
+      "remaster": true
+    },
+    {
+      "sourcePath": "packs/pf2e/actions/exploration/investigate.json",
+      "builtFrom": "pf2e source file, copied into the sf2e pack by build/duplicates.json",
+      "slug": "investigate",
+      "_id": "EwgTZBWsc8qKaViP",
+      "name": "Investigate",
+      "traits": [
+        "concentrate",
+        "exploration"
+      ],
+      "publication": "Starfinder Player Core",
+      "remaster": true
+    },
+    {
+      "sourcePath": "packs/pf2e/actions/exploration/repeat-a-spell.json",
+      "builtFrom": "pf2e source file, copied into the sf2e pack by build/duplicates.json",
+      "slug": "repeat-a-spell",
+      "_id": "OQaFzDtVEOMWizJJ",
+      "name": "Repeat a Spell",
+      "traits": [
+        "concentrate",
+        "exploration"
+      ],
+      "publication": "Starfinder Player Core",
+      "remaster": true
+    },
+    {
+      "sourcePath": "packs/pf2e/actions/exploration/scout.json",
+      "builtFrom": "pf2e source file, copied into the sf2e pack by build/duplicates.json",
+      "slug": "scout",
+      "_id": "kV3XM0YJeS2KCSOb",
+      "name": "Scout",
+      "traits": [
+        "concentrate",
+        "exploration"
+      ],
+      "publication": "Starfinder Player Core",
+      "remaster": true
+    },
+    {
+      "sourcePath": "packs/pf2e/actions/exploration/search.json",
+      "builtFrom": "pf2e source file, copied into the sf2e pack by build/duplicates.json",
+      "slug": "search",
+      "_id": "TiNDYUGlMmxzxBYU",
+      "name": "Search",
+      "traits": [
+        "concentrate",
+        "exploration"
+      ],
+      "publication": "Starfinder Player Core",
+      "remaster": true
+    },
+    {
+      "sourcePath": "packs/pf2e/actions/skill/cover-tracks.json",
+      "builtFrom": "pf2e source file, copied into the sf2e pack by build/duplicates.json",
+      "slug": "cover-tracks",
+      "_id": "SB7cMECVtE06kByk",
+      "name": "Cover Tracks",
+      "traits": [
+        "concentrate",
+        "exploration",
+        "move"
+      ],
+      "publication": "Starfinder Player Core",
+      "remaster": true
+    },
+    {
+      "sourcePath": "packs/pf2e/actions/skill/track.json",
+      "builtFrom": "pf2e source file, copied into the sf2e pack by build/duplicates.json",
+      "slug": "track",
+      "_id": "EA5vuSgJfiHH7plD",
+      "name": "Track",
+      "traits": [
+        "concentrate",
+        "exploration",
+        "move"
+      ],
+      "publication": "Starfinder Player Core",
+      "remaster": true
+    },
+    {
+      "sourcePath": "packs/sf2e/actions/exploration/analyze-environment.json",
+      "builtFrom": "sf2e source file",
+      "slug": "analyze-environment",
+      "_id": "PKu1HhCbmhuwm82o",
+      "name": "Analyze Environment",
+      "traits": [
+        "concentrate",
+        "exploration"
+      ],
+      "publication": "Starfinder Player Core",
+      "remaster": true
+    },
+    {
+      "sourcePath": "packs/sf2e/actions/exploration/livestream.json",
+      "builtFrom": "sf2e source file",
+      "slug": "livestream",
+      "_id": "n2QwzNZLrpVnM58K",
+      "name": "Livestream",
+      "traits": [
+        "concentrate",
+        "exploration"
+      ],
+      "publication": "Starfinder Player Core",
+      "remaster": true
+    },
+    {
+      "sourcePath": "packs/sf2e/actions/skill/sense-direction.json",
+      "builtFrom": "sf2e source file",
+      "slug": "sense-direction",
+      "_id": "fJImDBQfqfjKJOhk",
+      "name": "Sense Direction",
+      "traits": [
+        "exploration",
+        "secret"
+      ],
+      "publication": "Starfinder Player Core",
+      "remaster": true
+    },
+    {
+      "sourcePath": "packs/sf2e/actions/exploration/treat-wounds.json",
+      "builtFrom": "sf2e source file",
+      "slug": "treat-wounds",
+      "_id": "1kGNdIIhuglAjIp9",
+      "name": "Treat Wounds",
+      "traits": [
+        "exploration",
+        "healing",
+        "manipulate"
+      ],
+      "publication": "Starfinder Player Core",
+      "remaster": true
+    },
+    {
+      "sourcePath": "packs/pf2e/actions/exploration/refocus.json",
+      "builtFrom": "pf2e source file, copied into the sf2e pack by build/duplicates.json",
+      "slug": "refocus",
+      "_id": "OSefkMgojBLqmRDh",
+      "name": "Refocus",
+      "traits": [
+        "concentrate",
+        "exploration"
+      ],
+      "publication": "Starfinder Player Core",
+      "remaster": true
+    },
+    {
+      "sourcePath": "packs/sf2e/actions/skill/repair.json",
+      "builtFrom": "sf2e source file",
+      "slug": "repair",
+      "_id": "bT3skovyLUtP22ME",
+      "name": "Repair",
+      "traits": [
+        "exploration",
+        "manipulate"
+      ],
+      "publication": "Starfinder Player Core",
+      "remaster": true
+    },
+    {
+      "sourcePath": "packs/pf2e/actions/skill/identify-magic.json",
+      "builtFrom": "pf2e source file, copied into the sf2e pack by build/duplicates.json",
+      "slug": "identify-magic",
+      "_id": "eReSHVEPCsdkSL4G",
+      "name": "Identify Magic",
+      "traits": [
+        "concentrate",
+        "exploration",
+        "secret"
+      ],
+      "publication": "Starfinder Player Core",
+      "remaster": true
+    },
+    {
+      "sourcePath": "packs/sf2e/actions/skill/decipher-writing.json",
+      "builtFrom": "sf2e source file",
+      "slug": "decipher-writing",
+      "_id": "d9gbpiQjChYDYA2L",
+      "name": "Decipher Writing",
+      "traits": [
+        "concentrate",
+        "exploration",
+        "secret"
+      ],
+      "publication": "Starfinder Player Core",
+      "remaster": true
+    },
+    {
+      "sourcePath": "packs/sf2e/actions/skill/learn-a-spell.json",
+      "builtFrom": "sf2e source file",
+      "slug": "learn-a-spell",
+      "_id": "Q5iIYCFdqJFM31GW",
+      "name": "Learn a Spell",
+      "traits": [
+        "concentrate",
+        "exploration"
+      ],
+      "publication": "Starfinder Player Core",
+      "remaster": true
+    },
+    {
+      "sourcePath": "packs/sf2e/actions/exploration/install-upgrade.json",
+      "builtFrom": "sf2e source file",
+      "slug": "install-upgrade",
+      "_id": "d4vJxq49lUb7fGXq",
+      "name": "Install Upgrade",
+      "traits": [
+        "exploration",
+        "manipulate"
+      ],
+      "publication": "Starfinder Player Core",
+      "remaster": true
+    },
+    {
+      "sourcePath": "packs/sf2e/actions/exploration/implant-augmentation.json",
+      "builtFrom": "sf2e source file",
+      "slug": "implant-augmentation",
+      "_id": "Iy3IsWEfMLGiVAPv",
+      "name": "Implant Augmentation",
+      "traits": [
+        "exploration",
+        "manipulate"
+      ],
+      "publication": "Starfinder Player Core",
+      "remaster": true
+    },
+    {
+      "sourcePath": "packs/sf2e/actions/exploration/recharge.json",
+      "builtFrom": "sf2e source file",
+      "slug": "recharge",
+      "_id": "ydUK0TjHlK8VKgbs",
+      "name": "Recharge",
+      "traits": [
+        "exploration",
+        "manipulate"
+      ],
+      "publication": "Starfinder Player Core",
+      "remaster": true
+    },
+    {
+      "sourcePath": "packs/sf2e/actions/skill/earn-income.json",
+      "builtFrom": "sf2e source file",
+      "slug": "earn-income",
+      "_id": "QyzlsLrqM0EEwd7j",
+      "name": "Earn Income",
+      "traits": [
+        "downtime"
+      ],
+      "publication": "Starfinder Player Core",
+      "remaster": true
+    },
+    {
+      "sourcePath": "packs/sf2e/actions/downtime/craft.json",
+      "builtFrom": "sf2e source file",
+      "slug": "craft",
+      "_id": "rmwa3OyhTZ2i2AHl",
+      "name": "Craft",
+      "traits": [
+        "downtime",
+        "manipulate"
+      ],
+      "publication": "Starfinder Player Core",
+      "remaster": true
+    },
+    {
+      "sourcePath": "packs/sf2e/actions/skill/subsist.json",
+      "builtFrom": "sf2e source file",
+      "slug": "subsist",
+      "_id": "49y9Ec4bDii8pcD3",
+      "name": "Subsist",
+      "traits": [
+        "downtime"
+      ],
+      "publication": "Starfinder Player Core",
+      "remaster": true
+    },
+    {
+      "sourcePath": "packs/pf2e/actions/downtime/retraining.json",
+      "builtFrom": "pf2e source file, copied into the sf2e pack by build/duplicates.json",
+      "slug": "retraining",
+      "_id": "24PSsn1SKpUwYA1X",
+      "name": "Retraining",
+      "traits": [
+        "downtime"
+      ],
+      "publication": "Starfinder Player Core",
+      "remaster": true
+    },
+    {
+      "sourcePath": "packs/sf2e/actions/skill/treat-disease.json",
+      "builtFrom": "sf2e source file",
+      "slug": "treat-disease",
+      "_id": "TC7OcDa7JlWbqMaN",
+      "name": "Treat Disease",
+      "traits": [
+        "downtime",
+        "manipulate"
+      ],
+      "publication": "Starfinder Player Core",
+      "remaster": true
+    },
+    {
+      "sourcePath": "packs/pf2e/actions/skill/create-forgery.json",
+      "builtFrom": "pf2e source file, copied into the sf2e pack by build/duplicates.json",
+      "slug": "create-forgery",
+      "_id": "ftG89SjTSa9DYDOD",
+      "name": "Create Forgery",
+      "traits": [
+        "downtime",
+        "secret"
+      ],
+      "publication": "Starfinder Player Core",
+      "remaster": true
+    }
+  ]
+}

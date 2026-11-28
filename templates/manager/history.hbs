@@ -1,0 +1,62 @@
+<section class="tab pf2eam-tab {{tab.cssClass}}" data-group="{{tab.group}}" data-tab="{{tab.id}}">
+  <div class="pf2eam-toolbar">
+    <p class="pf2eam-hint">
+      {{#if view.isGM}}{{localize "PF2EAM.History.hintGM"}}{{else}}{{localize "PF2EAM.History.hintPlayer"}}{{/if}}
+    </p>
+    <span class="pf2eam-spacer"></span>
+    {{#if view.historyTotal}}
+      <label class="pf2eam-filter">
+        <span>{{localize "PF2EAM.History.filter.label"}}</span>
+        <select data-history-filter>
+          {{#each view.historyFilters}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
+        </select>
+      </label>
+    {{/if}}
+    {{#if view.hasHistory}}
+      <button type="button" data-action="exportHistory">
+        <i class="fa-solid fa-download" inert></i> {{localize "PF2EAM.History.export"}}
+      </button>
+    {{/if}}
+  </div>
+
+  {{#if view.hasHistory}}
+    <table class="pf2eam-table">
+      <caption class="pf2eam-sr-only">{{localize "PF2EAM.Tab.history"}}</caption>
+      <thead>
+        <tr>
+          <th scope="col">{{localize "PF2EAM.History.col.when"}}</th>
+          <th scope="col">{{localize "PF2EAM.History.col.event"}}</th>
+          <th scope="col">{{localize "PF2EAM.History.col.who"}}</th>
+          <th scope="col">{{localize "PF2EAM.History.col.activity"}}</th>
+          <th scope="col">{{localize "PF2EAM.History.col.status"}}</th>
+          <th scope="col">{{localize "PF2EAM.History.col.outcome"}}</th>
+          <th scope="col">{{localize "PF2EAM.History.col.detail"}}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{#each view.history}}
+          <tr data-operation-id="{{id}}">
+            <td>
+              <span>{{recordedLabel}}</span>
+              {{#if worldTimeLabel}}<span class="pf2eam-detail">{{localize "PF2EAM.History.worldClock"}} {{worldTimeLabel}}</span>{{/if}}
+            </td>
+            <td>{{kindLabel}}</td>
+            <td>{{actorName}}</td>
+            <td>{{activityLabel}}</td>
+            <td>{{statusLabel}}</td>
+            <td>{{resolutionLabel}}</td>
+            <td>
+              {{#if detail}}<span>{{detail}}</span>{{/if}}
+              {{#if by}}<span class="pf2eam-detail">{{by}}</span>{{/if}}
+              <span class="pf2eam-detail"><code>{{id}}</code></span>
+            </td>
+          </tr>
+        {{/each}}
+      </tbody>
+    </table>
+  {{else if view.historyTotal}}
+    <p class="pf2eam-empty">{{localize "PF2EAM.History.noMatch"}}</p>
+  {{else}}
+    <p class="pf2eam-empty">{{localize "PF2EAM.History.empty"}}</p>
+  {{/if}}
+</section>

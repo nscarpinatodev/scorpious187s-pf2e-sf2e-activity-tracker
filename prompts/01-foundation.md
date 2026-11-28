@@ -1,0 +1,3 @@
+# Phase 1 — Foundation and working shell
+
+Read project specifications and existing implementation status. Audit versions/APIs first as described in MASTER-PROMPT.md. Scaffold manifest/build/lint/test/localization, a typed activity registry, state model, migrations and storage/authority adapters. Implement independent ApplicationV2 manager with Exploration, Downtime and History tabs, party roster selection, a discoverable launcher, GM/player visibility, one track-only assignment workflow and persistent state. Use native party integration only if verified. Add a basic public API and launch macro. Deliver working module distribution and A-series tests; document actual runtime limitations. No fake action rolls or placeholder buttons that claim working automation.

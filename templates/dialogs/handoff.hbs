@@ -1,0 +1,16 @@
+<div class="pf2e-activity-manager pf2eam-dialog">
+  <p class="pf2eam-hint">{{localize "PF2EAM.Handoff.hint"}}</p>
+  <table class="pf2eam-table">
+    <thead><tr><th scope="col">{{localize "PF2EAM.History.col.who"}}</th><th scope="col">{{localize "PF2EAM.History.col.activity"}}</th><th scope="col">{{localize "PF2EAM.Handoff.effect"}}</th></tr></thead>
+    <tbody>
+      {{#each lines}}<tr><td>{{actorName}}</td><td>{{activityLabel}}</td><td>{{text}}</td></tr>{{/each}}
+    </tbody>
+  </table>
+  <h4>{{localize "PF2EAM.Preview.changes"}}</h4>
+  {{#if steps.length}}
+    <ol class="pf2eam-steps">{{#each steps}}<li>{{label}}</li>{{/each}}</ol>
+  {{else}}
+    <p class="pf2eam-empty">{{localize "PF2EAM.Preview.noChanges"}}</p>
+  {{/if}}
+  {{#if gmDecisions.length}}<ul>{{#each gmDecisions}}<li>{{this}}</li>{{/each}}</ul>{{/if}}
+</div>

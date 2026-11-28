@@ -1,0 +1,225 @@
+<section class="tab pf2eam-tab {{tab.cssClass}}" data-group="{{tab.group}}" data-tab="{{tab.id}}" data-mode="{{mode.mode}}">
+  <div class="pf2eam-toolbar">
+    <p class="pf2eam-hint">
+      <i class="fa-solid fa-circle-info" inert></i>
+      {{#if mode.isExploration}}{{localize "PF2EAM.Hint.exploration"}}{{else}}{{localize "PF2EAM.Hint.downtime"}}{{/if}}
+    </p>
+    <span class="pf2eam-spacer"></span>
+    {{#if @root.view.canAdvance}}
+      {{#if mode.isExploration}}
+        {{#if @root.view.canHandoff}}<button type="button" data-action="handoff"><i class="fa-solid fa-swords" inert></i> {{localize "PF2EAM.Handoff.button"}}</button>{{/if}}
+      {{else}}
+        <button type="button" data-action="grantDays"><i class="fa-solid fa-calendar-plus" inert></i> {{localize "PF2EAM.Downtime.grant"}}</button>
+        <button type="button" data-action="workDays"><i class="fa-solid fa-person-digging" inert></i> {{localize "PF2EAM.Downtime.work"}}</button>
+      {{/if}}
+    {{/if}}
+  </div>
+
+  {{#if mode.hasMembers}}
+    <ul class="pf2eam-members">
+      {{#each mode.members as |member|}}
+        <li class="pf2eam-member" data-actor-uuid="{{member.actorUuid}}">
+          <img class="pf2eam-portrait" src="{{member.img}}" alt="" width="48" height="48" loading="lazy">
+
+          <div class="pf2eam-member-body">
+            <h3 class="pf2eam-name">{{member.name}}</h3>
+            {{#if member.budget}}
+              <p class="pf2eam-detail pf2eam-budget">
+                <i class="fa-solid fa-calendar-days" inert></i>
+                {{localize "PF2EAM.Downtime.budget" granted=member.budget.granted spent=member.budget.spent remaining=member.budget.remaining}}
+              </p>
+            {{/if}}
+
+            {{#each member.lanes}}
+              <div class="pf2eam-assignment pf2eam-assignment--{{lane}}" data-assignment-id="{{id}}" data-revision="{{revision}}">
+                <p class="pf2eam-activity">
+                  <strong>{{activityLabel}}</strong>
+                  <span class="pf2eam-tag">{{laneLabel}}</span>
+                  <span class="pf2eam-tag pf2eam-status pf2eam-status--{{status}}">{{statusLabel}}</span>
+                  <span class="pf2eam-tag pf2eam-tag--muted">{{automationLabel}}</span>
+                </p>
+                {{#unless known}}<p class="pf2eam-detail pf2eam-detail--warn">{{localize "PF2EAM.UnknownActivityHint"}}</p>{{/unless}}
+                {{#if suspendedLabel}}<p class="pf2eam-detail">{{suspendedLabel}}</p>{{/if}}
+                {{#if startsLabel}}<p class="pf2eam-detail"><i class="fa-solid fa-hourglass-start" inert></i> {{startsLabel}}</p>{{/if}}
+                {{#if timeLabel}}
+                  <p class="pf2eam-detail {{#if timeElapsed}}pf2eam-detail--warn{{/if}}">
+                    <i class="fa-solid fa-hourglass-half" inert></i> {{timeLabel}}
+                  </p>
+                {{/if}}
+                {{#if outcomeLabel}}<p class="pf2eam-detail pf2eam-outcome">{{outcomeLabel}}</p>{{/if}}
+                {{#if jobLabel}}<p class="pf2eam-detail">{{jobLabel}}</p>{{/if}}
+                {{#if requestedByLabel}}<p class="pf2eam-detail">{{requestedByLabel}}</p>{{/if}}
+                {{#if overrideReason}}<p class="pf2eam-detail">{{localize "PF2EAM.Assign.overrideShown" reason=overrideReason}}</p>{{/if}}
+                {{#if note}}<p class="pf2eam-detail">{{note}}</p>{{/if}}
+                {{#if prerequisites.length}}
+                  <p class="pf2eam-detail">
+                    {{localize "PF2EAM.Prerequisite.label"}}
+                    {{#each prerequisites}}{{this}}{{#unless @last}}; {{/unless}}{{/each}}
+                  </p>
+                {{/if}}
+                {{#if unsupportedFeats.length}}
+                  <p class="pf2eam-detail">
+                    {{localize "PF2EAM.Feats.notImplemented"}}
+                    {{#each unsupportedFeats}}{{this}}{{#unless @last}}, {{/unless}}{{/each}}
+                  </p>
+                {{/if}}
+                {{#if privateNote}}
+                  <p class="pf2eam-detail pf2eam-private"><i class="fa-solid fa-lock" inert></i> {{privateNote}}</p>
+                {{/if}}
+                {{#if operationPending}}<p class="pf2eam-detail pf2eam-detail--warn">{{localize "PF2EAM.Operation.pendingHint"}}</p>{{/if}}
+                <div class="pf2eam-buttons">
+                  {{#if canResolve}}<button type="button" data-action="resolve">{{resolveLabel}}</button>{{/if}}
+                  {{#each actions}}<button type="button" data-action="plannerAction" data-action-id="{{id}}" data-needs-check="{{needsCheck}}">{{label}}</button>{{/each}}
+                  {{#if canPause}}<button type="button" data-action="pause">{{localize "PF2EAM.Action.pause"}}</button>{{/if}}
+                  {{#if canResume}}<button type="button" data-action="resume">{{localize "PF2EAM.Action.resume"}}</button>{{/if}}
+                  {{#if canComplete}}<button type="button" data-action="complete">{{localize "PF2EAM.Action.complete"}}</button>{{/if}}
+                  {{#if canCancel}}<button type="button" data-action="cancel">{{localize "PF2EAM.Action.cancel"}}</button>{{/if}}
+                  {{#if @root.view.isGM}}
+                    <button type="button" class="pf2eam-icon-button" data-action="privateNote"
+                            data-tooltip aria-label="{{localize "PF2EAM.PrivateNote.title"}}">
+                      <i class="fa-solid fa-lock" inert></i>
+                    </button>
+                  {{/if}}
+                </div>
+              </div>
+            {{else}}
+              <p class="pf2eam-empty">{{localize "PF2EAM.NoActivity"}}</p>
+            {{/each}}
+
+            {{#if member.native}}
+              <p class="pf2eam-detail pf2eam-native pf2eam-native--{{member.native.sync}}">
+                <i class="fa-solid fa-id-card" inert></i>
+                {{member.native.syncLabel}}{{#if member.native.activities.length}}:
+                  {{#each member.native.activities}}{{this}}{{#unless @last}}, {{/unless}}{{/each}}{{/if}}
+              </p>
+            {{/if}}
+
+            {{#if member.proposal}}
+              {{#with member.proposal}}
+                <div class="pf2eam-proposal {{#unless valid}}pf2eam-proposal--invalid{{/unless}}">
+                  <p class="pf2eam-activity">
+                    <span class="pf2eam-tag pf2eam-tag--accent">{{localize "PF2EAM.Proposal.label"}}</span>
+                    <strong>{{activityLabel}}</strong>
+                  </p>
+                  {{#if proposedByLabel}}<p class="pf2eam-detail">{{proposedByLabel}}</p>{{/if}}
+                  {{#if note}}<p class="pf2eam-detail">{{note}}</p>{{/if}}
+                  {{#if problemLabel}}<p class="pf2eam-detail pf2eam-detail--warn">{{problemLabel}}</p>{{/if}}
+                  <div class="pf2eam-buttons">
+                    {{#if canAccept}}<button type="button" data-action="acceptProposal">{{localize "PF2EAM.Action.accept"}}</button>{{/if}}
+                    {{#if canReject}}<button type="button" data-action="rejectProposal">{{localize "PF2EAM.Action.reject"}}</button>{{/if}}
+                    {{#if canWithdraw}}<button type="button" data-action="withdrawProposal">{{localize "PF2EAM.Action.withdraw"}}</button>{{/if}}
+                  </div>
+                </div>
+              {{/with}}
+            {{/if}}
+          </div>
+
+          {{#if member.canAct}}
+            <div class="pf2eam-member-actions">
+              <select data-activity-select aria-label="{{member.selectLabel}}">
+                {{#each @root.mode.groups}}
+                  <optgroup label="{{label}}">
+                    {{#each options}}<option value="{{id}}">{{label}}</option>{{/each}}
+                  </optgroup>
+                {{/each}}
+              </select>
+              <button type="button" data-action="assignOrPropose"
+                      data-base-assignment-id="{{member.baseAssignmentId}}" data-base-revision="{{member.baseRevision}}"
+                      data-base-travel="{{member.bases.travel}}" data-base-task="{{member.bases.task}}" data-base-downtime="{{member.bases.downtime}}">
+                {{@root.mode.actionLabel}}
+              </button>
+            </div>
+          {{/if}}
+        </li>
+      {{/each}}
+    </ul>
+  {{else}}
+    <p class="pf2eam-empty">{{localize "PF2EAM.NoMembers"}}</p>
+  {{/if}}
+
+  {{#if mode.orphans.length}}
+    <section class="pf2eam-orphans" aria-labelledby="{{partId}}-orphans">
+      <h3 id="{{partId}}-orphans">{{localize "PF2EAM.Orphans.title"}}</h3>
+      <p class="pf2eam-detail">{{localize "PF2EAM.Orphans.hint"}}</p>
+      <ul class="pf2eam-members">
+        {{#each mode.orphans}}
+          <li class="pf2eam-member" data-assignment-id="{{assignmentId}}" data-revision="{{revision}}">
+            <div class="pf2eam-member-body">
+              <p class="pf2eam-activity">
+                <strong>{{activityLabel}}</strong>
+                <span class="pf2eam-tag">{{statusLabel}}</span>
+              </p>
+              <p class="pf2eam-detail"><code>{{actorUuid}}</code></p>
+            </div>
+            {{#if canCancel}}
+              <div class="pf2eam-member-actions">
+                <button type="button" data-action="cancel">{{localize "PF2EAM.Action.cancel"}}</button>
+              </div>
+            {{/if}}
+          </li>
+        {{/each}}
+      </ul>
+    </section>
+  {{/if}}
+{{#unless mode.isExploration}}
+    <section class="pf2eam-projects" aria-labelledby="{{partId}}-projects">
+      <div class="pf2eam-toolbar">
+        <h3 id="{{partId}}-projects">{{localize "PF2EAM.Project.title"}}</h3>
+        <span class="pf2eam-tag pf2eam-tag--muted">{{localize "PF2EAM.HouseRule"}}</span>
+        <span class="pf2eam-spacer"></span>
+        {{#if @root.view.canAdvance}}
+          <button type="button" data-action="startProject"><i class="fa-solid fa-hammer" inert></i> {{localize "PF2EAM.Project.start"}}</button>
+        {{/if}}
+      </div>
+      <p class="pf2eam-hint">{{localize "PF2EAM.Project.hint"}}</p>
+      {{#if @root.view.projects.length}}
+        <ul class="pf2eam-members">
+          {{#each @root.view.projects as |project|}}
+            <li class="pf2eam-member pf2eam-project" data-project-id="{{project.id}}">
+              <div class="pf2eam-member-body">
+                <h4 class="pf2eam-name">{{project.name}}</h4>
+                <p class="pf2eam-activity">
+                  <span class="pf2eam-tag pf2eam-status--{{#if project.isActive}}active{{else}}resolved{{/if}}">{{project.statusLabel}}</span>
+                  <span class="pf2eam-tag pf2eam-tag--muted">{{project.templateLabel}}</span>
+                </p>
+                {{#if project.workers.length}}
+                  <p class="pf2eam-detail">{{localize "PF2EAM.Project.workers"}} {{#each project.workers}}{{this}}{{#unless @last}}, {{/unless}}{{/each}}</p>
+                {{/if}}
+                <ol class="pf2eam-phases">
+                  {{#each project.phases as |phase|}}
+                    <li class="pf2eam-phase" data-phase-id="{{phase.id}}">
+                      <p class="pf2eam-activity">
+                        <strong>{{phase.name}}</strong>
+                        {{#if phase.completed}}<span class="pf2eam-tag pf2eam-status--resolved">{{localize "PF2EAM.Project.phaseDone"}}</span>
+                        {{else if phase.locked}}<span class="pf2eam-tag pf2eam-tag--muted">{{localize "PF2EAM.Project.phaseLocked"}}</span>{{/if}}
+                      </p>
+                      <label class="pf2eam-progress-label">
+                        <span>{{localize "PF2EAM.Project.progress" progress=phase.progress target=phase.target}}</span>
+                        <progress max="{{phase.target}}" value="{{phase.progress}}">{{phase.percent}}%</progress>
+                      </label>
+                      <p class="pf2eam-detail">{{phase.cadenceLabel}} · {{phase.dcLabel}} · {{phase.skillsLabel}} · {{phase.contributorsLabel}}</p>
+                      {{#if phase.costsLabel}}<p class="pf2eam-detail">{{localize "PF2EAM.Project.costs"}} {{phase.costsLabel}}{{#if phase.costsPaid}} ({{localize "PF2EAM.Project.paid"}}){{/if}}</p>{{/if}}
+                      {{#if phase.rewardsLabel}}<p class="pf2eam-detail">{{localize "PF2EAM.Project.rewards"}} {{phase.rewardsLabel}}{{#if phase.rewardsGranted}} ({{localize "PF2EAM.Project.granted"}}){{/if}}</p>{{/if}}
+                      {{#if project.canManage}}{{#if phase.workable}}
+                        <div class="pf2eam-buttons">
+                          <button type="button" data-action="projectWork">{{localize "PF2EAM.Project.assign"}}</button>
+                        </div>
+                      {{/if}}{{/if}}
+                    </li>
+                  {{/each}}
+                </ol>
+              </div>
+              {{#if project.canManage}}
+                <div class="pf2eam-member-actions">
+                  <button type="button" data-action="cancelProject">{{localize "PF2EAM.Project.cancel"}}</button>
+                </div>
+              {{/if}}
+            </li>
+          {{/each}}
+        </ul>
+      {{else}}
+        <p class="pf2eam-empty">{{localize "PF2EAM.Project.empty"}}</p>
+      {{/if}}
+    </section>
+  {{/unless}}
+</section>

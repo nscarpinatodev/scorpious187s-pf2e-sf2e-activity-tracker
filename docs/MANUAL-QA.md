@@ -1,0 +1,338 @@
+# Manual QA checklist
+
+**Status (2026-11-28): two runs on PF2e, both with gaps. None on SF2e.**
+
+| Run | Date | Foundry | System | Scope | Result |
+|---|---|---|---|---|---|
+| Run 1 | 2026-11-28 | 14.371 | PF2e 8.7.2 | Phase 1: A1–A4, B (display only), F2 | Pass after eight fixes, with gaps |
+| Run 2 | 2026-11-28 | 14.371 | PF2e 8.7.2 | Phases 2–6: migration, clock, Treat Wounds, secret check, downtime, Earn Income, projects, player view, handoff | Pass after eight fixes, with gaps |
+| SF2e | — | — | SF2e 1.7.2 | — | **Not run.** The owner will test SF2e later |
+
+Automated tests use in-memory fakes. They cannot show that Foundry enforces permissions, that the
+window renders, or that PF2e data looks the way the audit says. This checklist is what establishes
+that. Until a clean pass, do not add `compatibility.verified` to `module.json`.
+
+The checkboxes below are left unticked; the result tables at the end are the record. Items marked
+**(unverified)** have never been run in Foundry.
+
+## Setup
+
+1. Use a **disposable** world. Never a live campaign.
+2. Foundry VTT 14.371, PF2e 8.7.2 (or SF2e 1.7.2 for the SF2e run). Record the exact versions.
+3. Disable every other module for the first pass.
+4. Build and install: `npm install`, `npm run build`, copy or symlink `dist/` to
+   `<Foundry user data>/Data/modules/pf2e-activity-manager`, restart Foundry, enable the module.
+5. Users: one Gamemaster, **two** Players (P1, P2), and for the concurrency items a second GM or
+   Assistant GM.
+6. Actors: a party with two characters (C1 owned by P1, C2 owned by P2); a second party with C3
+   (owned by nobody); C4 in no party. For Phases 3–6 give C1 trained Medicine, a healer's toolkit,
+   a repair toolkit, a damaged item, an unidentified magic item, a focus pool, some coins, and
+   trained Crafting.
+7. Use separate browsers or host names (`localhost` and `127.0.0.1`) so every user is connected at once.
+8. Keep the browser console (F12) open on every client.
+
+## A1 — Install and launch
+
+- [ ] Module listed; compatibility unknown, not an error.
+- [ ] No console errors from `pf2e-activity-manager`.
+- [ ] Ready line: `pf2e-activity-manager | ready (state schema v2, 28 activities)` in PF2e (27
+      built in plus the custom project activity); `29 activities` in SF2e.
+- [ ] No version warning on the audited versions. On other versions a GM warning is expected; record it.
+- [ ] In a world on another system: one GM error notification, nothing for players, no launcher.
+
+## A2 — Opening, rosters, visibility, persistence
+
+- [ ] Token-controls button, launch macro (Library tab), `api.open()` and the party sheet
+      "Activities" button each open the manager.
+- [ ] Rosters: both parties listed, active party first; custom roster create, edit, delete.
+- [ ] P1 and P2 each see only their party; pickers only on their own character; no GM controls; no
+      Library tab; History filter present.
+- [ ] "Only characters they can observe" hides other characters.
+- [ ] Reload every client: assignments, history, budgets and projects intact.
+- [ ] Deleted party member: the orphaned activity is listed with a working Cancel.
+
+## A3 — Interface
+
+- [ ] Every control reachable by keyboard, focus visible.
+- [ ] Resize by dragging; long names wrap; tabs scroll independently.
+- [ ] Light and dark themes through the user's own theme setting.
+- [ ] No untranslated `PF2EAM.` keys; step errors read as text, not codes.
+- [ ] No other window changes appearance.
+
+## A4 — Proposals and authority (real player clients)
+
+Unchanged from Phase 1; see the Run 1 record. Repeat with P2 at the same time as P1.
+
+- [ ] Propose, withdraw, accept, reject, out-of-date proposal refused.
+- [ ] From P1's console: writing state or settings, flags on C2, a forged target, malformed numbers
+      and markup all fail or are shown as invalid.
+- [ ] Auto-accept applies only track-only activities with no planner (for example Detect Magic),
+      never an assisted one.
+
+## B — Clock, lanes and downtime (Phase 2)
+
+- [ ] Three characters start a ten-minute task at the same time. Preview "10 minutes" lists all
+      three as due. One advance moves the clock 600 s and all three become due once. **(unverified
+      with three)**
+- [ ] A second task for a busy character is refused; "queue" places it after the first; an
+      override with a reason replaces it and the reason is in History. **(queueing unverified)**
+- [ ] A task suspends the character's travel activity, which resumes when the task ends. **(unverified)**
+- [ ] Rewind the clock: a warning, a History entry, nothing undone.
+- [ ] Another GM (or a macro) moves the clock between preview and advance: the advance is refused.
+      **(unverified)**
+- [ ] Grant 7 days to every character: each has 7; the clock does not move.
+- [ ] Work 3 days with "advance the clock": the clock moves exactly 259200 s once; only characters
+      with downtime work spend days; nobody goes below 0.
+- [ ] Treat Wounds cooldown: re-assigning the same patient before it ends is refused; an override
+      with a reason works and is logged.
+
+## C — Checks and secrets
+
+- [ ] A public check posts the system's own card; the degree matches the system's.
+- [ ] A secret check (Identify Magic) posts **no** message on any client with `secretChatCards` off.
+- [ ] Public state shows degree `null` and "Resolved by the GM."; GM `secretRecords` holds total, DC
+      and degree; P1's `secretRecords` is empty.
+- [ ] Search P1's synced data for the total, DC, degree and result text:
+      `JSON.stringify(game.settings.get("pf2e-activity-manager","state"))`, `game.messages`, actors, items.
+- [ ] Turn `secretChatCards` on: the system's blind card is posted, and its data is present on P1's
+      client (the documented leak). Turn it off again. **(unverified)**
+- [ ] Second GM on a new browser: after login, the secret records from the first GM appear in the
+      second GM's `secretRecords`. A record made while the second GM is connected reaches them.
+      **(unverified)**
+- [ ] With no GM connected, nothing can be rolled or resolved. **(unverified)**
+
+## D — Exploration (Phase 3, PF2e)
+
+- [ ] Treat Wounds, every degree, every tier the healer qualifies for; toolkit and rank refusal;
+      healing capped; wounded removed; critical failure damage left as a manual step on the card.
+      **(critical success and critical failure unverified)**
+- [ ] Dying patient: the healing step is manual and the module changes no HP. **(unverified)**
+- [ ] Immunity effect start equals the start of treatment; a second treatment refreshes the
+      existing immunity instead of adding a second one.
+- [ ] Natural Medicine healer: Nature offered when ranked higher. **(unverified)**
+- [ ] Refocus restores 1 Focus Point, never above the maximum; refused with a full pool. **(unverified)**
+- [ ] Repair: HP restored by rank, capped; critical failure damage minus Hardness; destroyed or
+      missing item fails safely. **(unverified)**
+- [ ] Identify Magic: success marks the item identified; failure records a one-day public wait;
+      critical failure records no public wait. **(only the success path run)**
+- [ ] Encounter handoff: Avoid Notice sets Stealth for initiative with a receipt; Scout adds the
+      Scouting effect once per character; Defend without a shield applies nothing; a second handoff
+      at the same world time is refused. **(Scout unverified)**
+- [ ] After the encounter, restore initiative by hand (not automated).
+
+## E — Downtime (Phases 4–5, PF2e)
+
+- [ ] Earn Income: job check, rate per degree, GM note on failure, accrual over several days,
+      payout once with a receipt, payout no longer offered. Default skill is a trained one.
+- [ ] Craft: start (materials charged once), setup days, check, extra days or pay the rest,
+      delivery once. Insufficient funds, deleted item, failure and critical failure salvage.
+      **(unverified)**
+- [ ] Subsist, Treat Disease, Create Forgery (secret, no steps), Learn a Spell (cost by degree,
+      manual add), Long-Term Rest (HP formula, capped), Retraining (manual checklist, nothing deleted).
+      **(all unverified)**
+
+## E4 — Custom projects (Phase 6, PF2e)
+
+- [ ] Add the four examples; each shows "House rule".
+- [ ] Start a project; assign two characters to the same phase; work days; each check adds its
+      own degree's progress; a second check at the same world time is allowed once days are banked.
+      **(two contributors unverified)**
+- [ ] Cost with no money: the step fails safely and shows in "Changes that need you"; Retry after
+      adding money pays once; Skip waives the cost.
+- [ ] Rewards go once, to the character whose check completes the phase. **(unverified)**
+- [ ] Template editor: invalid JSON, cycles, unknown keys and code-like strings are refused;
+      saving a change needs a higher version. **(unverified)**
+- [ ] Import: all or nothing; a same-ID template replaces only with a higher version; export then
+      import round-trips. **(unverified)**
+- [ ] Player sees the project read-only with progress; no template editing.
+- [ ] Starting a GM-only project is refused.
+- [ ] History filter by category (assignments, checks, changes, time, projects, admin).
+
+## F — Recovery, restart, concurrency
+
+- [ ] Stored schema-1 state upgrades to schema 2 on the first write; nothing lost.
+- [ ] Unreadable state: read-only everywhere; "Back up and start fresh" backs up, then resets.
+- [ ] Newer schema: read-only, no recovery button.
+- [ ] Reload the GM client in the middle of an operation (after the first step): on return the
+      operation is in "Changes that need you"; "Continue applying" finishes it without repeating the
+      first step. **(unverified)**
+- [ ] Two GMs click the same Apply or handoff at the same moment: only one applies. **(unverified)**
+- [ ] Assistant GM without Modify Configuration Settings: read-only with an explanation. **(unverified)**
+
+## SF2e run (separate, not yet done)
+
+Run the whole checklist in an SF2e 1.7.2 world and record it separately, plus:
+
+- [ ] Ready line reports 29 activities; no version warning on 1.7.2.
+- [ ] Pickers offer Analyze Environment, Implant Augmentation, Install Upgrade, Livestream and
+      Recharge, and not Sustain an Effect, Identify Alchemy or Long-Term Rest.
+- [ ] Every activity is track only: no "Roll check", and no character, item or coin is changed.
+- [ ] No encounter handoff button; no custom project activity.
+- [ ] Treat Wounds and Treat Disease ask for a medkit.
+- [ ] Clock preview, advance, downtime days and queueing work as in PF2e.
+- [ ] Library tab sources read "Starfinder Player Core", no "Remaster" label.
+- [ ] The header clock matches SF2e's world clock.
+
+## Results
+
+| Date | Tester | Foundry | System | Module | Other modules | Section | Result |
+|---|---|---|---|---|---|---|---|
+| 2026-11-28 | Claude (GM session) | 14.371 | PF2e 8.7.2 | 0.1.0, not loaded | 18 active | Pre-load checks | Pass |
+| 2026-11-28 | Claude (GM and one player at once) | 14.371 | PF2e 8.7.2 | 0.1.0, working tree | 18 active | Run 1: A1–A4, B, F2 | Pass after fixes, with gaps |
+| 2026-11-28 | Claude (GM and one player at once) | 14.371 | PF2e 8.7.2 | 0.1.0, working tree | Others active (a BBMM prompt appeared) | Run 2: Phases 2–6 | Pass after fixes, with gaps |
+
+## Run 2 — 2026-11-28, PF2e Bugtest World
+
+| | |
+|---|---|
+| Foundry VTT | 14.371 |
+| PF2e | 8.7.2 |
+| Module | 0.1.0, working tree, uncommitted |
+| World | "PF2e Bugtest World" (disposable test world) |
+| Clients | GM on `localhost:30000`; player "QA Player 2" on `127.0.0.1:30000`. **One player client only; `ACCEPTANCE-TESTS.md` asks for two. Gap.** No second GM |
+| Other modules | Active, as in Run 1. Not the clean pass the checklist asks for |
+
+All rows Pass unless marked.
+
+### Migration and clock
+
+| Item | Result | Notes |
+|---|---|---|
+| Stored v1 state upgraded | Pass | Revision 32, 14 assignments, upgraded to schema 2 on the first write (revision 33). The build tested then made no backup first; an automatic pre-upgrade backup was added afterwards (unit-tested, not yet run in Foundry) |
+| Live Treat Wounds becomes due | Pass | Clock advanced 10 minutes; the preview listed it as due first |
+
+### Treat Wounds
+
+| Item | Result | Notes |
+|---|---|---|
+| Failure, expert tier | Pass | System roll 17 vs DC 20. The public card was posted by the system |
+| Immunity start | Pass | Effect start 624 = start of treatment (PF2e had set its creation time; the module corrected it) |
+| Cooldown | Pass | Until 4224 (624 + 3600). Re-assigning was refused ("can't be treated again for 50 min") |
+| Override with a reason | Pass | Logged |
+| Success, GM-entered, resolved early with a reason | Pass | 2d8+10 rolled by the system = 13. HP 5 → 13, capped at maximum. Wounded removed. Heal receipt `{from: 5, to: 13}`. Reason logged in History |
+
+### Secret Identify Magic
+
+| Item | Result | Notes |
+|---|---|---|
+| Roll | Pass | System roll, Arcana 23 vs DC 16, natural 20 |
+| No chat message | Pass | None created on any client |
+| Public outcome | Pass | Degree `null`, "Resolved by the GM" |
+| GM-only record | Pass | GM's `secretRecords` held total, DC and degree |
+| Player client | Pass | Received only state setting updates. Searching its synced data found no total, DC, degree or result text. Its `secretRecords` was empty |
+
+### Downtime and Earn Income
+
+| Item | Result | Notes |
+|---|---|---|
+| Grant 7 days | Pass | Each character 7; clock unmoved |
+| Earn Income job check | Pass | Crafting 14 vs DC 15 = failure; 2 cp per day (level 1 failure row); GM note that the employer may shorten the job |
+| Work 3 days, advance the clock | Pass | Clock moved exactly 259200 s, once. Only characters with downtime work spent days |
+| Payout | Pass | 6 cp added to the system's coin item, with a receipt. Payout no longer offered afterwards |
+
+### Custom projects
+
+| Item | Result | Notes |
+|---|---|---|
+| Add examples | Pass | Four added |
+| Start "QA North Wall" from Fortification repair | Pass | DC 16 (level 2) |
+| Pay 5 gp with no money | Pass | Failed safely: insufficient funds, nothing removed, shown in the GM attention panel |
+| Retry after adding 5 gp | Pass | Removed once. The receipt is kept on the emptied gold stack, which PF2e keeps |
+| Work 2 days, check | Pass | Critical success, +4 (4/20). A second check stayed available at the same world time |
+| Player view | Pass | Project shown read-only with progress |
+
+### Player client
+
+| Item | Result |
+|---|---|
+| No GM controls, no Library tab, History filter present | Pass |
+
+### Encounter handoff
+
+| Item | Result | Notes |
+|---|---|---|
+| Avoid Notice | Pass | Initiative statistic perception → stealth, with a receipt |
+| Defend with no shield | Pass | Nothing applied |
+| Second handoff at the same moment | Pass | Refused; still one handoff operation |
+| Clean-up | — | The test character's initiative statistic was restored by hand afterwards (not automated) |
+
+### Defects found in Run 2 and fixed
+
+Each re-verified in Foundry unless noted.
+
+1. Track-only wording on assisted activities (due text, "confirm at the table" requirements).
+2. Natural Medicine listed as not handled.
+3. No way to finish an active task early.
+4. A job with no check yet was labelled "Resolve"; now "Roll check".
+5. Earn Income defaulted to an untrained skill. Unit-tested; **not re-checked at runtime**.
+6. "Mark finished" on assisted jobs could skip pay.
+7. Step errors showed raw codes. **Not re-checked at runtime.**
+8. A second immunity effect was duplicated; now refreshed in place.
+
+### Open after Run 2 (minor)
+
+- A rolled secret check saves two GM-only records: one at roll time, one with the outcome.
+- A BBMM module prompt appeared. Unrelated to this module.
+
+### Not tested in Run 2
+
+Craft, Subsist, Treat Disease, Create Forgery, Learn a Spell, Long-Term Rest, Retraining, Refocus,
+Repair; a second GM; two players at once; concurrency; restart in the middle of an operation;
+template import and export through the UI; the template editor. They are in the checklist above,
+marked unverified.
+
+## Run 1 — 2026-11-28, PF2e Bugtest World (Phase 1)
+
+| | |
+|---|---|
+| Foundry VTT | 14.371 |
+| PF2e | 8.7.2 |
+| Module | 0.1.0 (working tree). Rebuilt and reinstalled twice during the run |
+| Clients | Gamemaster on `localhost:30000`, "QA Player 2" (Player) on `127.0.0.1:30000` |
+| Other modules | 18 active: bbmm, lib-wrapper, pf2e-hud, ripper-system-abstraction, scorpious-pf2e-award-xp, scorpious187-agnostic-token-damage-effects, scorpious187s-compendium-scene-viewer, scorpious187s-customizable-shop, scorpious187s-lib, scorpious187s-loot-roller, scorpious187s-parchment-map, scorpious187s-quest-tracker, scorpious187s-scifi-character-hud, scorpious187s-smooth-camera, scorpious187s-token-library, scorpious187s-token-mounting, scorpious187s-token-movement, tokenizer-2 |
+| Method | Real button clicks, dialogs and document writes; nothing stubbed |
+
+Phase 1 behaviour only (schema 1, everything track only). Summary of results:
+
+| Section | Result |
+|---|---|
+| A1 Install and launch | Pass; unsupported-system world not run |
+| A2 Opening, rosters, visibility, persistence | Pass. PF2e removes deleted actors from party member lists itself |
+| A3 Interface | Keyboard reach failed, fixed, then passed. Dark theme pass; light theme approximated; resize by dragging not done |
+| A4 Proposals and authority | Pass. Out-of-date proposal detection failed, fixed, then passed. Every forged or unauthorized write was refused by Foundry or the module; no markup ran; the GM private note was nowhere on the player's client |
+| B Clock (display only in Phase 1) | Pass. Two real GM clients and an Assistant GM not run |
+| F2 Recovery | Pass. A player proposal while state was unreadable was found and is now refused |
+
+Defects found and fixed in Run 1: out-of-date proposals after a replacement; section tabs not
+keyboard reachable; header clock disagreed with PF2e's clock; time of day shown to players although
+PF2e hides it; "Character sheet differs" shown for timed tasks; proposal possible while state was
+unreadable; spurious warning on double click; Library headings at 28 px.
+
+What Run 1 taught about the platform: Foundry and PF2e behaved as the source audit said; the party
+actor is not writable by a member's owner (the server refused); PF2e removes deleted actors from
+the party; two sessions in one browser work with `localhost` and `127.0.0.1`.
+
+### Pre-load checks, 2026-11-28
+
+Run from a real GM session before the module was loaded: `game.release` 14.371, `game.system`
+pf2e 8.7.2; every ApplicationV2, DialogV2 and helper method the manager uses exists; Foundry's
+Handlebars compiles the templates; module files are served; world time is a whole number; scene
+controls have `tokens`; party and exploration data have the audited shapes; all 27 PF2e activity
+IDs exist in the installed compendium (0 mismatches); the GM has `SETTINGS_MODIFY` and
+`MACRO_SCRIPT`. All confirmed.
+
+## Test data in "PF2e Bugtest World"
+
+| Kind | Name | Notes |
+|---|---|---|
+| User | QA Player 2 | Player role |
+| Actor folder | Activity Manager QA | |
+| Character | QA C2 (Player 2) | Owned by QA Player 2, in "The Party" |
+| Character | QA C3 (unowned) | In "QA Party B" |
+| Character | QA C4 (no party) | Owned by TestPlayer |
+| Party | QA Party B | Second party |
+| Project | QA North Wall | From the Fortification repair example (Run 2) |
+
+Existing data used as-is: user "TestPlayer", character "yeet". The world also holds the four
+example templates, history and document receipts from both runs, and an unreadable value in the
+backup setting from the Run 1 recovery test. The world is a disposable test world, not a campaign.

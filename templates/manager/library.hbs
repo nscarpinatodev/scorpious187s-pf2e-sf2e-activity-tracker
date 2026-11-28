@@ -1,0 +1,98 @@
+<section class="tab pf2eam-tab {{tab.cssClass}}" data-group="{{tab.group}}" data-tab="{{tab.id}}">
+  <h3>{{localize "PF2EAM.Library.capabilities"}}</h3>
+  <ul class="pf2eam-capabilities">
+    {{#each view.capabilities}}
+      <li>
+        <i class="fa-solid {{#if available}}fa-circle-check{{else}}fa-circle-minus{{/if}}" inert></i>
+        <span><strong>{{label}}</strong> — {{detail}}</span>
+      </li>
+    {{/each}}
+  </ul>
+
+  <div class="pf2eam-toolbar">
+    <button type="button" data-action="createMacro">
+      <i class="fa-solid fa-code" inert></i> {{localize "PF2EAM.Library.createMacro"}}
+    </button>
+    <p class="pf2eam-hint">{{localize "PF2EAM.Library.settingsHint"}}</p>
+  </div>
+
+  <h3>{{localize "PF2EAM.Template.title"}}</h3>
+  <p class="pf2eam-hint">{{localize "PF2EAM.Template.hint"}}</p>
+  <div class="pf2eam-toolbar">
+    <button type="button" data-action="editTemplate"><i class="fa-solid fa-plus" inert></i> {{localize "PF2EAM.Template.new"}}</button>
+    <button type="button" data-action="importTemplates"><i class="fa-solid fa-file-import" inert></i> {{localize "PF2EAM.Template.import"}}</button>
+    {{#if view.templates.length}}
+      <button type="button" data-action="exportTemplates"><i class="fa-solid fa-file-export" inert></i> {{localize "PF2EAM.Template.export"}}</button>
+    {{/if}}
+    <button type="button" data-action="addExampleTemplates"><i class="fa-solid fa-book" inert></i> {{localize "PF2EAM.Template.examples"}}</button>
+  </div>
+  {{#if view.templates.length}}
+    <table class="pf2eam-table">
+      <caption class="pf2eam-sr-only">{{localize "PF2EAM.Template.title"}}</caption>
+      <thead>
+        <tr>
+          <th scope="col">{{localize "PF2EAM.Template.col.name"}}</th>
+          <th scope="col">{{localize "PF2EAM.Template.col.version"}}</th>
+          <th scope="col">{{localize "PF2EAM.Template.col.phases"}}</th>
+          <th scope="col"><span class="pf2eam-sr-only">{{localize "PF2EAM.Template.col.actions"}}</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {{#each view.templates}}
+          <tr data-template-id="{{id}}">
+            <td><strong>{{name}}</strong> <span class="pf2eam-tag pf2eam-tag--muted">{{localize "PF2EAM.HouseRule"}}</span>{{#if description}}<span class="pf2eam-detail">{{description}}</span>{{/if}}</td>
+            <td>{{version}}</td>
+            <td>{{phaseCount}}</td>
+            <td>
+              <button type="button" data-action="editTemplate" aria-label="{{localize "PF2EAM.Template.edit"}}: {{name}}">{{localize "PF2EAM.Template.edit"}}</button>
+              <button type="button" data-action="deleteTemplate" aria-label="{{localize "PF2EAM.Template.delete"}}: {{name}}">{{localize "PF2EAM.Template.delete"}}</button>
+            </td>
+          </tr>
+        {{/each}}
+      </tbody>
+    </table>
+  {{else}}
+    <p class="pf2eam-empty">{{localize "PF2EAM.Template.empty"}}</p>
+  {{/if}}
+
+  <h3>{{localize "PF2EAM.Library.activities"}}</h3>
+  <p class="pf2eam-hint">{{localize "PF2EAM.Library.activitiesHint"}}</p>
+  <table class="pf2eam-table">
+    <caption class="pf2eam-sr-only">{{localize "PF2EAM.Library.activities"}}</caption>
+    <thead>
+      <tr>
+        <th scope="col">{{localize "PF2EAM.Library.col.activity"}}</th>
+        <th scope="col">{{localize "PF2EAM.Library.col.mode"}}</th>
+        <th scope="col">{{localize "PF2EAM.Library.col.kind"}}</th>
+        <th scope="col">{{localize "PF2EAM.Library.col.duration"}}</th>
+        <th scope="col">{{localize "PF2EAM.Library.col.automation"}}</th>
+        <th scope="col">{{localize "PF2EAM.Library.col.checks"}}</th>
+        <th scope="col">{{localize "PF2EAM.Library.col.source"}}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {{#each view.library}}
+        <tr>
+          <td>
+            <span>{{label}}</span>
+            {{#if houseRule}}<span class="pf2eam-tag pf2eam-tag--accent">{{localize "PF2EAM.Library.houseRule"}}</span>{{/if}}
+            {{#if external}}<span class="pf2eam-tag">{{localize "PF2EAM.Library.external"}}</span>{{/if}}
+            {{#if unsupportedFeats}}
+              <span class="pf2eam-detail">{{localize "PF2EAM.Feats.notImplemented"}} {{unsupportedFeats}}</span>
+            {{/if}}
+          </td>
+          <td>{{modeLabel}}</td>
+          <td>{{kindLabel}}</td>
+          <td>{{durationLabel}}</td>
+          <td>{{automationLabel}}</td>
+          <td>{{secrecyLabel}}</td>
+          <td>
+            <span>{{source}}</span>
+            {{#if remaster}}<span class="pf2eam-tag pf2eam-tag--muted">{{localize "PF2EAM.Library.remaster"}}</span>{{/if}}
+            {{#if compendiumUuid}}<span class="pf2eam-detail"><code>{{compendiumUuid}}</code></span>{{/if}}
+          </td>
+        </tr>
+      {{/each}}
+    </tbody>
+  </table>
+</section>

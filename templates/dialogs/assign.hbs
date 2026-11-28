@@ -1,0 +1,48 @@
+<div class="pf2e-activity-manager pf2eam-dialog">
+  <p class="pf2eam-hint"><strong>{{actorName}}</strong> · {{activityLabel}}</p>
+
+  {{#each fields as |field|}}
+    <div class="form-group">
+      <label for="pf2eam-field-{{field.name}}">{{field.label}}</label>
+      <div class="form-fields">
+        {{#if field.isSelect}}
+          <select id="pf2eam-field-{{field.name}}" name="{{field.name}}">
+            {{#each field.options}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
+          </select>
+        {{/if}}
+        {{#if field.isNumber}}
+          <input id="pf2eam-field-{{field.name}}" type="number" name="{{field.name}}" value="{{field.value}}" min="{{field.min}}" max="{{field.max}}" step="1">
+        {{/if}}
+        {{#if field.isCheckbox}}
+          <input id="pf2eam-field-{{field.name}}" type="checkbox" name="{{field.name}}" {{#if field.value}}checked{{/if}}>
+        {{/if}}
+        {{#if field.isText}}
+          <input id="pf2eam-field-{{field.name}}" type="text" name="{{field.name}}" value="{{field.value}}" placeholder="{{field.placeholder}}">
+        {{/if}}
+      </div>
+    </div>
+  {{/each}}
+
+  {{#if askDuration}}
+    <div class="form-group">
+      <label for="pf2eam-field-minutes">{{localize "PF2EAM.Field.minutes"}}</label>
+      <div class="form-fields"><input id="pf2eam-field-minutes" type="number" name="minutes" min="1" max="525600" step="1" value=""></div>
+      <p class="hint">{{localize "PF2EAM.Field.minutesHint"}}</p>
+    </div>
+  {{/if}}
+
+  {{#if busy}}
+    <fieldset>
+      <legend>{{localize "PF2EAM.Assign.busy"}}</legend>
+      <p class="pf2eam-hint">{{busyLabel}}</p>
+      {{#if canQueue}}
+        <label class="pf2eam-radio"><input type="radio" name="placement" value="queue" checked> {{localize "PF2EAM.Assign.queue"}}</label>
+      {{/if}}
+      <label class="pf2eam-radio"><input type="radio" name="placement" value="override" {{#unless canQueue}}checked{{/unless}}> {{localize "PF2EAM.Assign.override"}}</label>
+      <label>
+        <span>{{localize "PF2EAM.Assign.reason"}}</span>
+        <input type="text" name="overrideReason" maxlength="280">
+      </label>
+    </fieldset>
+  {{/if}}
+</div>

@@ -1,0 +1,11 @@
+# Master prompt — paste into Codex
+
+You are the lead Foundry VTT module engineer and PF2e Remaster rules implementation specialist. Build **PF2e Activity Manager**, a production-quality module for Foundry VTT v14 and the Pathfinder Second Edition system. It must unify exploration activity selection, timed exploration tasks, downtime projects, native PF2e roll resolution, and auditable application of results in a party-oriented interface.
+
+Read AGENTS.md, PRODUCT-SPEC.md, TECHNICAL-SPEC.md, RULES-SPEC.md, ACCEPTANCE-TESTS.md and prompts/*.md. Treat these as the project contract; distinguish required features from optional enhancements. Do not merely generate a plan or UI mockup. Implement real working vertical slices and tests. Use native PF2e mechanics wherever possible. Do not invent APIs or rules to fill missing information.
+
+First inspect the repository, package manager, test tools, git status, existing conventions, and locally available Foundry/PF2e version. Audit exact v14 API availability and the compatible PF2e release source, including native action APIs, party sheet extension options, exploration state, roll result handling, secret rolls, time, inventory, focus resources, conditions, and actor ownership. If source/network/runtime is unavailable, record what cannot be verified and implement only supported or isolated adapter paths with manual fallbacks; never claim runtime verification.
+
+Then execute Phase 1 in prompts/01-foundation.md. Establish the module structure, manifest, ApplicationV2 manager, persistence, permissions, activity registry, tests and one working manual activity workflow. Record the audit, design decisions and follow-up tasks in docs/. Finish with changed files, runnable commands, test results, actual compatibility evidence, remaining blockers and next phase. Do not publish or push. Continue with later phases only when explicitly requested, or when the user explicitly requests autonomous execution of the full roadmap; even then preserve phase gates and report any failures.
+
+Priority order: correctness and safe mutations > native integration > usable GM/player workflow > extensibility > cosmetic polish. A clearly labeled manual resolution is preferable to a confidently wrong automation.
