@@ -107,8 +107,9 @@
                   {{#if proposedByLabel}}<p class="pf2eam-detail">{{proposedByLabel}}</p>{{/if}}
                   {{#if note}}<p class="pf2eam-detail">{{note}}</p>{{/if}}
                   {{#if problemLabel}}<p class="pf2eam-detail pf2eam-detail--warn">{{problemLabel}}</p>{{/if}}
+                  {{#if replacesLabel}}<p class="pf2eam-detail pf2eam-detail--warn">{{replacesLabel}}</p>{{/if}}
                   <div class="pf2eam-buttons">
-                    {{#if canAccept}}<button type="button" data-action="acceptProposal">{{localize "PF2EAM.Action.accept"}}</button>{{/if}}
+                    {{#if canAccept}}<button type="button" data-action="acceptProposal" data-replaces="{{replaces}}">{{localize "PF2EAM.Action.accept"}}</button>{{/if}}
                     {{#if canReject}}<button type="button" data-action="rejectProposal">{{localize "PF2EAM.Action.reject"}}</button>{{/if}}
                     {{#if canWithdraw}}<button type="button" data-action="withdrawProposal">{{localize "PF2EAM.Action.withdraw"}}</button>{{/if}}
                   </div>

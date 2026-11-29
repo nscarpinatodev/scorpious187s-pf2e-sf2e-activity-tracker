@@ -19,6 +19,12 @@
         {{#if field.isText}}
           <input id="pf2eam-field-{{field.name}}" type="text" name="{{field.name}}" value="{{field.value}}" placeholder="{{field.placeholder}}">
         {{/if}}
+        {{#if field.isItemDrop}}
+          <div class="pf2eam-drop" data-drop-item>
+            <p class="pf2eam-drop__label" data-drop-label>{{localize "PF2EAM.Field.dropItem"}}</p>
+            <input id="pf2eam-field-{{field.name}}" type="text" name="{{field.name}}" value="{{field.value}}" placeholder="{{field.placeholder}}">
+          </div>
+        {{/if}}
       </div>
     </div>
   {{/each}}

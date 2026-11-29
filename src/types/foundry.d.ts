@@ -261,6 +261,8 @@ declare namespace foundry {
         ok?: DialogButton;
         yes?: DialogButton;
         no?: DialogButton;
+        /** Called on each render; prompt() passes it through to wait() (client/applications/api/dialog.mjs). */
+        render?: (event: unknown, dialog: { close(): Promise<unknown>; element: HTMLElement }) => void;
       }
 
       class DialogV2 {

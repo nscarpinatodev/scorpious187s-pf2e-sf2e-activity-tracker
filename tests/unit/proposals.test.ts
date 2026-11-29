@@ -192,6 +192,25 @@ describe("acceptProposal", () => {
     expect(currentIn(result.state, PARTY_A, VALEROS, "exploration")?.activityId).toBe("pf2e.scout");
     expect(result.state.history.map((h) => h.kind)).toEqual(["assigned", "superseded", "proposal-accepted"]);
   });
+
+  it("replaces busy downtime work only with a GM reason, and logs it", () => {
+    const ctx = contextFactory();
+    const assigned = assignActivity(emptyState(), { rosterKey: PARTY_A, actorUuid: VALEROS, activityId: "pf2e.craft", memberUuids: members }, ctx.next(), registry);
+    const raw = proposal({ mode: "downtime", activityId: "pf2e.earn-income", baseAssignmentId: assigned.assignmentId, baseRevision: 0 });
+    const downtime = { ...envelope(raw, { slot: "downtime" }), attestedUserId: PLAYER_ONE };
+    expect(evaluateProposal(assigned.state, downtime, registry)).toMatchObject({ status: "valid", replaces: true });
+    expect(code(() => acceptProposal(assigned.state, downtime, ctx.next(), registry))).toBe("lane-busy");
+    expect(code(() => acceptProposal(assigned.state, { ...downtime, overrideReason: "  " }, ctx.next(), registry))).toBe("lane-busy");
+    const result = acceptProposal(assigned.state, { ...downtime, overrideReason: "Shop closed" }, ctx.next(), registry);
+    expect(currentIn(result.state, PARTY_A, VALEROS, "downtime")).toMatchObject({ activityId: "pf2e.earn-income", status: "active", overrideReason: "Shop closed" });
+    expect(result.state.rosterStates[PARTY_A]!.assignments[assigned.assignmentId!]!.status).toBe("cancelled");
+    expect(result.state.history.find((h) => h.kind === "conflict-overridden")).toMatchObject({ note: "Shop closed" });
+  });
+
+  it("does not mark a free lane as replacing anything", () => {
+    const raw = proposal({ mode: "downtime", activityId: "pf2e.earn-income" });
+    expect(evaluateProposal(emptyState(), envelope(raw, { slot: "downtime" }), registry)).toMatchObject({ status: "valid", replaces: false });
+  });
 });
 
 describe("rejectProposal", () => {

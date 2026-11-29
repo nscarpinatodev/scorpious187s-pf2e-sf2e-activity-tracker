@@ -665,6 +665,25 @@
   border-radius: 4px;
 }
 
+.pf2e-activity-manager [data-drop-item] {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pf2e-activity-manager .pf2eam-drop__label {
+  margin: 0;
+}
+
+.pf2e-activity-manager .pf2eam-drop--over {
+  border-style: solid;
+}
+
+.pf2e-activity-manager .pf2eam-drop--filled .pf2eam-drop__label {
+  font-weight: bold;
+}
+
 .pf2e-activity-manager .pf2eam-entry {
   margin-bottom: 4px;
 }

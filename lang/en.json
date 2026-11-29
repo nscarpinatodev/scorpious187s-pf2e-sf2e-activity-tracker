@@ -153,7 +153,10 @@
     },
     "Proposal": {
       "label": "Proposal",
-      "unreadable": "Unreadable request"
+      "unreadable": "Unreadable request",
+      "replaces": "Accepting this replaces the character's current work.",
+      "replacesTitle": "Replace current work",
+      "replacesPrompt": "Accepting this request replaces what the character is doing now. Why?"
     },
     "Rejection": {
       "malformed": "The request was malformed.",
@@ -165,7 +168,8 @@
       "not-a-member": "The actor isn't a member of this roster.",
       "stale": "Out of date: the character's activity changed after this was requested.",
       "duplicate": "This request was already handled.",
-      "declined": "Declined by the GM."
+      "declined": "Declined by the GM.",
+      "lane-busy": "This character is busy with other work, and this cannot be queued after it."
     },
     "History": {
       "hintGM": "Everything recorded for this world. The log keeps the most recent 200 entries.",
@@ -458,7 +462,7 @@
       "itemOptional": "Item (optional)",
       "none": "None",
       "taskLevel": "Task level (chosen by the GM)",
-      "craftItem": "Item to craft (UUID)",
+      "craftItem": "Item to craft",
       "quantity": "Quantity",
       "hasFormula": "Has the formula (1 day of setup instead of 2)",
       "accessApproved": "GM grants access (uncommon or rarer)",
@@ -480,7 +484,10 @@
       "retrain-class-feature": "A class feature",
       "minutes": "Minutes",
       "minutesHint": "Leave empty when the time is open-ended.",
-      "days": "Days"
+      "days": "Days",
+      "dropItem": "Drag the item here from a sheet, the Items directory or a compendium.",
+      "dropNotPhysical": "{name} is not an item that can be made.",
+      "pasteUuid": "or paste its UUID"
     },
     "Assign": {
       "title": "Assign {activity}",

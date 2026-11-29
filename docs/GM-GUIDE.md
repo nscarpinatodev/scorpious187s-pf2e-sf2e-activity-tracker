@@ -330,7 +330,7 @@ then **Send to the GM**. You see "Proposed by …" under that character's row wi
 | Activity | How it runs |
 |---|---|
 | **Earn Income** | Assign with the **task level** you choose (not the character's level). **Roll check** makes the job's check with a trained skill; it sets the daily rate (critical success reads the next level's row; a critical failure ends the job). When one of the character's players is connected, the form asks them to roll by default. **Work days** add earnings, and the money goes onto the sheet at once. **Pay out** is offered only if something is still owed (for example after an interrupted payment). Days already worked before the check count at the rate it sets. **Resolve** ends the job and pays the rest, without another roll; its preview shows the days worked and the total, and says so if the job earned nothing because no days were worked. The check cannot be secret: the rate shows the result |
-| **Craft** | Assign with the item (its UUID, from the item sheet's Copy UUID button), the quantity, whether the crafter has the formula (1 day of setup instead of 2) and, for uncommon or rarer items, your approval. Then follow the steps: **Start: pay materials** (half the price), work the setup days, **Craft check** (once), then either work extra days (each reduces the remaining cost) or **Pay the rest**. The finished item goes into the crafter's inventory as soon as nothing is left to pay. A failure ends the attempt (Remaster: you start over) and lets the materials be salvaged; a critical failure ruins some. Each charge and the delivery happen once |
+| **Craft** | Assign with the item (drag it onto the dialog from a sheet, the Items directory or a compendium; pasting its UUID also works), the quantity, whether the crafter has the formula (1 day of setup instead of 2) and, for uncommon or rarer items, your approval. Then follow the steps: **Start: pay materials** (half the price), work the setup days, **Craft check** (once), then either work extra days (each reduces the remaining cost) or **Pay the rest**. The finished item goes into the crafter's inventory as soon as nothing is left to pay. A failure ends the attempt (Remaster: you start over) and lets the materials be salvaged; a critical failure ruins some. Each charge and the delivery happen once |
 | **Subsist** | One check (Survival or Society; you set the DC for the place). On a failure you decide on fatigue; on a critical failure the system's adverse Subsist effect is applied after you approve it |
 | **Treat Disease** | Choose the patient; needs Medicine and a healer's toolkit, and the disease's DC. The result's modifier to the patient's next save against the disease is applied as an effect after you approve it |
 | **Create Forgery** | Always secret; the result is GM-only |
@@ -408,7 +408,10 @@ The setting **What players see** limits this further to characters they can obse
 
 - To choose an activity for a character they own, a player picks it and clicks **Propose**. The
   proposal appears in that character's row for you: **Accept** or **Reject**. A player can
-  **Withdraw** it before you decide.
+  **Withdraw** it before you decide. If the character is busy and the request cannot be queued
+  after the current work, the row says "Accepting this replaces the character's current work":
+  **Accept** then asks for a reason, which is logged, and the current work is cancelled. Such
+  requests are never accepted automatically.
 - With the setting **Accept track-only choices without review** on, proposals for track-only
   activities are accepted automatically. Assisted activities always wait for you.
 - When you ask them to roll, they click the check request in chat and roll as usual. A secret check

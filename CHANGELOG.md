@@ -4,6 +4,13 @@ All notable changes to this module.
 
 ## Unreleased
 
+- **Requests that replace work:** a player's request for a character whose current work it cannot
+  queue behind used to be stuck, labelled with an untranslated "lane-busy" key. The row now says
+  accepting replaces the current work, and **Accept** asks the GM for a reason, which is logged.
+- **Craft:** the item to craft is dragged onto the dialog (from a sheet, the Items directory or a
+  compendium) instead of pasting its UUID. Feats, spells and other non-items are refused.
+- **Result cards** for a rolled, non-secret downtime check now show the total, the DC and the
+  degree.
 - **Projects, reworked:** phases now need a number of work-days; everyone working on a phase adds
   their own days, so more helpers finish it sooner without moving the world clock. Each check covers
   a configurable number of work-days and scales them by degree (configurable percentages).

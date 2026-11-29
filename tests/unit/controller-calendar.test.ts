@@ -140,6 +140,19 @@ describe("automatic income and chat cards", () => {
     expect(rig.cards.at(-1)!.lines[0]).toMatch(/^Earned .* added to the character's coins\.$/);
     expect(rig.cards.at(-1)!.lines.some((l) => l.startsWith("✓ Add"))).toBe(true);
   });
+
+  it("puts a rolled check's total, DC and degree on the card, and nothing of the kind for an entered result", async () => {
+    const rig = makeRig();
+    const gm = rig.controller;
+    await gm.assign(PARTY_A, KYRA, "pf2e.earn-income", { assignmentId: null, revision: null }, { inputs: { taskLevel: 3 } });
+    const id = Object.keys(rig.state().rosterStates[PARTY_A]!.assignments)[0]!;
+    const check = { statistic: "crafting", dc: 18, total: 9, natural: 4, degree: 1 as const, secret: false };
+    await gm.apply(await gm.preview(PARTY_A, id, { method: "rolled", check, secret: false }));
+    expect(rig.cards.at(-1)!.lines[0]).toBe("Check: 9 against DC 18, failure.");
+
+    await gm.apply(await gm.preview(PARTY_A, id, { method: "manual", statistic: "crafting", dc: 18, degree: 2, secret: false }));
+    expect(rig.cards.at(-1)!.lines[0]).not.toMatch(/^Check:/);
+  });
 });
 
 describe("downtime calendar", () => {

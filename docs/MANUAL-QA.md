@@ -186,6 +186,22 @@ Run the whole checklist in an SF2e 1.7.2 world and record it separately, plus:
 | 2026-11-28 | Claude (GM) | 14.371 | PF2e 8.7.2 | working tree after 0.1.0 | Others active | Run 6: Earn Income fixes | Pass |
 | 2026-11-28 | Claude (GM and QA Player 2 at once) | 14.371 | PF2e 8.7.2 | working tree after 0.1.0 | Others active | Run 7: downtime calendar, automatic income and delivery, result cards | Pass after fixes |
 | 2026-11-29 | Claude (GM) | 14.371 | PF2e 8.7.2 | working tree after 0.1.0 | Others active | Run 8: projects (work-days, stockpile, requirements, editor) | Pass after a fix |
+| 2026-11-29 | Claude (GM + QA Player 2) | 14.371 | PF2e 8.7.2 | working tree after 0.1.0 | Others active | Run 9: player view of downtime, requests that replace work, Craft item drop | Pass after fixes |
+
+## Run 9 — 2026-11-29, player view of downtime, requests that replace work, Craft item drop
+
+GM client (localhost) and QA Player 2 (127.0.0.1). The module was installed by copying `dist/` into
+`Data/modules`.
+
+| Check | Result |
+|---|---|
+| Player proposes Earn Income for QA C2, who is on a project | Fail, then pass after a fix: the row showed the raw key "PF2EAM.Rejection.lane-busy" and the GM had no Accept. Now both clients read "Accepting this replaces the character's current work."; the GM's Accept asked for a reason, the project assignment was cancelled and the reason shown as "GM override" on the new Earn Income row |
+| Check pushed to the player | Pass. Grant 3 days, Roll check, "Ask QA Player 2 to roll" (the default), Crafting DC 14. The request was whispered to QA Player 2 and the GM; the player rolled from it (9, failure), and the GM's wait turned into the preview with Reroll |
+| Result card | Pass after a change: the card reached the player but said only "Not trained in that skill."; it now starts with "Check: 9 against DC 14, failure." (verified by unit test; not re-run in Foundry) |
+| Craft item drop | Pass. In the Assign dialog for Craft, a dropped feat (Magical Crafting) was refused with a message; a dropped Healing Potion (Minor) from the equipment compendium filled the field and showed its name. Drop events were dispatched from script; the dialog was closed without assigning |
+
+Left in the test world: QA C2 is on Earn Income (Crafting failure recorded, 3 downtime days left);
+the QA Watchtower assignment for QA C2 was cancelled with a logged reason.
 
 ## Run 8 — 2026-11-29, projects: work-days, stockpile, requirements, template editor
 

@@ -159,6 +159,9 @@ export interface ProposalView {
   note: string;
   valid: boolean;
   problemLabel: string | null;
+  /** Set when accepting replaces the character's current work (the GM is asked for a reason). */
+  replacesLabel: string | null;
+  replaces: boolean;
   proposedByLabel: string | null;
   canAccept: boolean;
   canReject: boolean;
@@ -481,6 +484,8 @@ function proposalView(
     note: valid ? evaluation.proposal.note : "",
     valid,
     problemLabel: valid ? null : localize(`PF2EAM.Rejection.${evaluation.code}`),
+    replaces: valid && evaluation.replaces,
+    replacesLabel: valid && evaluation.replaces ? localize("PF2EAM.Proposal.replaces") : null,
     proposedByLabel: requestedByLabel(proposal.attestedUserId, input),
     canAccept: viewer.isGM && canWrite && valid,
     canReject: viewer.isGM && canWrite,

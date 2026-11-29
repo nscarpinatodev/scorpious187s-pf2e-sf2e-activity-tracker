@@ -55,7 +55,7 @@ import {
 import { exportTemplates, importTemplates } from "../domain/project-io.ts";
 import { EXAMPLE_PROJECT_TEMPLATES } from "../rules/project-templates.ts";
 import { CUSTOM_PROJECT_ID } from "../rules/project-planner.ts";
-import { NO_COMPANIONS, type Companions } from "../rules/planners.ts";
+import { DEGREE_LABELS, NO_COMPANIONS, type Companions } from "../rules/planners.ts";
 import { isDegree } from "../domain/validation.ts";
 import { isOccupying } from "../domain/transitions.ts";
 import { keepRoll, matchCheckResult, matchReroll, REQUEST_OPTION_PREFIX, REROLL_OPTION, requestOption, type CheckMessageReading, type RerollKeep } from "../rules/check-request.ts";
@@ -846,7 +846,17 @@ export class ActivityController {
     const definition = this.#ports.registry.get(this.#assignment(this.#ports.store.load().state, preview.rosterKey, preview.assignmentId).activityId);
     if (definition?.mode === "downtime") {
       const assignment = this.#assignment(this.#ports.store.load().state, preview.rosterKey, preview.assignmentId);
-      await this.#postCard(assignment.actorUuid, definition.id, this.#ports.activityLabel?.(definition.id) ?? definition.id, [plan.outcome.summary, ...this.#stepLines(operationId ? [operationId] : [])]);
+      // The roll is shown unless the check was secret (then the card says only what the players may know).
+      const check = preview.check;
+      const checkLine =
+        !preview.decision.secret && check && check.total !== null && check.degree !== null
+          ? `Check: ${check.total}${check.dc === null ? "" : ` against DC ${check.dc}`}, ${DEGREE_LABELS[check.degree].toLowerCase()}.`
+          : "";
+      await this.#postCard(assignment.actorUuid, definition.id, this.#ports.activityLabel?.(definition.id) ?? definition.id, [
+        checkLine,
+        plan.outcome.summary,
+        ...this.#stepLines(operationId ? [operationId] : []),
+      ]);
     }
     return operationId;
   }
@@ -956,7 +966,8 @@ export class ActivityController {
     return userId && this.#ports.userOwnsActor(userId, proposal.actorUuid) ? userId : null;
   }
 
-  async acceptProposal(rosterKey: string, actorUuid: string, mode: ActivityMode): Promise<OperationResult> {
+  /** `overrideReason` is required when accepting replaces the character's current work. */
+  async acceptProposal(rosterKey: string, actorUuid: string, mode: ActivityMode, overrideReason?: string): Promise<OperationResult> {
     this.#requireGM();
     const proposal = this.#findProposal(actorUuid, mode);
     const memberUuids = this.#members(rosterKey);
@@ -964,7 +975,15 @@ export class ActivityController {
     const result = await this.#ports.store.apply((state) =>
       acceptProposal(
         state,
-        { rosterKey, actorUuid, slot: mode, raw: proposal.raw, memberUuids, attestedUserId: this.#attested(proposal) },
+        {
+          rosterKey,
+          actorUuid,
+          slot: mode,
+          raw: proposal.raw,
+          memberUuids,
+          attestedUserId: this.#attested(proposal),
+          ...(overrideReason === undefined ? {} : { overrideReason }),
+        },
         ctx,
         this.#ports.registry,
       ),
@@ -1024,7 +1043,7 @@ export class ActivityController {
         );
         if (evaluation.status === "invalid" && evaluation.code === "duplicate") {
           await this.#ports.clearProposal(proposal.actorUuid, proposal.slot);
-        } else if (evaluation.status === "valid" && this.#ports.autoAccept()) {
+        } else if (evaluation.status === "valid" && !evaluation.replaces && this.#ports.autoAccept()) {
           const definition = this.#ports.registry.get(evaluation.proposal.activityId);
           if (definition?.automation !== "track-only" || this.#planners.has(definition.id)) continue;
           await this.acceptProposal(roster.key, proposal.actorUuid, proposal.slot);

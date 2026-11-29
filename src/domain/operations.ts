@@ -472,7 +472,11 @@ export function transitionAssignment(
 }
 
 export type ProposalEvaluation =
-  | { status: "valid"; proposal: ProposalPayload }
+  /**
+   * `replaces`: the lane is busy and the request cannot be queued after the current work, so
+   * accepting it replaces that work. The GM must give a reason, which is logged.
+   */
+  | { status: "valid"; proposal: ProposalPayload; replaces: boolean }
   | { status: "invalid"; code: string; proposalId: string | null };
 
 export interface ProposalEnvelope {
@@ -513,11 +517,13 @@ export function evaluateProposal(state: WorldState, envelope: ProposalEnvelope, 
   const lane = laneOf(definition);
   const current = currentAssignment(state, envelope.rosterKey, envelope.actorUuid, lane);
   if (!isCurrent(current, { assignmentId: proposal.baseAssignmentId, revision: proposal.baseRevision })) return invalid("stale");
-  if (lane !== "travel" && laneAssignments(state, envelope.rosterKey, envelope.actorUuid, lane).length > 0) {
-    // A busy lane can still take a request when it can be queued after the current work.
-    if (!canQueue(state, envelope, definition, lane)) return invalid("lane-busy");
-  }
-  return { status: "valid", proposal };
+// A busy lane takes a request after the current work when it can be queued there; otherwise
+  // accepting the request replaces the current work, which needs the GM's reason.
+  const replaces =
+    lane !== "travel" &&
+    laneAssignments(state, envelope.rosterKey, envelope.actorUuid, lane).length > 0 &&
+    !canQueue(state, envelope, definition, lane);
+  return { status: "valid", proposal, replaces };
 }
 
 function rememberProposal(draft: WorldState, proposalId: string): void {
@@ -530,12 +536,15 @@ function rememberProposal(draft: WorldState, proposalId: string): void {
 export interface AcceptProposalCommand extends ProposalEnvelope {
   /** User the server reported as the author of the flag write, if this client saw it happen. */
   attestedUserId: string | null;
+  /** The GM's reason, required when accepting replaces the character's current work. */
+  overrideReason?: string;
 }
 
 /**
  * Accepts a proposal after re-evaluating it against current state. A proposal that was already
  * processed is a no-op; one that is no longer valid throws with the evaluation's code. A request
- * for a task or downtime activity while the lane is busy is queued after the current work.
+ * for a task or downtime activity while the lane is busy is queued after the current work when it
+ * can be; otherwise it replaces that work, which needs a reason (`lane-busy` without one).
  */
 export function acceptProposal(
   state: WorldState,
@@ -550,10 +559,12 @@ export function acceptProposal(
     if (evaluation.code === "duplicate") return unchanged(state);
     throw new DomainError(evaluation.code, "The proposal can no longer be accepted.");
   }
-  const { proposal } = evaluation;
+  const { proposal, replaces } = evaluation;
   const definition = registry.get(proposal.activityId)!;
   const lane = laneOf(definition);
   const busy = lane !== "travel" && laneAssignments(draft, command.rosterKey, command.actorUuid, lane).length > 0;
+  const overrideReason = sanitizeNote(command.overrideReason ?? "");
+  if (replaces && !overrideReason) throw new DomainError("lane-busy", "Accepting this replaces the character's current work; give a reason.");
   const id = assignInto(
     draft,
     {
@@ -564,7 +575,8 @@ export function acceptProposal(
       originUserId: command.attestedUserId,
       memberUuids: command.memberUuids,
       expectedCurrent: { assignmentId: proposal.baseAssignmentId, revision: proposal.baseRevision },
-      placement: busy ? "queue" : "now",
+      placement: busy && !replaces ? "queue" : "now",
+      ...(replaces ? { overrideReason } : {}),
     },
     ctx,
     registry,

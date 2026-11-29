@@ -1,4 +1,4 @@
-import { localize } from "../../adapters/foundry.ts";
+import { localize, logError } from "../../adapters/foundry.ts";
 import { readActor } from "../../adapters/runtime.ts";
 import { formatWorldClock, worldTime } from "../../adapters/time.ts";
 import type { ActivityController, Decision, Preview } from "../../app/controller.ts";
@@ -6,7 +6,7 @@ import { TEMPLATES } from "../../constants.ts";
 import { nextClockEvent } from "../../domain/clock.ts";
 import { formatDuration } from "../../domain/format.ts";
 import { laneAssignments, laneOf, type AssignmentBase } from "../../domain/operations.ts";
-import { DomainError, type Degree, type Lane } from "../../domain/types.ts";
+import { DomainError, type ActivityMode, type Degree, type Lane } from "../../domain/types.ts";
 import { DEGREE_LABELS, type FieldSpec } from "../../rules/planners.ts";
 import { MAX_IMPORT_BYTES } from "../../domain/project-io.ts";
 import { targetForRoll } from "../../adapters/companions.ts";
@@ -73,8 +73,48 @@ async function formDialog(title: string, content: string, okLabel: string): Prom
     rejectClose: false,
     position: { width: 480 },
     ok: { label: okLabel, callback: (_event, button) => readForm(button.form) },
+    render: (_event: unknown, dialog: { element: HTMLElement }) => wireItemDrops(dialog.element),
   });
   return typeof result === "object" && result !== null ? (result as FormValues) : null;
+}
+
+/**
+ * Item fields (`[data-drop-item]`): an item dragged in from a sheet, the Items directory or a
+ * compendium fills the field with its UUID and shows its name. Only physical items are taken. The
+ * UUID can still be pasted by hand.
+ */
+function wireItemDrops(root: HTMLElement): void {
+  for (const zone of root.querySelectorAll<HTMLElement>("[data-drop-item]")) {
+    const input = zone.querySelector<HTMLInputElement>("input[type=text]");
+    const label = zone.querySelector<HTMLElement>("[data-drop-label]");
+    if (!input || !label) continue;
+    zone.addEventListener("dragover", (event) => {
+      event.preventDefault();
+      zone.classList.add("pf2eam-drop--over");
+    });
+    zone.addEventListener("dragleave", () => zone.classList.remove("pf2eam-drop--over"));
+    zone.addEventListener("drop", (event) => {
+      event.preventDefault();
+      zone.classList.remove("pf2eam-drop--over");
+      void (async () => {
+        try {
+          const data = JSON.parse(event.dataTransfer?.getData("text/plain") || "{}") as { type?: unknown; uuid?: unknown };
+          if (data.type !== "Item" || typeof data.uuid !== "string") return;
+          const item = (await fromUuid(data.uuid)) as { name?: string; uuid?: string; isOfType?: (type: string) => boolean } | null;
+          if (!item?.name) return;
+          if (typeof item.isOfType === "function" && !item.isOfType("physical")) {
+            label.textContent = localize("PF2EAM.Field.dropNotPhysical", { name: item.name });
+            return;
+          }
+          input.value = item.uuid ?? data.uuid;
+          label.textContent = item.name;
+          zone.classList.add("pf2eam-drop--filled");
+        } catch (error) {
+          logError("Could not read the dropped item.", error);
+        }
+      })();
+    });
+  }
 }
 
 function parseBase(raw: string | undefined): AssignmentBase {
@@ -121,7 +161,7 @@ function fieldView(field: FieldSpec, ctx: AssignContext) {
     case "checkbox":
       return { name: field.name, label, isCheckbox: true, value: field.default };
     case "uuid":
-      return { name: field.name, label, isText: true, value: "", placeholder: "Compendium.pf2e.equipment-srd.Item.…" };
+      return { name: field.name, label, isItemDrop: true, value: "", placeholder: localize("PF2EAM.Field.pasteUuid") };
   }
 }
 
@@ -704,6 +744,30 @@ async function askReason(problems: readonly string[]): Promise<string | null> {
   const result = await formDialog(localize("PF2EAM.Assign.problemsTitle"), content, localize("PF2EAM.Assign.overrideConfirm"));
   const reason = typeof result?.overrideReason === "string" ? result.overrideReason.trim() : "";
   return reason || null;
+}
+
+/**
+ * GM: accepts a player's request. When accepting replaces the character's current work, asks for
+ * the reason first (it is logged); cancelling the dialog accepts nothing.
+ */
+export async function acceptProposalFlow(
+  controller: ActivityController,
+  rosterKey: string,
+  actorUuid: string,
+  mode: ActivityMode,
+  replaces: boolean,
+): Promise<void> {
+  if (!replaces) {
+    await controller.acceptProposal(rosterKey, actorUuid, mode);
+    return;
+  }
+  const content = `<div class="pf2e-activity-manager pf2eam-dialog"><p>${esc(localize("PF2EAM.Proposal.replacesPrompt"))}</p><label><span>${esc(
+    localize("PF2EAM.Assign.reason"),
+  )}</span><input type="text" name="overrideReason" maxlength="280" required autofocus></label></div>`;
+  const result = await formDialog(localize("PF2EAM.Proposal.replacesTitle"), content, localize("PF2EAM.Action.accept"));
+  const reason = typeof result?.overrideReason === "string" ? result.overrideReason.trim() : "";
+  if (!reason) return;
+  await controller.acceptProposal(rosterKey, actorUuid, mode, reason);
 }
 
 /** GM: accepts a player's proposed days, asking for a reason when a requirement is not met. */

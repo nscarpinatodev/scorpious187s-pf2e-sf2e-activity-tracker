@@ -8,6 +8,7 @@ import { ACTIVITY_MODES, DomainError } from "../../domain/types.ts";
 import { playerVisibility } from "../../settings.ts";
 import { createLaunchMacro } from "../launcher.ts";
 import {
+  acceptProposalFlow,
   assignFlow,
   clockFlow,
   depositFlow,
@@ -351,7 +352,13 @@ export class ManagerApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static #onAcceptProposal(this: ManagerApp, _event: PointerEvent, target: HTMLElement): Promise<void> {
     return this.#run(() =>
-      this.#controller.acceptProposal(this.#rosterKey(), ManagerApp.#actorUuid(target), ManagerApp.#mode(target)),
+      acceptProposalFlow(
+        this.#controller,
+        this.#rosterKey(),
+        ManagerApp.#actorUuid(target),
+        ManagerApp.#mode(target),
+        target.dataset.replaces === "true",
+      ),
     );
   }
 
