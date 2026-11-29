@@ -22,6 +22,24 @@ No other version has been audited or tested. Compatibility with other modules is
 the three listed under "Working with other modules", and only as tested there. All runs had other
 modules active; a BBMM module prompt appeared in Run 2, unrelated to this module.
 
+## Player-rolled checks
+
+The resolve form can ask the character's players to roll (`src/rules/check-request.ts`,
+`src/adapters/check-requests.ts`). The request is the system's own inline check
+(`@Check[<statistic>|dc:<n>|traits:…|options:pf2eam:request:<id>|roller:self]`, plus `showDC:gm`
+when secret), posted as the character and whispered to its owners and the GMs. `roller:self` makes
+the system roll for that character, and only for a user who may update it. With the `secret` trait,
+pf2e 8.7.2 makes a player's roll a blind roll (`messageMode = "blind"`).
+
+The roll is made in the player's browser, as every player roll in Foundry is. The module does not
+take it on trust alone: the GM's client accepts only the first roll that carries the request's
+marker, is a `CheckRoll` of type skill-check or perception-check, is for the requested character,
+was posted by a user who owns it (or a GM), used the requested statistic (`context.domains`) and DC,
+and has a total. The GM then reviews the preview before anything is applied. A secret result is
+stored GM-only and the public record has no degree. A blind roll's numbers do reach the rolling
+player's own browser; that is the system's secret roll, and the reason the GM-rolled path remains
+the default for secret checks.
+
 ## Working with other modules
 
 Where a maintained module already does part of an activity better, this module leaves that part to

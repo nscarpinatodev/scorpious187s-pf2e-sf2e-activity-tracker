@@ -181,6 +181,20 @@ Run the whole checklist in an SF2e 1.7.2 world and record it separately, plus:
 | 2026-11-28 | Claude (GM and one player at once) | 14.371 | PF2e 8.7.2 | 0.1.0, working tree | 18 active | Run 1: A1–A4, B, F2 | Pass after fixes, with gaps |
 | 2026-11-28 | Claude (GM and one player at once) | 14.371 | PF2e 8.7.2 | 0.1.0, working tree | Others active (a BBMM prompt appeared) | Run 2: Phases 2–6 | Pass after fixes, with gaps |
 | 2026-11-28 | Claude (GM) | 14.371 | PF2e 8.7.2 | 0.1.0, working tree | PF2e Automations 1.4.13, PF2e Avoid Notice 14.0.2, PF2e Toolbelt 3.62.0 and socketlib enabled for the run, then disabled again | Run 3: working with other modules | Pass after fixes |
+| 2026-11-28 | Claude (GM and QA Player 2 at once) | 14.371 | PF2e 8.7.2 | working tree after 0.1.0 | Others active | Run 4: player-rolled checks | Pass |
+
+## Run 4 — 2026-11-28, player-rolled checks
+
+GM client and QA Player 2 (owner of "QA C2") in separate browsers.
+
+| Check | Result |
+|---|---|
+| Option offered | Pass. "Ask QA Player 2 to roll" appeared for QA C2 between "Roll with the system" and "Enter the result" |
+| Public request | Pass. A custom project check posted `@Check[athletics|dc:16|…|options:pf2eam:request:<id>|roller:self]` as QA C2, whispered to the GM and QA Player 2. The player's link read "DC 16 Athletics"; the system's roll dialog opened for them; they rolled 6. The GM's waiting window closed by itself and the preview showed "Total 6 against DC 16: Critical failure … · QA Player 2"; applying set the project's progress |
+| Secret request | Pass. Identify Magic (secret by default) posted the request with `traits:…,secret` and `showDC:gm`. The player's link showed only "Arcana"; their roll was a blind roll ("only the GM sees the result", "???"). The GM preview showed the total and DC under "Only GMs see this"; after applying, the GM-only record held total 5, DC 18, critical failure, and the public record had no degree or numbers |
+| Requirements still enforced | Pass. Applying for an untrained character was refused until a reason was given |
+
+Not run: **Stop waiting**, a player reroll (Hero Point), two owners connected at once.
 
 ## Run 3 — 2026-11-28, working with other modules
 

@@ -4,6 +4,9 @@ All notable changes to this module.
 
 ## Unreleased
 
+- **Ask the player to roll:** the resolve form can post the system's own check request to the
+  character's players and take their roll into the preview. Secret checks use the system's secret
+  roll, so the player's roll is blind. Only the requested roll is accepted.
 - Added `docs/GM-GUIDE.md`, a walkthrough of the module at the table for GMs.
 - The Library's activity list no longer says every activity is track only.
 

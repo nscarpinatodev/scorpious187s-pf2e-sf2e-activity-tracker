@@ -53,8 +53,9 @@ Three rules hold everywhere:
 
 Any of these opens it:
 
-- The **Activity Manager** button in the Token controls (left toolbar).
-- The **Activities** button on the party sheet.
+- The **Activity Manager** button in the Token controls: select the Token tool group in the left
+  toolbar; the button has a hiking-figure icon.
+- The **Activities** button in the party sheet's title bar.
 - A macro: **Library** tab → **Create launch macro**, then drag "Open Activity Manager" to your
   hotbar.
 - From the console or another macro: `game.modules.get("pf2e-activity-manager").api.open()`.
@@ -151,6 +152,13 @@ Clicking **Resolve** (or **Roll check**, or a step that needs a check) opens a s
    - **Roll with the system:** the module rolls the check with the PF2e roller on your browser,
      using the character's real modifiers, and the system's chat card is posted (unless the check
      is secret).
+   - **Ask <player> to roll:** shown when a player who owns the character is connected. The module
+     posts the system's own check request in chat (the same kind the system's Check Prompt makes),
+     spoken by the character and whispered to its owners and the GMs. The player clicks it and
+     rolls as usual, with the system's roll dialog. A small window shows that you are waiting; it
+     closes by itself when the roll arrives, or click **Stop waiting**. Only the requested roll
+     counts: the right character, rolled by someone who owns it, with the requested skill and DC.
+     The preview then shows the player's result, and the record notes who rolled.
    - **Enter the result:** for a physical die or a ruling. You pick the degree of success; it is
      recorded as decided by the GM.
    - **No check:** for activities without one.
@@ -198,6 +206,11 @@ Foundry's and PF2e's own secret, blind and whispered rolls hide the result on sc
   by the GM". Other connected GMs receive a copy directly; a GM who logs in later gets the records
   from GMs who are online.
 - Identify Magic and Create Forgery are always secret. For other activities, tick **Secret check**.
+- **Asking a player to roll a secret check** uses the system's secret roll: the request carries the
+  `secret` trait and hides the DC from players, and the system makes the player's roll a **blind
+  roll**. The player sees "only the GM sees the result" and question marks; you see the result in
+  the preview. The module then keeps the details GM-only, as for your own rolls. As with every
+  Foundry blind roll, the numbers are still in that player's browser data.
 
 If you prefer the system's blind chat card as well, turn on the setting **Post the system's chat
 card for secret checks**. The card is hidden in chat, but its numbers do reach players' browsers.
@@ -304,7 +317,9 @@ The setting **What players see** limits this further to characters they can obse
   **Withdraw** it before you decide.
 - With the setting **Accept track-only choices without review** on, proposals for track-only
   activities are accepted automatically. Assisted activities always wait for you.
-- Players never roll, resolve, advance the clock, grant days or change sheets through the module.
+- When you ask them to roll, they click the check request in chat and roll as usual. A secret check
+  is a blind roll for them.
+- Players never resolve, advance the clock, grant days or change sheets through the module.
 
 ## History
 
@@ -358,6 +373,8 @@ Library says so:
 | "Saved activity data couldn't be read" | Everything is read-only and untouched. A GM can use **Back up and start fresh**, which saves the unreadable data in the world first. See `MIGRATION-RECOVERY.md` |
 | "Saved activity data comes from a newer version" | Update the module; nothing can be changed until then |
 | A warning that this Foundry or system version wasn't checked | The module still runs; report anything odd |
+| A player rerolled a requested check (for example with a Hero Point) | The first roll is the one taken. Close the preview, then resolve again with **Enter the result** and the reroll's degree |
+| No **Ask … to roll** option | No player who owns the character is connected. Roll it yourself or enter the result |
 
 ## A sample session
 

@@ -270,6 +270,13 @@ declare namespace foundry {
         static input(config?: DialogConfig): Promise<Record<string, unknown> | null>;
         /** Resolves to the ok button callback's return value, or null when dismissed. */
         static prompt(config?: DialogConfig): Promise<unknown>;
+        /** Resolves to the pressed button's action, or null when dismissed (client/applications/api/dialog.mjs). */
+        static wait(
+          config?: DialogConfig & {
+            buttons?: { action: string; label: string; default?: boolean }[];
+            render?: (event: unknown, dialog: { close(): Promise<unknown> }) => void;
+          },
+        ): Promise<unknown>;
       }
     }
   }

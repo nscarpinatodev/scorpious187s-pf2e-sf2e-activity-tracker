@@ -664,6 +664,14 @@
       "avoidNoticeResultsDetail": "{module} compares Stealth initiative with the enemies' Perception. The encounter handoff here only switches initiative to Stealth.",
       "identify": "Identifying items",
       "identifyDetail": "Left to {module}'s Identify tool. Identify Magic is still rolled secretly here; mark the result in {module}."
+    },
+    "Request": {
+      "option": "Ask {names} to roll",
+      "title": "Waiting for a roll: {activity}",
+      "waiting": "{name}'s player has been asked to roll. The check request is in chat; this continues as soon as they roll.",
+      "waitingHint": "They roll with the system as usual. You'll see the result in the next step before anything changes.",
+      "waitingSecret": "It's a secret check: the system makes it a blind roll, so they don't see the result. You'll see it in the next step before anything changes.",
+      "cancel": "Stop waiting"
     }
   }
 }

@@ -6,6 +6,9 @@
     {{#if canRoll}}
       <label class="pf2eam-radio"><input type="radio" name="method" value="rolled" {{#if defaultRoll}}checked{{/if}}> {{localize "PF2EAM.Resolve.roll"}}</label>
     {{/if}}
+    {{#if requestLabel}}
+      <label class="pf2eam-radio"><input type="radio" name="method" value="request"> {{requestLabel}}</label>
+    {{/if}}
     <label class="pf2eam-radio"><input type="radio" name="method" value="manual" {{#unless defaultRoll}}{{#unless noCheck}}checked{{/unless}}{{/unless}}> {{localize "PF2EAM.Resolve.manual"}}</label>
     {{#if allowNoCheck}}
       <label class="pf2eam-radio"><input type="radio" name="method" value="no-check" {{#if noCheck}}checked{{/if}}> {{localize "PF2EAM.Resolve.noCheck"}}</label>

@@ -11,7 +11,15 @@ import { DEGREE_LABELS, type FieldSpec } from "../../rules/planners.ts";
 import { validateTemplate } from "../../domain/projects.ts";
 import { MAX_IMPORT_BYTES } from "../../domain/project-io.ts";
 import { targetForRoll } from "../../adapters/companions.ts";
+import { postCheckRequest, rollersFor, waitForCheck } from "../../adapters/check-requests.ts";
+import type { CheckResult } from "../../rules/planners.ts";
 import { TREAT_WOUNDS_IMMUNITY } from "../../rules/exploration.ts";
+
+/** The system action an activity ID names ("pf2e.treat-wounds" → "treat-wounds"); null for the module's own activities. */
+function systemActionSlug(activityId: string): string | null {
+  const [system, slug] = activityId.split(".");
+  return (system === "pf2e" || system === "sf2e") && slug ? slug : null;
+}
 
 /** True when the actor has a running Treat Wounds immunity, from any module. */
 function hasImmunity(actorUuid: string): boolean {
@@ -214,6 +222,7 @@ export async function resolveFlow(controller: ActivityController, ctx: ResolveCo
     const ordered = [...suggested, ...skills.map(([slug]) => slug).filter((slug) => !suggested.includes(slug))];
     const noCheck = definition.resolution === "no-check";
     const needsEarlyReason = !ctx.actionId && assignment.lane === "task" && assignment.status === "active" && assignment.due !== null;
+    const rollers = rollersFor(assignment.actorUuid);
     const content = await render(TEMPLATES.resolveDialog, {
       actorName: ctx.actorName,
       activityLabel,
@@ -227,10 +236,11 @@ export async function resolveFlow(controller: ActivityController, ctx: ResolveCo
       dcNote: suggestion.dcNote,
       secret: suggestion.secret,
       needsEarlyReason,
+      requestLabel: !noCheck && ordered.length > 0 && rollers.length > 0 ? localize("PF2EAM.Request.option", { names: rollers.map((r) => r.name).join(", ") }) : "",
     });
     const values = await formDialog(localize("PF2EAM.Resolve.title", { activity: activityLabel }), content, localize("PF2EAM.Resolve.next"));
     if (!values) return;
-    const method = values.method === "rolled" || values.method === "no-check" ? values.method : "manual";
+    const method = values.method === "rolled" || values.method === "no-check" || values.method === "request" ? values.method : "manual";
     const dcRaw = String(values.dc ?? "").trim();
     const dc = dcRaw === "" ? null : Number(dcRaw);
     if (dc !== null && (!Number.isSafeInteger(dc) || dc < 0 || dc > 200)) throw new DomainError("invalid-dc");
@@ -238,21 +248,30 @@ export async function resolveFlow(controller: ActivityController, ctx: ResolveCo
     const secret = values.secret === true;
     earlyReason = typeof values.earlyReason === "string" && values.earlyReason.trim() ? values.earlyReason.trim() : undefined;
     if (needsEarlyReason && !earlyReason) throw new DomainError("not-due");
-    if (method === "rolled") {
+    if (method === "rolled" || method === "request") {
       // PF2e Automations applies the Treat Wounds immunity from a public check card with the patient
-      // targeted (outside combat only). Target the patient for the roll and put the GM's own targets
-      // back; then leave the immunity to it only if it really appeared on the patient.
+      // targeted (outside combat only). For the GM's own roll, target the patient and put the GM's
+      // targets back; a player rolls with their own targets. Either way, leave the immunity to it only
+      // if it really appeared on the patient.
       const patient = assignment.targetUuids[0];
       const tryDefer = definition.id === "pf2e.treat-wounds" && !secret && !ctx.actionId && controller.companions().treatWoundsImmunity !== null && patient !== undefined && !hasImmunity(patient);
-      const restoreTargets = tryDefer ? targetForRoll(patient) : null;
-      let check;
+      const restoreTargets = tryDefer && method === "rolled" ? targetForRoll(patient) : null;
+      let check: CheckResult;
+      let rolledBy: string | undefined;
       try {
-        check = await controller.rollCheck(ctx.rosterKey, ctx.assignmentId, { statistic, dc, secret, label: activityLabel, rollOptions: [`action:${definition.id.split(".")[1]}`] });
+        if (method === "request") {
+          const answer = await requestPlayerRoll({ actorUuid: assignment.actorUuid, actorName: ctx.actorName, statistic, dc, secret, label: activityLabel, actionSlug: systemActionSlug(definition.id) });
+          if (!answer) return;
+          check = answer.check;
+          rolledBy = answer.rolledBy;
+        } else {
+          check = await controller.rollCheck(ctx.rosterKey, ctx.assignmentId, { statistic, dc, secret, label: activityLabel, rollOptions: [`action:${definition.id.split(".")[1]}`] });
+        }
       } finally {
         restoreTargets?.();
       }
-      const deferred = restoreTargets !== null && patient !== undefined && (await appears(() => hasImmunity(patient)));
-      decision = { method, check, secret, actionId: ctx.actionId, handledElsewhere: deferred ? ["treat-wounds-immunity"] : [] };
+      const deferred = tryDefer && patient !== undefined && (restoreTargets !== null || method === "request") && (await appears(() => hasImmunity(patient)));
+      decision = { method: "rolled", check, secret, actionId: ctx.actionId, handledElsewhere: deferred ? ["treat-wounds-immunity"] : [], rolledBy };
     } else if (method === "manual") {
       decision = { method, degree: Number(values.degree) as Degree, statistic, dc, secret, actionId: ctx.actionId };
     } else {
@@ -523,4 +542,48 @@ export async function templateImportFlow(controller: ActivityController): Promis
   });
   if (typeof result !== "string" || result.trim() === "") return 0;
   return controller.importTemplates(result);
+}
+
+/* ---------------------------------------- Player-rolled checks ---------------------------------------- */
+
+/**
+ * Asks the character's players to roll through the system's own check request, then waits for that
+ * roll. The GM can cancel the wait. A secret check is a blind roll for the player (only GMs see the
+ * result). Returns null when cancelled.
+ */
+async function requestPlayerRoll(input: {
+  actorUuid: string;
+  actorName: string;
+  statistic: string;
+  dc: number | null;
+  secret: boolean;
+  label: string;
+  actionSlug: string | null;
+}): Promise<{ check: CheckResult; rolledBy: string } | null> {
+  const requestId = await postCheckRequest({ actorUuid: input.actorUuid, statistic: input.statistic, dc: input.dc, secret: input.secret, actionSlug: input.actionSlug, label: input.label });
+  const wait = waitForCheck({ requestId, actorUuid: input.actorUuid, statistic: input.statistic, dc: input.dc, secret: input.secret });
+  let dialog: { close(): Promise<unknown> } | null = null;
+  let answered = false;
+  void wait.result.then((answer) => {
+    if (answer) {
+      answered = true;
+      void dialog?.close();
+    }
+  });
+  const content = `<div class="pf2e-activity-manager pf2eam-dialog"><p>${esc(localize("PF2EAM.Request.waiting", { name: input.actorName }))}</p><p class="pf2eam-hint">${esc(localize(input.secret ? "PF2EAM.Request.waitingSecret" : "PF2EAM.Request.waitingHint"))}</p></div>`;
+  await DialogV2.wait({
+    window: { title: localize("PF2EAM.Request.title", { activity: input.label }) },
+    content,
+    rejectClose: false,
+    buttons: [{ action: "cancel", label: localize("PF2EAM.Request.cancel"), default: true }],
+    render: (_event: unknown, instance: { close(): Promise<unknown> }) => {
+      dialog = instance;
+      if (answered) void instance.close();
+    },
+  });
+  if (!answered) {
+    wait.cancel();
+    return null;
+  }
+  return wait.result;
 }

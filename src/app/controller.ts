@@ -166,6 +166,8 @@ export interface Decision {
   secret: boolean;
   /** Parts another module already handled during the roll (see Companions). */
   handledElsewhere?: string[];
+  /** The player who rolled the check, when it was requested from them. */
+  rolledBy?: string;
 }
 
 export interface Preview {
@@ -614,6 +616,8 @@ export class ActivityController {
       dice[request.key] = await this.#port("dice").roll(request, { secret: decision.secret, actorUuid: assignment.actorUuid });
     }
     const plan = decision.actionId ? planner.planAction!({ ...base, dice }, decision.actionId) : planner.plan({ ...base, dice });
+    // A check a player rolled is recorded as theirs (their name is not secret).
+    if (decision.rolledBy) plan.outcome.summary = `${plan.outcome.summary} · ${decision.rolledBy}`;
     // Re-check eligibility right before resolving: tools can be dropped and patients can die.
     const problems = !decision.actionId && planner.eligibility ? planner.eligibility(base).problems : [];
     if (plan.outcome.secret && !decision.secret) decision = { ...decision, secret: true };
