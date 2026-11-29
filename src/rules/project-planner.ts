@@ -20,7 +20,7 @@ import { DC_ADJUSTMENTS, levelBasedDC } from "./tables.ts";
 
 export const CUSTOM_PROJECT_ID = "pf2eam.custom-project";
 
-/** The activity definition. Registered for pf2e only until sf2e (credits, not coins) is audited. */
+/** The activity definition. Registered in both systems; money is coins in pf2e, credits in sf2e. */
 export function customProjectActivity(): ActivityDefinition {
   return {
     id: CUSTOM_PROJECT_ID,

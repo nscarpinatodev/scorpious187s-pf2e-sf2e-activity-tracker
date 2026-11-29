@@ -4,6 +4,7 @@
 import type { ProjectRecord } from "./project-state.ts";
 import type { ProjectTemplate } from "./projects.ts";
 import type { DowntimePlan } from "./plans.ts";
+import type { LivingRecord } from "./living.ts";
 
 export const ACTIVITY_MODES = ["exploration", "downtime"] as const;
 export type ActivityMode = (typeof ACTIVITY_MODES)[number];
@@ -335,6 +336,9 @@ export const HISTORY_KINDS = [
   "plan-created",
   "plan-cancelled",
   "plan-run",
+  "living-set",
+  "living-charged",
+  "downtime-event",
 ] as const;
 export type HistoryKind = (typeof HISTORY_KINDS)[number];
 
@@ -388,6 +392,8 @@ export interface WorldState {
   projects: Record<string, ProjectRecord>;
   /** Downtime calendars, keyed by roster key. Public. */
   plans: Record<string, DowntimePlan>;
+  /** Each character's standard of living and days towards their next downtime event, by actor UUID. Public. */
+  living: Record<string, LivingRecord>;
 }
 
 /** What a player writes onto an actor they own. Untrusted until validated. */

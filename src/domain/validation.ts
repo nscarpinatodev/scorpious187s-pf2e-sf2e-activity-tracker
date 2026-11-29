@@ -1,6 +1,7 @@
 import { LIMITS, PROPOSAL_SCHEMA_VERSION } from "../constants.ts";
 import { parseProjectRecords, parseProjectTemplates } from "./project-state.ts";
 import { parsePlans } from "./plans.ts";
+import { isStandard, type LivingRecord } from "./living.ts";
 import type {
   Assignment,
   AssignmentStatus,
@@ -385,6 +386,7 @@ export function parseWorldState(raw: unknown, expectedSchemaVersion: number): Wo
   const projectTemplates = parseProjectTemplates(raw.projectTemplates ?? {});
   const projects = parseProjectRecords(raw.projects ?? {});
   const plans = parsePlans(raw.plans);
+  const living = parseLiving(raw.living);
 
   return {
     schemaVersion: expectedSchemaVersion,
@@ -399,7 +401,26 @@ export function parseWorldState(raw: unknown, expectedSchemaVersion: number): Wo
     projectTemplates,
     projects,
     plans,
+    living,
   };
+}
+
+/** Standards of living and event counters, by actor UUID. */
+function parseLiving(raw: unknown): WorldState["living"] {
+  if (!isPlainObject(raw)) fail("living", "expected an object");
+  const living: WorldState["living"] = {};
+  for (const [uuid, value] of Object.entries(raw)) {
+    const path = `living.${uuid}`;
+    if (!isUuid(uuid)) fail(path, "invalid actor UUID");
+    if (!isPlainObject(value)) fail(path, "expected an object");
+    const keys = Object.keys(value);
+    if (keys.some((k) => k !== "standard" && k !== "carry" && k !== "eventDays")) fail(path, "unexpected key");
+    if (!(value.standard === null || isStandard(value.standard))) fail(`${path}.standard`, "expected a standard of living or null");
+    if (!(Number.isSafeInteger(value.carry) && (value.carry as number) >= 0 && (value.carry as number) < 7)) fail(`${path}.carry`, "expected 0 to 6");
+    if (!isCount(value.eventDays)) fail(`${path}.eventDays`, "expected a non-negative whole number");
+    living[uuid] = { standard: value.standard as LivingRecord["standard"], carry: value.carry as number, eventDays: value.eventDays as number };
+  }
+  return living;
 }
 
 export type ProposalParseResult = { ok: true; proposal: ProposalPayload } | { ok: false; code: string };

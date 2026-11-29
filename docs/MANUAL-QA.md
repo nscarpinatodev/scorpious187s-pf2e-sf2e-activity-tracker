@@ -189,6 +189,37 @@ Run the whole checklist in an SF2e 1.7.2 world and record it separately, plus:
 | 2026-11-29 | Claude (GM + QA Player 2) | 14.371 | PF2e 8.7.2 | working tree after 0.1.0 | Others active | Run 9: player view of downtime, requests that replace work, Craft item drop | Pass after fixes |
 | 2026-11-29 | Claude (GM + QA Player 2) | 14.371 | PF2e 8.7.2, Calendaria 1.4.11 | working tree after 0.1.0 | Others active | Run 10: calendar dates, checks as the days come, Calendaria dawn skips, work sounds | Pass after fixes |
 | 2026-11-29 | Claude (GM + QA Player) | 14.371 | **SF2e 1.7.2**, Calendaria 1.4.11 | 0.2.0 (working tree) | Others active | Run 11: first SF2e run, track only | Pass after fixes |
+| 2026-11-29 | Claude (GM) | 14.371 | **SF2e 1.7.2**, Calendaria 1.4.11 | working tree after 0.2.0 | Others active | Run 12: SF2e credits, Earn Income, cost of living, events, average progress, projects, sound length | Pass after fixes |
+
+## Run 12 — 2026-11-29, SF2e credits and long downtime
+
+World "SF2e System Test" (sf2e 1.7.2, Calendaria 1.4.11), GM only (localhost). Stored state was
+schema 5 and upgraded to 6 on the first change.
+
+| Check | Result |
+|---|---|
+| Startup | Pass. 30 activities: 29 SF2e plus the custom project; SF2e Earn Income and the custom project "assisted", everything else track only |
+| Credits as SF2e keeps them | Pass. Blee and Navasi each hold one credstick; source \`system.price.value.sp\` 750 and 1,470, prepared \`.credits\` the same, as the adapter expects |
+| Cost of living picker | Pass after a layout fix: the row read "10 credits a week · 40 credits a month · 400 credits a year"; at narrow widths the label and the cost wrapped into each other, now one line for the picker and one for the cost |
+| Events table picker | Pass. Listed the new test table; the hint read "once a week" after the setting was set |
+| Earn Income, SF2e, untrained | Pass. Blee (untrained in everything) got "Not trained in that skill" in the preview; nothing applied |
+| Earn Income, SF2e table | Pass. Navasi, task level 5, entered failure with Piloting (expert): DC 20 suggested, Absalom Lore first in the skill list; "Failure: 2 credits per day of work" (the SF2e table's failure value); job stored with \`table: "sf2e"\`, retry after 7 days |
+| Work 7 days with the clock | Pass. Seven Calendaria dawn skips. Navasi 1,470 + 14 earned − 300 living (Fine) = 1,184; Blee 750 − 10 (Comfortable) = 740. Cards: income, two cost-of-living cards. Receipts on Navasi's credstick for the payout and the charge |
+| Downtime events | Pass. One event per character after 7 days, drawn from the table and whispered to the GM only ("Downtime event: Blee", "rolled 3") |
+| Average progress | Pass. After 7 days "Try the check again" appeared; a real SF2e Piloting roll (30 vs DC 20, critical success) set 20 credits a day (row 6, expert); no further retry offered |
+| Part-day charges | Pass. One more day: Comfortable 1 credit (10 ÷ 7, the rest carried), Fine 42 credits |
+| Charge label | Fail, then fixed: Work days charges were labelled "Cost of living (Downtime calendar)"; now "(Work days)" |
+| Work sounds length | Fail (owner report: clips played far too long), then pass after a fix: clips now loop and fade out with Calendaria's cinematic. Measured on a one-day skip (panel 3,000 ms, end hold 2,000 ms): clip started at 0.35 s, cinematic 0.57–5.89 s, fade-out began at 5.57 s. A clip that had waited for the browser's audio unlock was stopped at once instead of playing late |
+| SF2e project | Pass. "Add examples" added the four SF2e templates; "QA Expedition to the Drift" started from "Fund an expedition"; the stockpile dialog asked for credits; 1,000 credits from Navasi (1,139 → 139) showed as "Stockpile: 1,000 credits"; Start phase used them |
+| Calendar in SF2e | Pass. The button shows; a 2-day plan offered only "New: Earn Income…"; cancelled, and its days were taken back |
+
+Not run: PF2e with these changes (unit tests only), UPB payments, a full SF2e calendar run, project
+checks and rewards in SF2e, an NPC in a custom roster working a project, a player client.
+
+Left in the SF2e test world: a roll table "QA Downtime Events" (3 results); module settings
+"Downtime events" once a week, table chosen; Blee Comfortable, Navasi Fine; Navasi's Earn Income
+job (task level 5, 20 credits a day) active; the project "QA Expedition to the Drift" (first phase
+started); Navasi at 139 credits, Blee at 739; the clock moved about 9 days.
 
 ## Run 11 — 2026-11-29, SF2e (first run)
 

@@ -140,9 +140,20 @@ and, at these versions, the same commit as PF2e 8.7.2.
 | Check chat message flags | Runtime, SF2e 1.7.2 (Run 11) | A roll's context is `flags.sf2e.context` (`type`, `options` with the request marker and `check:reroll:hero-points`, `dc.value`, `isReroll`); the roll is a `CheckRoll` with `degreeOfSuccess` | Player-rolled checks and rerolls, read by `checkContext` from `flags[game.system.id]`. Before 0.2.0 the module read only `flags.pf2e` and missed SF2e rolls |
 | `game.pf2e.Check.rerollFromMessage`, `actor.getResource("hero-points")`, `game.pf2e.worldClock`, `CONFIG.PF2E.worldClock` | Runtime, SF2e 1.7.2 (Run 11) | Present as in PF2e; the Hero Point reroll spent the point and tagged the card | Rerolls, dates without Calendaria |
 
-**Not audited for SF2e:** everything in "PF2e 8.7.2: Phases 2–6": rolls, HP and condition
-helpers, effects and their UUIDs, credits and currency items, initiative. None of it is used in an
+| Credits and UPBs | `sf2e.mjs`: `ActorInventory#addCurrency`, `#removeCurrency`, `TreasurePF2e#unit`, `#prepareBaseData`, `#_preUpdate`, the default credstick and UPB documents, the coin value table (`credits: 10, upb: 10`) | A credstick is treasure, category "credstick", quantity forced to 1, balance in `system.price.value.sp` (prepared to a coins object with `credits`). UPBs: slug "upb", quantity. No credstick in the equipment pack: the system builds one. Runtime (Run 12): balances read and written as described | `src/adapters/credits.ts`: payouts and charges with receipts |
+| Earn Income | Installed `sf2e.actions` `QyzlsLrqM0EEwd7j` (copy read with classic-level); `EarnIncomeDialog.REWARDS_BY_LEVEL` in sf2e.mjs | The document's Table 4-2 is in credits and differs from PF2e's below task level 4; the dialog still carries PF2e's coin table | `SF2E_INCOME_BY_TASK_LEVEL`, from the document |
+| DCs, skills | sf2e.mjs `dcByLevel`, DC adjustments, `CONFIG.PF2E.skills` | Same level-based DC table as PF2e; skills are PF2e's sixteen plus `computers`, `piloting` | Earn Income DCs, the template editor's skill list |
+
+**Not audited for SF2e:** rolls beyond Earn Income's, HP and condition helpers, effects and their
+UUIDs, initiative, Craft (UPB use, Tech and Magical Crafting), SF2e feats. None of it is used in an
 SF2e world.
+
+## Calendaria 1.4.11: cinematic timing
+
+| Subject | Source | Finding | Used for |
+|---|---|---|---|
+| Cinematic length | `calendaria.mjs` `play` | `max(1000, keyframes × cinematicPanelDuration)` ms, then `cinematicEndHold`, then a fade and `Hooks.callAll("calendaria.cinematicEnd")`. Settings clamped to 1000–6000 and 0–5000 ms | How long work sounds last (`src/adapters/time-skip.ts`) |
+| Hooks | `calendaria.mjs` hook names | `calendaria.cinematicStart` (payload with `keyframes`), `calendaria.cinematicEnd`, `calendaria.cinematicAbort`, fired on each client that plays it | Stopping work sounds with the cinematic |
 
 ## How this audit is enforced in code
 

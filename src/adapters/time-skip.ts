@@ -63,12 +63,49 @@ export function longEnoughForCinematic(seconds: number): boolean {
   return seconds > CINEMATIC_MIN_SECONDS;
 }
 
+/** True when moving the clock by `seconds` will play Calendaria's cinematic (see advanceWorldTime). */
+export function playsCinematic(seconds: number): boolean {
+  return calendariaCinematicEnabled() && longEnoughForCinematic(seconds) && calendaria() !== null;
+}
+
+function calendariaSetting(key: string): unknown {
+  try {
+    return game.settings.get("calendaria", key);
+  } catch {
+    return undefined;
+  }
+}
+
+/** Without Calendaria, a day's sounds last this long. */
+export const DEFAULT_PANEL_MS = 3000;
+
+/**
+ * How long one panel of Calendaria's cinematic shows, in ms: its world setting
+ * `cinematicPanelDuration` (Calendaria 1.4.11 clamps it to 1000–6000, default 3000). Also how long a
+ * day's work sounds last when no cinematic plays.
+ */
+export function cinematicPanelMs(): number {
+  const value = calendariaSetting("cinematicPanelDuration");
+  return typeof value === "number" && Number.isFinite(value) ? Math.min(6000, Math.max(1000, value)) : DEFAULT_PANEL_MS;
+}
+
+/**
+ * How long Calendaria's cinematic for a skip of `keyframes` panels plays, in ms. Calendaria 1.4.11
+ * (`play` in calendaria.mjs): max(1000, keyframes × panel duration), then `cinematicEndHold`
+ * (0–5000 ms) before it fades out and fires `calendaria.cinematicEnd`.
+ */
+export function cinematicLengthMs(keyframes: number): number {
+  const hold = calendariaSetting("cinematicEndHold");
+  const endHold = typeof hold === "number" && Number.isFinite(hold) ? Math.min(5000, Math.max(0, hold)) : 0;
+  return Math.max(1000, Math.max(0, Math.trunc(keyframes)) * cinematicPanelMs()) + endHold;
+}
+
 /**
  * Advances the world clock, through Calendaria's cinematic time skip when it is active, enabled and
  * the move is longer than 10 minutes. Shorter moves just move the clock.
  */
 export async function advanceWorldTime(seconds: number): Promise<void> {
-  const api = calendariaCinematicEnabled() && longEnoughForCinematic(seconds) ? calendaria() : null;
+  const api = playsCinematic(seconds) ? calendaria() : null;
   if (api) {
     await api.advanceTime(seconds, { cinematic: true });
     return;

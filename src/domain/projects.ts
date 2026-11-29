@@ -1,3 +1,4 @@
+import { formatMoney } from "./money.ts";
 import type { StepPlan } from "./resolution.ts";
 import type { Degree } from "./types.ts";
 import { DomainError } from "./types.ts";
@@ -967,12 +968,9 @@ export function contribute(project: Project, template: ProjectTemplate, input: C
   return { project: next, progressAdded, phaseCompleted, projectCompleted };
 }
 
+/** An amount in the world's currency (coins in PF2e, credits in SF2e; see domain/money.ts). */
 export function formatCopper(copper: number): string {
-  const gp = Math.floor(copper / 100);
-  const sp = Math.floor((copper % 100) / 10);
-  const cp = copper % 10;
-  const parts = [gp ? `${gp} gp` : "", sp ? `${sp} sp` : "", cp ? `${cp} cp` : ""].filter(Boolean);
-  return parts.length ? parts.join(" ") : "0 cp";
+  return formatMoney(copper);
 }
 
 /** Work-days for display: "4", "4.5", "4.25". */

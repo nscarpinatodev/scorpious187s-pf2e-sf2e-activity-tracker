@@ -17,6 +17,21 @@
       {{/if}}
     {{/if}}
   </div>
+  {{#unless mode.isExploration}}
+    {{#if @root.view.events}}
+      <div class="pf2eam-toolbar pf2eam-events">
+        <label class="pf2eam-inline">
+          <span><i class="fa-solid fa-dice-d20" inert></i> {{localize "PF2EAM.Events.table"}}</span>
+          <select data-events-table>
+            <option value="">{{localize "PF2EAM.Events.noTable"}}</option>
+            {{#each @root.view.events.tables}}<option value="{{uuid}}" {{#if selected}}selected{{/if}}>{{name}}</option>{{/each}}
+          </select>
+        </label>
+        <span class="pf2eam-hint">{{localize "PF2EAM.Events.every" every=@root.view.events.everyLabel}}</span>
+        {{#unless @root.view.events.hasTables}}<span class="pf2eam-hint">{{localize "PF2EAM.Events.makeTable"}}</span>{{/unless}}
+      </div>
+    {{/if}}
+  {{/unless}}
 
   {{#if mode.hasMembers}}
     <ul class="pf2eam-members">
@@ -30,6 +45,21 @@
               <p class="pf2eam-detail pf2eam-budget">
                 <i class="fa-solid fa-calendar-days" inert></i>
                 {{localize "PF2EAM.Downtime.budget" granted=member.budget.granted spent=member.budget.spent remaining=member.budget.remaining}}
+              </p>
+            {{/if}}
+            {{#if member.living}}
+              <p class="pf2eam-detail pf2eam-living">
+                <i class="fa-solid fa-house" inert></i>
+                {{#if member.living.canEdit}}
+                  <label class="pf2eam-inline"><span>{{localize "PF2EAM.Living.label"}}</span>
+                    <select data-living-select aria-label="{{localize "PF2EAM.Living.label"}}">
+                      {{#each member.living.options}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
+                    </select>
+                  </label>
+                {{else}}
+                  {{localize "PF2EAM.Living.label"}}: {{member.living.label}}
+                {{/if}}
+                {{#if member.living.cost}}<span class="pf2eam-hint">{{member.living.cost}}</span>{{/if}}
               </p>
             {{/if}}
 

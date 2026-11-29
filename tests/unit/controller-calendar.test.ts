@@ -206,7 +206,8 @@ describe("downtime calendar", () => {
     expect(first).toMatchObject({ fromDay: 0, toDay: 1, days: 1, finishes: false });
     await gm.applyPlanRun(first, { advanceClock: true });
     expect(advance.mock.calls).toEqual([[70_000]]);
-    expect(cue.mock.calls).toEqual([[[null]]]);
+    // Each cue carries its clock move, so the sounds last as long as that move (its cinematic).
+    expect(cue.mock.calls).toEqual([[[null], 70_000]]);
     // The calendar stops at day 2 and lists its check.
     expect(rig.plan()).toMatchObject({ status: "checks", ranDays: 1 });
     const checks = Object.values(rig.plan().checks);
@@ -219,7 +220,10 @@ describe("downtime calendar", () => {
     await gm.applyPlanRun(second, { advanceClock: true });
     // Two more days, each to the next dawn, each with the sound of work (Earn Income with Crafting).
     expect(advance.mock.calls.slice(1)).toEqual([[70_000], [70_000]]);
-    expect(cue.mock.calls.slice(1)).toEqual([[["workshop"]], [["workshop"]]]);
+    expect(cue.mock.calls.slice(1)).toEqual([
+      [["workshop"], 70_000],
+      [["workshop"], 70_000],
+    ]);
     expect(rig.plan()).toMatchObject({ status: "done", ranDays: 3 });
     expect(rig.state().rosterStates[PARTY_A]!.downtime[KYRA]).toEqual({ granted: 3, spent: 3 });
   });

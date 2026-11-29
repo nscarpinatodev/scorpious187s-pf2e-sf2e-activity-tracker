@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { COIN_SOURCES, COIN_VALUE, executor, normalize, planPayment, type Denomination } from "../../src/adapters/executors.ts";
 import { MODULE_ID } from "../../src/constants.ts";
+import { creditHoldings, planCreditPayment } from "../../src/adapters/credits.ts";
+import { setCurrency } from "../../src/domain/money.ts";
 import type { Operation, OperationStep, StepKind } from "../../src/domain/types.ts";
 
 /**
@@ -30,12 +32,7 @@ describe("COIN_SOURCES and COIN_VALUE", () => {
     expect(COIN_VALUE).toEqual({ pp: 1000, gp: 100, sp: 10, cp: 1 });
   });
 
-  it.todo(
-    // Still open (pf2e-only by design for now): COIN_SOURCES are pf2e equipment-srd UUIDs and only
-    // pp/gp/sp/cp are recognised, with no sf2e adapter for its own currency or compendium.
-    // src/adapters/executors.ts:53-60
-    "sources sf2e currency from sf2e's own compendium, keyed by game.system.id",
-  );
+  // SF2e pays in credits through its own adapter (src/adapters/credits.ts), tested below.
 });
 
 describe("normalize", () => {
@@ -324,6 +321,7 @@ beforeEach(() => {
     get user() {
       return { id: "GMUSER0000000001", isGM };
     },
+    i18n: { localize: (key: string) => (key === "PF2EAM.Money.credstick" ? "Credstick" : key) },
     items: {
       // Core WorldCollection#fromCompendium returns a fresh source object without the compendium _id.
       fromCompendium: (doc: Data) => {
@@ -952,4 +950,113 @@ describe("apply-effect", () => {
     // dropped and the compendium's default duration is kept. src/adapters/executors.ts:272
     "uses rounds or seconds for a duration that is not a whole number of minutes, or reports it",
   );
+});
+
+/* ---------------------------------------- SF2e credits ---------------------------------------- */
+
+describe("SF2e credits (credsticks and UPBs)", () => {
+  // Item shapes as SF2e 1.7.2 prepares them: a credstick's balance is its price (system.price.value,
+  // a coins object with `credits`); UPBs are counted by quantity.
+  const credstick = (credits: number, name = "Credstick"): Data => ({ name, type: "treasure", system: { slug: "credstick", category: "credstick", quantity: 1, price: { value: { credits } } } });
+  const upb = (count: number): Data => ({ name: "UPB", type: "treasure", system: { slug: "upb", category: "material", quantity: count } });
+  const balance = (item: { system: Data }) => {
+    const value = (item.system.price as { value: Record<string, number> }).value;
+    return typeof value.credits === "number" ? value.credits : value.sp!;
+  };
+
+  beforeEach(() => setCurrency("credits"));
+  afterEach(() => setCurrency("coins"));
+
+  it("plans a payment from credsticks first, then UPBs, and refuses what cannot be covered", () => {
+    const holdings = [
+      { id: "a", kind: "credstick" as const, credits: 30 },
+      { id: "b", kind: "credstick" as const, credits: 5 },
+      { id: "u", kind: "upb" as const, credits: 100 },
+    ];
+    expect(planCreditPayment(holdings, 32)).toEqual([
+      { id: "a", kind: "credstick", take: 30, left: 0 },
+      { id: "b", kind: "credstick", take: 2, left: 3 },
+    ]);
+    expect(planCreditPayment(holdings, 50)).toEqual([
+      { id: "a", kind: "credstick", take: 30, left: 0 },
+      { id: "b", kind: "credstick", take: 5, left: 0 },
+      { id: "u", kind: "upb", take: 15, left: 85 },
+    ]);
+    expect(planCreditPayment(holdings, 136)).toBeNull();
+    expect(planCreditPayment(holdings, 0)).toEqual([]);
+    expect(planCreditPayment(holdings, 1.5)).toBeNull();
+  });
+
+  it("reads credsticks before UPBs and ignores PF2e coins and other treasure", () => {
+    const items = [
+      new FakeItem(null, upb(4)),
+      new FakeItem(null, coinSource("gp", 3)),
+      new FakeItem(null, credstick(12)),
+      new FakeItem(null, { name: "Gem", type: "treasure", system: { category: "gem", quantity: 1 } }),
+    ];
+    expect(creditHoldings(items as never).map((h) => [h.kind, h.credits])).toEqual([
+      ["credstick", 12],
+      ["upb", 4],
+    ]);
+    // Unprepared price data: the credits are the silver value, as SF2e stores them.
+    const old = new FakeItem(null, { name: "Old", type: "treasure", system: { category: "credstick", price: { value: { sp: 7 } } } });
+    expect(creditHoldings([old] as never)[0]!.credits).toBe(7);
+  });
+
+  it("adds credits to the first credstick, with its receipt in the same update, exactly once", async () => {
+    const kyra = new FakeActor("KYRA000000000001");
+    const stick = kyra.addItem(credstick(10));
+    const add = step("add-coins", kyra.uuid, { copper: 250 });
+    expect(await executor.execute(operation(), add, worldTime)).toEqual({ status: "done" });
+    expect(balance(stick)).toBe(35);
+    expect(stick.system.price).toEqual({ value: { pp: 0, gp: 0, sp: 35, cp: 0 } });
+    expect(receiptsOn(stick)).toEqual({ "OPERATION0000001-step-1": worldTime });
+    expect(kyra.updateEmbeddedDocuments).toHaveBeenCalledTimes(1);
+    // Run again (an interrupted operation continued): nothing more is added.
+    expect(await executor.execute(operation(), add, worldTime)).toEqual({ status: "done" });
+    expect(balance(stick)).toBe(35);
+  });
+
+  it("creates a credstick, like the system's own inventory, when the character has none", async () => {
+    const kyra = new FakeActor("KYRA000000000001");
+    expect(await executor.execute(operation(), step("add-coins", kyra.uuid, { copper: 1000 }), worldTime)).toEqual({ status: "done" });
+    const created = kyra.items.contents[0]!;
+    expect(created).toMatchObject({ name: "Credstick", type: "treasure" });
+    expect(created.system).toMatchObject({ slug: "credstick", category: "credstick", quantity: 1, price: { value: { sp: 100 } } });
+    expect(receiptsOn(created)).toEqual({ "OPERATION0000001-step-1": worldTime });
+    expect(await executor.execute(operation(), step("add-coins", kyra.uuid, { copper: 1000 }), worldTime)).toEqual({ status: "done" });
+    expect(kyra.items.contents).toHaveLength(1);
+  });
+
+  it("takes credits from credsticks then UPBs in one update carrying the receipt, exactly once", async () => {
+    const kyra = new FakeActor("KYRA000000000001");
+    const stick = kyra.addItem(credstick(20));
+    const pile = kyra.addItem(upb(50));
+    const pay = step("remove-coins", kyra.uuid, { copper: 300 });
+    expect(await executor.execute(operation(), pay, worldTime)).toEqual({ status: "done" });
+    expect(balance(stick)).toBe(0);
+    expect(pile.system.quantity).toBe(40);
+    expect(kyra.updateEmbeddedDocuments).toHaveBeenCalledTimes(1);
+    expect(receiptsOn(stick)).toEqual({ "OPERATION0000001-step-1": worldTime });
+    expect(await executor.execute(operation(), pay, worldTime)).toEqual({ status: "done" });
+    expect(pile.system.quantity).toBe(40);
+    // A spent credstick is kept at 0: a deletion could not carry the receipt.
+    expect(kyra.items.contents).toHaveLength(2);
+  });
+
+  it("refuses an amount the character cannot pay, or one that is not whole credits", async () => {
+    const kyra = new FakeActor("KYRA000000000001");
+    kyra.addItem(credstick(5));
+    expect(await executor.execute(operation(), step("remove-coins", kyra.uuid, { copper: 60 }), worldTime)).toEqual({ status: "failed", error: "insufficient-funds" });
+    expect(await executor.execute(operation(), step("remove-coins", kyra.uuid, { copper: 15 }), worldTime)).toEqual({ status: "failed", error: "not-whole-credits" });
+    expect(await executor.execute(operation(), step("add-coins", kyra.uuid, { copper: 7 }), worldTime)).toEqual({ status: "failed", error: "not-whole-credits" });
+    expect(kyra.updateEmbeddedDocuments).not.toHaveBeenCalled();
+  });
+
+  it("never touches PF2e coins in an SF2e world", async () => {
+    const kyra = new FakeActor("KYRA000000000001");
+    kyra.addItem(coinSource("gp", 10));
+    expect(await executor.execute(operation(), step("remove-coins", kyra.uuid, { copper: 100 }), worldTime)).toEqual({ status: "failed", error: "insufficient-funds" });
+    expect(purseOf(kyra)).toEqual(holdings(0, 10, 0, 0));
+  });
 });

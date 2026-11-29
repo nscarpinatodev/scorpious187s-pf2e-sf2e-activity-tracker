@@ -405,6 +405,39 @@
   font-weight: bold;
 }
 
+/* Cost of living: the picker on one line, what it costs on the next. */
+.pf2e-activity-manager .pf2eam-living {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+}
+
+.pf2e-activity-manager .pf2eam-living .pf2eam-inline > span,
+.pf2e-activity-manager .pf2eam-events .pf2eam-inline > span {
+  white-space: nowrap;
+}
+
+.pf2e-activity-manager .pf2eam-living select {
+  width: auto;
+  min-width: 9rem;
+}
+
+.pf2e-activity-manager .pf2eam-living .pf2eam-hint {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.pf2e-activity-manager .pf2eam-events {
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
+}
+
+.pf2e-activity-manager .pf2eam-events select {
+  width: auto;
+  min-width: 12rem;
+}
+
 /* Secret details. Only rendered on GM clients; the styling only marks them as GM-only. */
 .pf2e-activity-manager .pf2eam-banner--secret {
   border-left-color: var(--color-level-error);

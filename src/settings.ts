@@ -144,6 +144,31 @@ export function registerSettings(onStateChange: () => void, onSoundCue: (cue: un
     onChange: onSoundCue,
   });
 
+  // Downtime events: how often (GM Core: about one per week or month), and the GM's roll table.
+  game.settings.register(MODULE_ID, SETTINGS.eventsEvery, {
+    name: "PF2EAM.Settings.eventsEvery.name",
+    hint: "PF2EAM.Settings.eventsEvery.hint",
+    scope: "world",
+    config: true,
+    type: Number,
+    default: 0,
+    choices: {
+      0: "PF2EAM.Settings.eventsEvery.off",
+      7: "PF2EAM.Settings.eventsEvery.week",
+      30: "PF2EAM.Settings.eventsEvery.month",
+    },
+    onChange: onStateChange,
+  });
+
+  // Chosen on the Downtime tab, from the world's roll tables.
+  game.settings.register(MODULE_ID, SETTINGS.eventsTable, {
+    scope: "world",
+    config: false,
+    type: String,
+    default: "",
+    onChange: onStateChange,
+  });
+
   // GM-only notes: client scope, so they never leave this browser.
   game.settings.register(MODULE_ID, SETTINGS.privateNotes, {
     scope: "client",
@@ -208,8 +233,28 @@ export function workSoundFolder(kind: WorkKind): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
-export async function writeSoundCue(cue: { id: string; srcs: string[] }): Promise<void> {
+export async function writeSoundCue(cue: { id: string; srcs: string[]; cinematic: boolean }): Promise<void> {
   await game.settings.set(MODULE_ID, SETTINGS.workSoundCue, cue);
+}
+
+/** Days per downtime event (7 or 30), or 0 for none. */
+export function eventsEvery(): number {
+  const value = Number(game.settings.get(MODULE_ID, SETTINGS.eventsEvery));
+  return value === 7 || value === 30 ? value : 0;
+}
+
+/** The GM's downtime events roll table, or null. */
+export function eventsTable(): string | null {
+  const value = game.settings.get(MODULE_ID, SETTINGS.eventsTable);
+  return typeof value === "string" && value.trim() !== "" ? value.trim() : null;
+}
+
+export async function setEventsTable(uuid: string | null): Promise<void> {
+  await game.settings.set(MODULE_ID, SETTINGS.eventsTable, uuid ?? "");
+}
+
+export async function setEventsEvery(days: number): Promise<void> {
+  await game.settings.set(MODULE_ID, SETTINGS.eventsEvery, days === 7 || days === 30 ? days : 0);
 }
 
 export function playerVisibility(): PlayerVisibility {

@@ -1,4 +1,5 @@
 import type { CheckSpec, DowntimePlan, PlanCheck, PlanRunActor, PlanTask } from "../domain/plans.ts";
+import { purse } from "../domain/money.ts";
 import type { StepPlan } from "../domain/resolution.ts";
 import type { ActivityDefinition, Assignment, Degree } from "../domain/types.ts";
 import { retrainingChecklist, type RetrainingKind } from "./downtime-misc.ts";
@@ -36,6 +37,8 @@ export const CALENDAR_BEHAVIORS: Readonly<Record<string, CalendarBehavior>> = {
   "pf2e.treat-disease": "daily-check",
   "pf2e.retraining": "retraining",
   "pf2e.learn-a-spell": "one-off",
+  // SF2e: Earn Income only (credits). Its other downtime activities are track-only.
+  "sf2e.earn-income": "earn-income",
 };
 
 export interface RunnerInput {
@@ -372,7 +375,7 @@ export function runPlan(input: RunnerInput, range: { fromDay?: number; toDay?: n
         if (settled) apply(run, settled);
         const job = run.task.job as { accruedCopper?: number };
         const earned = (job.accruedCopper ?? 0) - (accruedAtStart.get(run.task.id) ?? 0);
-        if (run.worked > 0) run.notes.push(`${run.worked} day${run.worked === 1 ? "" : "s"} worked: ${formatCopper(earned)} earned, added to the character's coins.`);
+        if (run.worked > 0) run.notes.push(`${run.worked} day${run.worked === 1 ? "" : "s"} worked: ${formatCopper(earned)} earned, added to the character's ${purse()}.`);
         if (!later(run.task.id)) {
           run.task.job = { ...run.task.job, ended: true };
           run.task.finished = true;

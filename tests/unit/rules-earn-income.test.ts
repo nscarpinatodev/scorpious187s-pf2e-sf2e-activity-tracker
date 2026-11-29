@@ -78,6 +78,9 @@ describe("Earn Income job", () => {
       accruedCopper: 0,
       paidCopper: 0,
       ended: false,
+      table: "pf2e",
+      retryAfter: 0,
+      daysSinceCheck: 0,
     });
     job = accrueDays(job, 3);
     job = accrueDays(job, 4);

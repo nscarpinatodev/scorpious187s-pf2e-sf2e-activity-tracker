@@ -1,4 +1,5 @@
 import type { StepPlan } from "../domain/resolution.ts";
+import { purse } from "../domain/money.ts";
 import type { Degree } from "../domain/types.ts";
 import { isPlainObject, isUuid } from "../domain/validation.ts";
 import {
@@ -27,7 +28,22 @@ import {
   treatDiseaseOutcome,
   type RetrainingKind,
 } from "./downtime-misc.ts";
-import { accrueDays, earnIncomeRate, endJob, markPaid, newJob, payoutSteps, unpaidCopper, type EarnIncomeJob, MAX_TASK_LEVEL, MIN_TASK_LEVEL } from "./earn-income.ts";
+import {
+  accrueDays,
+  canRetry,
+  earnIncomeRate,
+  endJob,
+  isRetryInterval,
+  markPaid,
+  MAX_TASK_LEVEL,
+  MIN_TASK_LEVEL,
+  newJob,
+  payoutSteps,
+  retryJob,
+  RETRY_INTERVALS,
+  unpaidCopper,
+  type EarnIncomeJob,
+} from "./earn-income.ts";
 import { DomainError } from "../domain/types.ts";
 import { DEGREE_LABELS, type ActivityPlanner, type ItemReading, type ParsedInputs, type PlanInput, type PlannedOutcome } from "./planners.ts";
 import { formatCopper, isRarity, isTrainedRank, learnASpellRow, levelBasedDC, type Rank } from "./tables.ts";
@@ -74,13 +90,29 @@ function intIn(raw: unknown, min: number, max: number, fallback: number): number
 
 /* ---------------------------------------- Earn Income ---------------------------------------- */
 
-export const earnIncome: ActivityPlanner = {
-  activityIds: ["pf2e.earn-income"],
-  fields: [{ name: "taskLevel", kind: "number", labelKey: "PF2EAM.Field.taskLevel", min: MIN_TASK_LEVEL, max: MAX_TASK_LEVEL, default: 1 }],
+/**
+ * Earn Income for one system, with that system's own Income Earned table: coins in PF2e, credits
+ * in SF2e. Experienced Professional is a PF2e feat the module knows; SF2e's feats were not audited,
+ * so in SF2e it is never looked for.
+ */
+export function earnIncomePlanner(system: "pf2e" | "sf2e"): ActivityPlanner {
+  return {
+  activityIds: [`${system}.earn-income`],
+  fields: [
+    { name: "taskLevel", kind: "number", labelKey: "PF2EAM.Field.taskLevel", min: MIN_TASK_LEVEL, max: MAX_TASK_LEVEL, default: 1 },
+    {
+      name: "retryAfter",
+      kind: "select",
+      labelKey: "PF2EAM.Field.retryAfter",
+      default: "0",
+      options: RETRY_INTERVALS.map((days) => ({ value: String(days), labelKey: `PF2EAM.Field.retryAfter-${days}` })),
+    },
+  ],
   parseInputs(raw): ParsedInputs {
     const taskLevel = intIn(raw.taskLevel, MIN_TASK_LEVEL, MAX_TASK_LEVEL, -1);
+    const retry = intIn(raw.retryAfter, 0, 30, 0);
     return {
-      inputs: { taskLevel },
+      inputs: { taskLevel, retryAfter: isRetryInterval(retry) ? retry : 0 },
       targetUuids: [],
       durationSeconds: null,
       problems: taskLevel < 0 ? [`The task level must be a whole number from ${MIN_TASK_LEVEL} to ${MAX_TASK_LEVEL}. The GM chooses it; it is not the character's level.`] : [],
@@ -99,7 +131,10 @@ export const earnIncome: ActivityPlanner = {
   actions({ assignment }) {
     const job = assignment.job;
     if (!isEarnIncomeJob(job)) return [];
-    return unpaidCopper(job) > 0 ? [{ id: "payout", labelKey: "PF2EAM.Action.payout", needsCheck: false }] : [];
+    const actions = [];
+    if (unpaidCopper(job) > 0) actions.push({ id: "payout", labelKey: "PF2EAM.Action.payout", needsCheck: false });
+    if (canRetry(job)) actions.push({ id: "retry", labelKey: "PF2EAM.Action.retryIncome", needsCheck: true });
+    return actions;
   },
   accrue(assignment, days) {
     const job = assignment.job;
@@ -116,12 +151,26 @@ export const earnIncome: ActivityPlanner = {
     return {
       steps,
       job: markPaid(job, amountCopper) as unknown as Record<string, unknown>,
-      summary: `Earned ${formatCopper(amountCopper)} (${assignment.daysWorked} day${assignment.daysWorked === 1 ? "" : "s"} worked at ${formatCopper(job.dailyCopper)} a day), added to the character's coins.`,
+      summary: `Earned ${formatCopper(amountCopper)} (${assignment.daysWorked} day${assignment.daysWorked === 1 ? "" : "s"} worked at ${formatCopper(job.dailyCopper)} a day), added to the character's ${purse()}.`,
       closes: false,
     };
   },
   planAction(input, actionId) {
     const job = input.assignment.job;
+    if (actionId === "retry" && isEarnIncomeJob(job)) {
+      // Average progress: the failed check is tried again; the new rate counts from now on.
+      if (input.secret) throw new DomainError("secret-leak", "An Earn Income job's rate shows its result to players, so its check cannot be secret.");
+      const rank = input.actor?.skills[input.check?.statistic ?? ""]?.rank ?? 0;
+      if (input.degree === null || !isTrainedRank(rank)) return base(input, "No result.", [], { keepOpen: true, gmDecisions: ["Roll the check again with a skill the character is trained in."] });
+      // Pay what the old rate earned before the new rate starts.
+      const { steps, amountCopper } = payoutSteps(job, input.assignment.actorUuid, "Earn Income");
+      const retried = retryJob(markPaid(job, amountCopper), { degree: input.degree, rank });
+      const summary =
+        input.degree === 0
+          ? "Tried again: critical failure, no more income; the job is lost."
+          : `Tried again: ${DEGREE_LABELS[input.degree]}, ${formatCopper(retried.dailyCopper)} per day of work from now on.`;
+      return base(input, summary, steps, { keepOpen: input.degree !== 0, job: retried as unknown as Record<string, unknown> });
+    }
     if (actionId !== "payout" || !isEarnIncomeJob(job)) return base(input, "Nothing to do.", [], { keepOpen: true });
     const { steps, amountCopper } = payoutSteps(job, input.assignment.actorUuid, "Earn Income");
     return base(input, `Pay ${formatCopper(amountCopper)} of income earned so far.`, steps, { keepOpen: true, job: markPaid(job, amountCopper) as unknown as Record<string, unknown> });
@@ -158,13 +207,24 @@ export const earnIncome: ActivityPlanner = {
     if (!isTrainedRank(rank)) {
       return base(input, "Not trained in that skill.", [], { keepOpen: true, gmDecisions: ["Earn Income needs a skill the character is trained in."] });
     }
-    const jobInput = { taskLevel, rank, degree: input.degree, hasExperiencedProfessional: input.actor?.feats.includes("experienced-professional") ?? false };
+    const retryAfter = isRetryInterval(input.assignment.inputs.retryAfter) ? input.assignment.inputs.retryAfter : 0;
+    const jobInput = {
+      taskLevel,
+      rank,
+      degree: input.degree,
+      hasExperiencedProfessional: system === "pf2e" && (input.actor?.feats.includes("experienced-professional") ?? false),
+      table: system,
+      retryAfter,
+    };
     // Downtime days already worked on this assignment before its check count at the new rate.
     const priorDays = input.assignment.daysWorked;
     const fresh = newJob(jobInput);
     const job = priorDays > 0 && !fresh.ended ? accrueDays(fresh, priorDays) : fresh;
-    const rateNotes = earnIncomeRate(jobInput).gmDecisions;
-    const sofar = priorDays > 0 && !job.ended ? ` ${priorDays} day${priorDays === 1 ? "" : "s"} already worked: ${formatCopper(job.accruedCopper)} earned, added to the character's coins.` : "";
+    const rateNotes = [
+      ...earnIncomeRate(jobInput).gmDecisions,
+      ...(input.degree === 1 && retryAfter > 0 ? [`Average progress: the check can be tried again after ${retryAfter} more days of work.`] : []),
+    ];
+    const sofar = priorDays > 0 && !job.ended ? ` ${priorDays} day${priorDays === 1 ? "" : "s"} already worked: ${formatCopper(job.accruedCopper)} earned, added to the character's ${purse()}.` : "";
     const summary =
       input.degree === 0 ? "Critical failure: no income; the job is lost." : `${DEGREE_LABELS[input.degree]}: ${formatCopper(job.dailyCopper)} per day of work.${sofar}`;
     // Days already worked are paid at once.
@@ -175,7 +235,14 @@ export const earnIncome: ActivityPlanner = {
       gmDecisions: rateNotes,
     });
   },
-};
+  };
+}
+
+/** PF2e's Earn Income (coins). */
+export const earnIncome: ActivityPlanner = earnIncomePlanner("pf2e");
+
+/** SF2e's Earn Income (credits, Starfinder Player Core pg. 186). */
+export const sf2eEarnIncome: ActivityPlanner = earnIncomePlanner("sf2e");
 
 /* ---------------------------------------- Craft ---------------------------------------- */
 
@@ -443,3 +510,6 @@ export const retraining: ActivityPlanner = {
 };
 
 export const DOWNTIME_PLANNERS: readonly ActivityPlanner[] = [earnIncome, craft, subsist, treatDisease, createForgery, learnASpell, longTermRest, retraining];
+
+/** SF2e's assisted activities (builtin.ts ASSISTED_SF2E). */
+export const SF2E_PLANNERS: readonly ActivityPlanner[] = [sf2eEarnIncome];

@@ -23,13 +23,16 @@ import { detectCompanions } from "./adapters/companions.ts";
 import { readCheckMessage, resourceValue, spendResource } from "./adapters/check-requests.ts";
 import { PlannerRegistry } from "./rules/planners.ts";
 import { EXPLORATION_PLANNERS } from "./rules/exploration.ts";
-import { DOWNTIME_PLANNERS } from "./rules/downtime-planners.ts";
+import { DOWNTIME_PLANNERS, SF2E_PLANNERS } from "./rules/downtime-planners.ts";
 import { customProject, customProjectActivity } from "./rules/project-planner.ts";
 import { createApi } from "./api.ts";
 import { ActivityController } from "./app/controller.ts";
 import { isSupportedSystem, MODULE_ID, TEMPLATES } from "./constants.ts";
 import { ActivityRegistry } from "./domain/registry.ts";
+import { currencyOf, setCurrency } from "./domain/money.ts";
 import { builtinActivities } from "./rules/builtin.ts";
+import { eventsEvery, eventsTable } from "./settings.ts";
+import { drawDowntimeEvent } from "./adapters/events.ts";
 import { autoAcceptTrackOnly, calendarCheckTiming, playerVisibility, privateNotesIO, registerSettings, stateIO } from "./settings.ts";
 import { registerSceneControl } from "./ui/launcher.ts";
 import { ManagerApp } from "./ui/manager/manager-app.ts";
@@ -71,15 +74,18 @@ Hooks.once("init", () => {
     return;
   }
 
+  // Money is shown, entered and paid in this system's currency: coins in PF2e, credits in SF2e.
+  setCurrency(currencyOf(systemId));
   registerSettings(() => onChange(), playWorkSoundCue);
   // Only this world's system: pf2e and sf2e activities are never registered side by side.
   for (const definition of builtinActivities(systemId)) registry.register(definition);
-  // Rules automation is PF2e-only until SF2e is audited and tested on its own (AGENTS.md).
-  if (systemId === "pf2e") {
-    for (const planner of [...EXPLORATION_PLANNERS, ...DOWNTIME_PLANNERS, customProject]) planners.register(planner);
-    // Custom projects pay and reward in coins, so they wait for an sf2e (credits) audit.
-    registry.register(customProjectActivity());
-  }
+  // Each system's own rules. PF2e: exploration and downtime planners. SF2e: only what was audited
+  // against SF2e's own documents (Earn Income, with its credits table); everything else is track-only.
+  if (systemId === "pf2e") for (const planner of [...EXPLORATION_PLANNERS, ...DOWNTIME_PLANNERS]) planners.register(planner);
+  else for (const planner of SF2E_PLANNERS) planners.register(planner);
+  // Custom projects are house rules, paid and rewarded in the world's own currency (coins or credits).
+  planners.register(customProject);
+  registry.register(customProjectActivity());
   registerSecretQueries();
 
   controller = new ActivityController({
@@ -108,8 +114,15 @@ Hooks.once("init", () => {
     secrets,
     companions: detectCompanions,
     cards: { post: postResultCard },
-    activityLabel: (activityId) => (activityId === "calendar" ? localize("PF2EAM.Calendar.title") : localize(registry.get(activityId)?.labelKey ?? activityId)),
+    activityLabel: (activityId) => {
+      if (activityId === "calendar") return localize("PF2EAM.Calendar.title");
+      if (activityId === "living") return localize("PF2EAM.Living.title");
+      if (activityId.startsWith("living:")) return localize(`PF2EAM.Living.standard.${activityId.slice("living:".length)}`);
+      return localize(registry.get(activityId)?.labelKey ?? activityId);
+    },
     logError,
+    systemId: () => game.system.id,
+    events: { settings: () => ({ tableUuid: eventsTable(), every: eventsEvery() }), draw: drawDowntimeEvent },
     calendarProposals: {
       read: (actorUuids) => readCalendarProposals(actorUuids, attestations),
       write: writeCalendarProposal,

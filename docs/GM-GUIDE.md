@@ -2,8 +2,9 @@
 
 How Scorpious187's PF2e & SF2e Activity Manager works at the table, from the GM's side.
 
-This guide describes version 0.1.0. Where it says "PF2e only", Starfinder (SF2e) worlds track the
-activity but never roll or change anything; SF2e has not been tested in play yet.
+This guide describes version 0.2.0 and the unreleased changes after it. Where it says "PF2e only",
+Starfinder (SF2e) worlds track the activity but never roll or change anything. In SF2e, Earn Income,
+custom projects, cost of living and downtime events do work, in credits.
 
 - [The idea in one minute](#the-idea-in-one-minute)
 - [Opening the manager](#opening-the-manager)
@@ -35,7 +36,7 @@ resolve each activity when it is done.
 
 Activities are one of two kinds, and the window labels each one:
 
-- **Assisted** (PF2e only): the module rolls the check with the system's own roller, works out what
+- **Assisted** (PF2e, and Earn Income in SF2e): the module rolls the check with the system's own roller, works out what
   the rules say happens, and **shows you every change before it makes it**. Nothing on a character
   sheet changes until you click **Apply**.
 - **Track only**: the module records who is doing what and for how long. You run the activity at
@@ -286,11 +287,36 @@ them toward its next check.
 Every downtime result is posted in chat as a short card, whispered to you and the character's
 players: what happened, and each change made (✓), skipped, or still waiting for you.
 
+### Cost of living
+
+Each character's row on the Downtime tab has a **Cost of living** picker: Not tracked,
+Subsistence, Comfortable, Fine or Extravagant, from your system's GM Core (coins in PF2e, credits in
+SF2e; the row shows the weekly, monthly and yearly cost). Whenever downtime days pass (Work days, or
+a calendar run), every tracked character in the party pays a seventh of the weekly cost per day,
+after that day's income. Days spent on Subsist are free. Each charge gets a card; if a character
+cannot pay, the charge waits in **Changes that need you**. Month and year rates are a little cheaper
+than weeks: for a long stay, settle the difference by hand if you want it. In PF2e the book prices
+short stays at inn and meal rates; the per-day charge is the module's simplification.
+
+### Downtime events
+
+Make a roll table of events (any Foundry roll table), choose it under **Downtime events** on the
+Downtime tab, and set **Downtime events** in the module settings to once a week or once a month.
+As downtime days pass, the module draws an event for each character and whispers it to the GMs
+only. You decide what it means and what to tell the player.
+
+### Long stretches (average progress)
+
+When you assign **Earn Income** for a long stretch, set **Long stretch: after a failure, try again**
+to a week (or a month, for downtime of years), as the GM Core suggests. If the job's check fails,
+**Try the check again** appears once that many days have been worked; the new result sets the rate
+from then on, and what was already earned stays. A success is never rerolled.
+
 ## The downtime calendar
 
 For more than one activity over a stretch of days ("Earn Income for two days, rest for two days,
-then Craft for three"), use the **Downtime calendar** button on the Downtime tab. PF2e only: in
-SF2e worlds the calendar, like custom projects, is not shown.
+then Craft for three"), use the **Downtime calendar** button on the Downtime tab. In SF2e worlds the calendar
+offers Earn Income only (the other SF2e downtime activities are track only).
 
 1. **Plan downtime:** enter how many days the party has. Each character gets that many days, and
    the days are granted to them in the same step.
@@ -351,6 +377,9 @@ then **Send to the GM**. You see "Proposed by …" under that character's row wi
 
 ## Downtime activities (PF2e)
 
+In SF2e, only **Earn Income** works as below, with SF2e's own table in credits (Starfinder Player
+Core); it pays onto the character's credstick. The other SF2e downtime activities are track only.
+
 | Activity | How it runs |
 |---|---|
 | **Earn Income** | Assign with the **task level** you choose (not the character's level). **Roll check** makes the job's check with a trained skill; it sets the daily rate (critical success reads the next level's row; a critical failure ends the job). When one of the character's players is connected, the form asks them to roll by default. **Work days** add earnings, and the money goes onto the sheet at once. **Pay out** is offered only if something is still owed (for example after an interrupted payment). Days already worked before the check count at the rate it sets. **Resolve** ends the job and pays the rest, without another roll; its preview shows the days worked and the total, and says so if the job earned nothing because no days were worked. The check cannot be secret: the rate shows the result |
@@ -363,7 +392,15 @@ then **Send to the GM**. You see "Proposed by …" under that character's row wi
 | **Retraining** | Choose what is retrained (feat, skill increase, initial skill, class feature); shows the time it takes and a checklist. The module never deletes anything from the sheet: you make the change |
 | Other downtime activities | Track only |
 
-## Custom projects (PF2e, house rules)
+## Custom projects (house rules)
+
+Both systems. In SF2e, materials and rewards are in credits and **Add examples** adds SF2e
+examples: **Fund an expedition**, **Endow an institution**, **Back a business** and **Starship
+refit**. The first three are investments. The Starfinder GM Core says an investment should change
+the world rather than earn interest, so their rewards are notes; add a credits reward yourself if
+your table wants a return. For work that goes on while the party adventures (a manager running the
+business), put that NPC in a custom roster with the party, start the project on that roster, and
+grant the NPC downtime days.
 
 Custom projects are your own rules for long efforts: repairing a fortress, research, building,
 gathering supplies. They are always labelled **House rule**.

@@ -1,11 +1,11 @@
 # Implementation status
 
-Last updated: 2026-11-29 (version 0.2.0). Current phase: **Phase 7 (audit, QA and release preparation).**
+Last updated: 2026-11-29 (version 0.2.0 plus unreleased work: SF2e credits, long downtime). Current phase: **Phase 7 (audit, QA and release preparation).**
 
 | System | State |
 |---|---|
 | `pf2e` | Phases 1–6 implemented. Two runtime QA runs in Foundry (`MANUAL-QA.md`, "Run 1" and "Run 2"). Several activities and situations are still not tested at runtime (listed below) |
-| `sf2e` | **Track only.** No planner, no custom projects, no downtime calendar, no encounter handoff. Runtime-tested in Foundry once (`MANUAL-QA.md` Run 11, world "SF2e System Test", GM and one player). Nothing below about PF2e automation applies to SF2e |
+| `sf2e` | **Earn Income assisted** (SF2e's own credits table, with average progress), custom projects in credits (with investment examples), the downtime calendar (Earn Income only), cost of living and downtime events. Everything else track only; no encounter handoff. Runtime-tested in Foundry in Run 11 (track only) and Run 12 (credits, long downtime). Nothing below about PF2e automation applies to SF2e |
 
 Later tasks should start here, then read `API-AUDIT.md`, `COMPATIBILITY.md`,
 `RULES-TRACEABILITY.md` and `MIGRATION-RECOVERY.md`.
@@ -52,7 +52,7 @@ and the secret query handlers. Planners and `pf2eam.custom-project` are register
 | Node.js | 24.15.0 |
 | TypeScript / Vite / Vitest / ESLint | 5.9.3 / 8.4.0 / 5.1.2 / 10.16.0 |
 | Runtime test inside Foundry, PF2e | Run 1 and Run 2, both 2026-11-28, Foundry 14.371 / PF2e 8.7.2, world "PF2e Bugtest World", other modules active |
-| Runtime test inside Foundry, SF2e | Run 11, 2026-11-29, Foundry 14.371 / SF2e 1.7.2 / Calendaria 1.4.11, world "SF2e System Test", GM and one player, other modules active |
+| Runtime test inside Foundry, SF2e | Run 11 and Run 12, 2026-11-29, Foundry 14.371 / SF2e 1.7.2 / Calendaria 1.4.11, world "SF2e System Test", GM (and one player in Run 11), other modules active |
 
 ## Commands and results (2026-11-28)
 
@@ -61,8 +61,8 @@ and the secret query handlers. Planners and `pf2eam.custom-project` are register
 | `npm install` | Installs dev dependencies. There are no runtime dependencies | OK when last run. Not re-run for this update |
 | `npm run lint` | ESLint over source, tests and tools | Pass, 0 problems (re-run for this update) |
 | `npm run typecheck` | `tsc --noEmit`, strict | Pass, 0 errors (re-run for this update) |
-| `npm run test` | Vitest, unit and integration | **30 files, 899 passed, 4 todo, 0 failed, 0 skipped** (re-run for this update) |
-| `npm run build` | Bundles to `dist/scripts/main.js`, copies manifest, templates, styles, lang | Pass when last run. Not re-run for this documentation update |
+| `npm run test` | Vitest, unit and integration | **31 files, 927 passed, 3 todo, 0 failed, 0 skipped** (re-run for this update) |
+| `npm run build` | Bundles to `dist/scripts/main.js`, copies manifest, templates, styles, lang | Pass (re-run for this update) |
 | `npm run validate:manifest -- "<Foundry app dir>"` | Validates `module.json` with Foundry's real `BaseModule` schema | Pass against 14.371 when last run. Needs a local Foundry install (`FOUNDRY_APP_DIR` or an argument). Availability: `UNKNOWN` (expected: no `verified` field) |
 | `npm run package` | Builds and zips `dist/` to `package/pf2e-activity-manager.zip` | Pass when last run (18 files including the source map). Not re-run for this update |
 | `npm run check` | lint + typecheck + test + build | Pass when last run |
@@ -70,17 +70,16 @@ and the secret query handlers. Planners and `pf2eam.custom-project` are register
 Every one of the 826 tests is a mock test: in-memory fakes for Foundry, the system, documents and
 storage. None runs inside Foundry.
 
-The 4 todo tests are known open gaps, written down as tests that do not run yet:
+The 3 todo tests are known open gaps, written down as tests that do not run yet (the old "SF2e
+coins" gap is closed: SF2e pays credits through `src/adapters/credits.ts`):
 
 1. **SF2e encounter handoff.** `planHandoff` only knows PF2e activity IDs and PF2e effect UUIDs,
    so in an SF2e world it would plan nothing (`tests/unit/controller-resolution.test.ts`). The
    handoff button is hidden in SF2e worlds.
-2. **SF2e coins.** The coin executor knows only PF2e's coin compendium documents
-   (`tests/unit/executors.test.ts`). SF2e has no planner that pays or charges, so nothing calls it there.
-3. **Effect durations that are not a whole number of minutes.** A step duration such as 6 seconds
+2. **Effect durations that are not a whole number of minutes.** A step duration such as 6 seconds
    is dropped and the compendium's default duration kept (`tests/unit/executors.test.ts`). No
    current planner asks for such a duration.
-4. **Days spent but the clock not advanced.** With "advance the clock", if another GM moves the
+3. **Days spent but the clock not advanced.** With "advance the clock", if another GM moves the
    clock during the write that spends the days, the days stay spent and the clock is not moved:
    `clock-moved` is only detected after the write (`tests/unit/controller-resolution.test.ts`).
    The GM sees the error and can advance the clock by hand.
@@ -208,9 +207,16 @@ Found in runtime QA Run 2 and fixed (each re-checked in Foundry unless noted):
   unit-tested only. Detection relies on those modules' current setting keys and behaviour, audited
   at the versions listed; a later version could change them.
 
-- **SF2e:** track only. Run 11 covered the manager, sheet comparison, assignments, proposals,
-  rolled and player-rolled checks with a Hero Point reroll, the clock with Calendaria, Work days with
-  work sounds, and a result card. Not run: secret checks, a second player, other modules disabled.
+- **SF2e:** Earn Income, custom projects, the calendar (Earn Income only), cost of living and
+  events. Run 11 covered the track-only basics; Run 12 credits paid and charged on credsticks, Earn
+  Income with SF2e's table and a retry, cost of living, events, an SF2e project's stockpile and phase,
+  and the calendar's activity list. Not run in SF2e: secret checks, a second player, other modules
+  disabled, UPB payments (unit-tested only), a full calendar run, project checks and rewards, an NPC
+  working a project from a custom roster. SF2e Craft, Learn a Spell and Subsist stay track only.
+- **Long downtime in PF2e** (cost of living, events, Earn Income retry): unit-tested only; not yet
+  run in the PF2e world.
+- **Cost of living** is charged per day at the weekly rate ÷ 7; month and year rates are shown, not
+  charged. In PF2e the book prices short stays at inns instead (a documented simplification).
 - **Runtime coverage on PF2e:** not tested in Foundry: Craft, Subsist, Treat Disease, Create
   Forgery, Learn a Spell, Long-Term Rest, Retraining, Refocus, Repair; a second GM; two players
   at once; concurrency; restart in the middle of an operation; template import and export through
@@ -246,6 +252,7 @@ release. Still open: listing the module on foundryvtt.com.
 1. Owner decisions above.
 2. Runtime QA for the items listed as not tested, with two player clients and a second GM, in a
    disposable world with other modules disabled (`MANUAL-QA.md`).
-3. SF2e: more runtime QA (secret checks, two players), and an SF2e audit before any SF2e automation.
+3. PF2e runtime pass for cost of living, events and the Earn Income retry. SF2e: more runtime QA
+   (secret checks, two players, UPBs, a full calendar run); audit SF2e Craft before assisting it.
 4. Fix the stale Library capability list and the manifest description.
 5. Then follow `RELEASE-CHECKLIST.md`. No push, publication or release without the owner's approval.

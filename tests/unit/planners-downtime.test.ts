@@ -194,11 +194,14 @@ describe("Earn Income", () => {
     accruedCopper: 0,
     paidCopper: 0,
     ended: false,
+    table: "pf2e",
+    retryAfter: 0,
+    daysSinceCheck: 0,
     ...overrides,
   });
 
   it("parses a task level from 0 to 20", () => {
-    expect(earnIncome.parseInputs!({ taskLevel: 5 }, { actor: null })).toEqual({ inputs: { taskLevel: 5 }, targetUuids: [], durationSeconds: null, problems: [] });
+    expect(earnIncome.parseInputs!({ taskLevel: 5 }, { actor: null })).toEqual({ inputs: { taskLevel: 5, retryAfter: 0 }, targetUuids: [], durationSeconds: null, problems: [] });
     expect(earnIncome.parseInputs!({ taskLevel: "7" }, { actor: null }).inputs.taskLevel).toBe(7);
     expect(earnIncome.parseInputs!({ taskLevel: 0 }, { actor: null }).problems).toEqual([]);
     expect(earnIncome.parseInputs!({ taskLevel: 20 }, { actor: null }).problems).toEqual([]);
@@ -279,7 +282,7 @@ describe("Earn Income", () => {
 
   it("accrues days at the stored rate, without a new check", () => {
     const accrued = earnIncome.accrue!(assignment({ job: job({ accruedCopper: 50 }) }), 3);
-    expect(accrued).toEqual(job({ accruedCopper: 350 }));
+    expect(accrued).toEqual(job({ accruedCopper: 350, daysSinceCheck: 3 }));
     expect(earnIncome.accrue!(assignment({ job: job({ ended: true }) }), 3)).toBeUndefined();
     expect(earnIncome.accrue!(assignment({ job: {} }), 3)).toBeUndefined();
   });

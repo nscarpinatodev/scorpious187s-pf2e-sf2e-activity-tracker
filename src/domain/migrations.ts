@@ -19,6 +19,7 @@ export function createEmptyState(): WorldState {
     projectTemplates: {},
     projects: {},
     plans: {},
+    living: {},
   };
 }
 
@@ -130,6 +131,11 @@ function migrate4to5(state: Raw): Raw {
   return { ...state, plans };
 }
 
+/** Schema 5 → 6: standards of living and downtime events (`living`). */
+function migrate5to6(state: Raw): Raw {
+  return { ...state, living: state.living ?? {} };
+}
+
 /**
  * One step per schema version: `MIGRATIONS[n]` upgrades a version-n value to version n+1.
  * Steps must be pure, must not throw on already-upgraded fields, and must never drop data they
@@ -141,6 +147,7 @@ const MIGRATIONS: Readonly<Record<number, MigrationStep>> = {
   2: migrate2to3,
   3: migrate3to4,
   4: migrate4to5,
+  5: migrate5to6,
 };
 
 export type LoadStatus =

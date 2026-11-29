@@ -5,7 +5,9 @@ import type { ActivityController } from "../../app/controller.ts";
 import { MODULE_ID, TEMPLATES } from "../../constants.ts";
 import type { ActivityMode, AssignmentStatus } from "../../domain/types.ts";
 import { ACTIVITY_MODES, DomainError } from "../../domain/types.ts";
-import { playerVisibility } from "../../settings.ts";
+import { eventsEvery, eventsTable, playerVisibility, setEventsTable } from "../../settings.ts";
+import { listRollTables } from "../../adapters/events.ts";
+import { isStandard } from "../../domain/living.ts";
 import { createLaunchMacro } from "../launcher.ts";
 import {
   acceptProposalFlow,
@@ -184,8 +186,9 @@ export class ManagerApp extends HandlebarsApplicationMixin(ApplicationV2) {
       historyFilter: this.#historyFilter,
       // The handoff applies pf2e compendium effects; sf2e has not been audited for it.
       handoffSupported: game.system.id === "pf2e",
-      // Calendar activities and custom projects are registered for pf2e only (src/main.ts).
       calendarAvailable: this.#controller.calendarActivities().length > 0,
+      systemId: game.system.id,
+      events: game.user.isGM ? { tables: listRollTables(), tableUuid: eventsTable(), every: eventsEvery() } : undefined,
       viewer: { userId: game.user.id, isGM: game.user.isGM },
       policy: playerVisibility(),
       registry: this.#controller.registry,
@@ -237,6 +240,19 @@ export class ManagerApp extends HandlebarsApplicationMixin(ApplicationV2) {
     filter?.addEventListener("change", () => {
       this.#historyFilter = isHistoryCategory(filter.value) ? filter.value : null;
       void this.render();
+    });
+    // Standard of living per character (GM), and the downtime events table.
+    for (const living of this.element.querySelectorAll<HTMLSelectElement>("select[data-living-select]")) {
+      living.addEventListener("change", () => {
+        const actorUuid = living.closest<HTMLElement>("[data-actor-uuid]")?.dataset.actorUuid;
+        if (!actorUuid) return;
+        const value = living.value;
+        void this.#run(() => this.#controller.setLivingStandard(actorUuid, isStandard(value) ? value : null));
+      });
+    }
+    const table = this.element.querySelector<HTMLSelectElement>("select[data-events-table]");
+    table?.addEventListener("change", () => {
+      void this.#run(() => setEventsTable(table.value || null));
     });
   }
 

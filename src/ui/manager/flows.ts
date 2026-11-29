@@ -16,6 +16,8 @@ import { requestOption } from "../../rules/check-request.ts";
 import type { CheckResult } from "../../rules/planners.ts";
 import { TREAT_WOUNDS_IMMUNITY } from "../../rules/exploration.ts";
 import { CUSTOM_PROJECT_ID } from "../../rules/project-planner.ts";
+import { moneyFieldNames } from "../../domain/money.ts";
+import { moneyFromForm, moneyInputsHtml } from "../money-inputs.ts";
 
 /** The system action an activity ID names ("pf2e.treat-wounds" → "treat-wounds"); null for the module's own activities. */
 function systemActionSlug(activityId: string): string | null {
@@ -883,9 +885,7 @@ export async function depositFlow(controller: ActivityController, projectId: str
     .join("");
   const content = `<div class="pf2e-activity-manager pf2eam-dialog">
     <p class="pf2eam-hint">${esc(localize("PF2EAM.Project.depositFrom", { name: actor.name }))}</p>
-    <div class="pf2eam-row"><label class="pf2eam-inline"><span>gp</span><input type="number" name="gp" min="0" step="1" value="0" class="pf2eam-dc-input"></label>
-    <label class="pf2eam-inline"><span>sp</span><input type="number" name="sp" min="0" step="1" value="0" class="pf2eam-dc-input"></label>
-    <label class="pf2eam-inline"><span>cp</span><input type="number" name="cp" min="0" step="1" value="0" class="pf2eam-dc-input"></label></div>
+    <div class="pf2eam-row">${moneyInputsHtml()}</div>
     ${items.length ? `<table class="pf2eam-check-table"><thead><tr><th>${esc(localize("PF2EAM.Project.item"))}</th><th>${esc(localize("PF2EAM.Project.have"))}</th><th>${esc(localize("PF2EAM.Project.putIn"))}</th></tr></thead><tbody>${rows}</tbody></table>` : `<p class="pf2eam-empty">${esc(localize("PF2EAM.Project.noItems"))}</p>`}
   </div>`;
   const values = await formDialog(localize("PF2EAM.Project.deposit"), content, localize("PF2EAM.Project.depositConfirm"));
@@ -895,7 +895,8 @@ export async function depositFlow(controller: ActivityController, projectId: str
     if (!Number.isSafeInteger(n) || n < 0) throw new DomainError("invalid-amount");
     return n;
   };
-  const copper = count(values.gp) * 100 + count(values.sp) * 10 + count(values.cp);
+  for (const field of moneyFieldNames()) count(values[field]);
+  const copper = moneyFromForm(values);
   const chosen = items
     .map((item, i) => ({ slug: item.slug!, name: item.name, quantity: Math.min(count(values[`item-${i}`]), item.quantity ?? 0) }))
     .filter((i) => i.quantity > 0);

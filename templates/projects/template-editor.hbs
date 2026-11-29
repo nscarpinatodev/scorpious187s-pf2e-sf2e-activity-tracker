@@ -74,9 +74,7 @@
           {{#each phase.materials as |m|}}
             <div class="pf2eam-row pf2eam-entry" data-material data-kind="{{#if m.isCurrency}}currency{{else if m.isItem}}item{{else}}note{{/if}}">
               {{#if m.isCurrency}}
-                <label class="pf2eam-inline"><input type="number" data-f="gp" value="{{m.gp}}" min="0" step="1" class="pf2eam-num"> gp</label>
-                <label class="pf2eam-inline"><input type="number" data-f="sp" value="{{m.sp}}" min="0" step="1" class="pf2eam-num"> sp</label>
-                <label class="pf2eam-inline"><input type="number" data-f="cp" value="{{m.cp}}" min="0" step="1" class="pf2eam-num"> cp</label>
+                {{#each m.money}}<label class="pf2eam-inline"><input type="number" data-f="{{field}}" value="{{value}}" min="0" step="1" class="pf2eam-num"> {{label}}</label>{{/each}}
               {{else if m.isItem}}
                 <input type="hidden" data-f="slug" value="{{m.slug}}"><input type="hidden" data-f="name" value="{{m.name}}">
                 <span class="pf2eam-entry-name">{{m.name}}</span>
@@ -89,7 +87,7 @@
           {{/each}}
           <p class="pf2eam-hint">{{localize "PF2EAM.Template.dropItems"}}</p>
           <div class="pf2eam-row">
-            <button type="button" data-action="addRow" data-list="materials" data-kind="currency">{{localize "PF2EAM.Template.addCoins"}}</button>
+            <button type="button" data-action="addRow" data-list="materials" data-kind="currency">{{addMoneyLabel}}</button>
             <button type="button" data-action="addRow" data-list="materials" data-kind="note">{{localize "PF2EAM.Template.addNote"}}</button>
           </div>
         </div>
@@ -123,9 +121,7 @@
           {{#each phase.rewards as |r|}}
             <div class="pf2eam-row pf2eam-entry" data-reward data-kind="{{#if r.isCurrency}}currency{{else if r.isItem}}item{{else}}note{{/if}}">
               {{#if r.isCurrency}}
-                <label class="pf2eam-inline"><input type="number" data-f="gp" value="{{r.gp}}" min="0" step="1" class="pf2eam-num"> gp</label>
-                <label class="pf2eam-inline"><input type="number" data-f="sp" value="{{r.sp}}" min="0" step="1" class="pf2eam-num"> sp</label>
-                <label class="pf2eam-inline"><input type="number" data-f="cp" value="{{r.cp}}" min="0" step="1" class="pf2eam-num"> cp</label>
+                {{#each r.money}}<label class="pf2eam-inline"><input type="number" data-f="{{field}}" value="{{value}}" min="0" step="1" class="pf2eam-num"> {{label}}</label>{{/each}}
               {{else if r.isItem}}
                 <input type="hidden" data-f="itemUuid" value="{{r.itemUuid}}">
                 <span class="pf2eam-entry-name">{{r.itemName}}</span>
@@ -138,7 +134,7 @@
           {{/each}}
           <p class="pf2eam-hint">{{localize "PF2EAM.Template.dropRewards"}}</p>
           <div class="pf2eam-row">
-            <button type="button" data-action="addRow" data-list="rewards" data-kind="currency">{{localize "PF2EAM.Template.addCoins"}}</button>
+            <button type="button" data-action="addRow" data-list="rewards" data-kind="currency">{{addMoneyLabel}}</button>
             <button type="button" data-action="addRow" data-list="rewards" data-kind="note">{{localize "PF2EAM.Template.addNote"}}</button>
           </div>
         </div>

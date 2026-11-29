@@ -68,7 +68,11 @@ describe("readCue (what a client will play)", () => {
     expect(readCue({ id: "abc", srcs: ["modules/pf2e-activity-manager/sounds/workshop-saw-1.ogg", "sounds/gm/anvil.mp3"] }, allowed)).toEqual({
       id: "abc",
       srcs: ["modules/pf2e-activity-manager/sounds/workshop-saw-1.ogg", "sounds/gm/anvil.mp3"],
+      cinematic: false,
     });
+    // A cue for a move that plays Calendaria's cinematic lasts until the cinematic ends.
+    expect(readCue({ id: "abc", srcs: ["sounds/gm/anvil.mp3"], cinematic: true }, allowed)?.cinematic).toBe(true);
+    expect(readCue({ id: "abc", srcs: ["sounds/gm/anvil.mp3"], cinematic: "yes" }, allowed)?.cinematic).toBe(false);
   });
 
   it("ignores anything else", () => {

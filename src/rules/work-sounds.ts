@@ -131,6 +131,11 @@ export function pickClips(
 export interface SoundCue {
   id: string;
   srcs: string[];
+  /**
+   * True when the clock move this cue goes with plays Calendaria's cinematic: the clips then last
+   * until the cinematic ends. Otherwise they last as long as one cinematic panel would.
+   */
+  cinematic?: boolean;
 }
 
 const AUDIO_FILE = /\.(ogg|oga|mp3|wav|flac|m4a|webm|opus|aac)$/i;
@@ -142,11 +147,11 @@ const AUDIO_FILE = /\.(ogg|oga|mp3|wav|flac|m4a|webm|opus|aac)$/i;
  */
 export function readCue(raw: unknown, allowed: (src: string) => boolean): SoundCue | null {
   if (typeof raw !== "object" || raw === null) return null;
-  const { id, srcs } = raw as { id?: unknown; srcs?: unknown };
+  const { id, srcs, cinematic } = raw as { id?: unknown; srcs?: unknown; cinematic?: unknown };
   if (typeof id !== "string" || id.length === 0 || id.length > 40) return null;
   if (!Array.isArray(srcs) || srcs.length === 0 || srcs.length > MAX_CLIPS_PER_DAY) return null;
   if (!srcs.every((s) => typeof s === "string" && s.length <= 300 && AUDIO_FILE.test(s) && !s.includes("..") && allowed(s))) return null;
-  return { id, srcs: [...(srcs as string[])] };
+  return { id, srcs: [...(srcs as string[])], cinematic: cinematic === true };
 }
 
 /** True when `src` is an audio file inside `folder` (a GM-chosen folder of sounds). */

@@ -23,7 +23,7 @@ export const AUDITED_FOUNDRY_GENERATION = 14;
 export const AUDITED_FOUNDRY_BUILD = 371;
 
 /** Version of the persisted world state schema. Bump together with a migration. */
-export const STATE_SCHEMA_VERSION = 5;
+export const STATE_SCHEMA_VERSION = 6;
 
 /** Version of the proposal payload written to actor flags by players. */
 export const PROPOSAL_SCHEMA_VERSION = 1;
@@ -64,6 +64,8 @@ export const SETTINGS = {
    * at its own volume. Only GMs can write world settings, so no socket message is involved.
    */
   workSoundCue: "workSoundCue",
+  eventsEvery: "downtimeEventsEvery",
+  eventsTable: "downtimeEventsTable",
 } as const;
 
 /**

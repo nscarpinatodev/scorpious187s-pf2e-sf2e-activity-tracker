@@ -2,6 +2,30 @@
 
 All notable changes to this module.
 
+## Unreleased
+
+- **SF2e credits.** In an SF2e world money is shown, entered and paid in credits: income goes onto
+  the character's credstick (one is created if needed), and costs come off credsticks, then UPBs,
+  each change with its receipt so it happens once.
+- **SF2e Earn Income is assisted**, with SF2e's own Income Earned table (Starfinder Player Core pg.
+  186), not PF2e's. It runs on the downtime calendar too, which now shows in SF2e.
+- **Custom projects in SF2e**, in credits, with SF2e's skills (Computers, Piloting) in the template
+  editor and four SF2e examples: Fund an expedition, Endow an institution, Back a business
+  (investments: per the Starfinder GM Core they change the setting and pay no interest, so their
+  rewards are notes) and Starship refit.
+- **Cost of living** (both systems, each from its own GM Core): pick a standard of living for a
+  character on the Downtime tab; each downtime day that passes costs a seventh of the weekly rate,
+  taken after the day's income. Days on Subsist are free.
+- **Downtime events** (both systems): choose a roll table on the Downtime tab and how often (once a
+  week or once a month, module settings); an event is drawn for each character as the days pass and
+  whispered to the GMs.
+- **Average progress** (both systems): Earn Income's "Long stretch" option lets a failed check be
+  tried again after a week or a month of work.
+- **Work sounds last as long as the time skip**: the clips loop and fade out when Calendaria's
+  cinematic ends (or after one cinematic panel's length when no cinematic plays), instead of
+  playing their whole length.
+- World state schema 6 (`living`). Older states are upgraded on the next change.
+
 ## 0.2.0 — 2026-11-29
 
 - **SF2e, tested in Foundry for the first time** (SF2e 1.7.2, track only). Fixed: a player's roll

@@ -53,7 +53,10 @@ import {
   type StartProjectCommand,
 } from "../domain/project-state.ts";
 import { exportTemplates, importTemplates } from "../domain/project-io.ts";
-import { EXAMPLE_PROJECT_TEMPLATES } from "../rules/project-templates.ts";
+import { exampleTemplatesFor } from "../rules/project-templates.ts";
+import { chargeDays, livingCost, SUBSIST_ACTIVITIES } from "../rules/cost-of-living.ts";
+import { recordDaysLived, setStandard, type DaysLived, type Standard } from "../domain/living.ts";
+import { formatMoney, smallestUnit } from "../domain/money.ts";
 import { CUSTOM_PROJECT_ID } from "../rules/project-planner.ts";
 import { DEGREE_LABELS, NO_COMPANIONS, type Companions } from "../rules/planners.ts";
 import { isDegree } from "../domain/validation.ts";
@@ -168,7 +171,7 @@ export interface ControllerPorts {
    */
   clock?: { advance(seconds: number): Promise<void>; nextDawn?(): number | null };
   /** Plays a day's work sounds for everyone (src/adapters/work-sounds.ts). */
-  sounds?: { cue(kinds: readonly (WorkKind | null)[]): Promise<void> };
+  sounds?: { cue(kinds: readonly (WorkKind | null)[], seconds: number): Promise<void> };
   /** When a downtime calendar's checks are made: all before running, or as their days come. */
   checkTiming?: () => "upfront" | "as-needed";
   /** Performs one operation step on documents, idempotently. */
@@ -180,6 +183,13 @@ export interface ControllerPorts {
   /** Localized activity name ("calendar" names the downtime calendar). */
   activityLabel?: (activityId: string) => string;
   logError?: (message: string, error: unknown) => void;
+  /** The world's game system ("pf2e" or "sf2e"). Defaults to "pf2e". */
+  systemId?: () => string;
+  /**
+   * Downtime events: the GM's roll table and how many downtime days per event (0 for none), and a
+   * draw from it whispered to the GMs (src/adapters/events.ts).
+   */
+  events?: { settings(): { tableUuid: string | null; every: number }; draw(actorUuid: string, tableUuid: string, label: string): Promise<boolean> };
   /** Players' proposed calendar days, written onto actors they own. */
   calendarProposals?: {
     read(actorUuids: readonly string[]): { actorUuid: string; raw: unknown; attestedUserId: string | null }[];
@@ -452,7 +462,7 @@ export class ActivityController {
   async addExampleTemplates(): Promise<number> {
     this.#requireGM();
     const existing = this.#ports.store.load().state.projectTemplates;
-    const missing = EXAMPLE_PROJECT_TEMPLATES.filter((t) => !Object.hasOwn(existing, t.id)).map((t) => structuredClone(t));
+    const missing = exampleTemplatesFor(this.#ports.systemId?.() ?? "pf2e").filter((t) => !Object.hasOwn(existing, t.id)).map((t) => structuredClone(t));
     if (missing.length === 0) return 0;
     const ctx = this.#context();
     await this.#ports.store.apply((state) => saveTemplates(state, missing, ctx));
@@ -574,23 +584,24 @@ export class ActivityController {
   async #advanceDays(from: number, days: number, kindsByDay: readonly (readonly (WorkKind | null)[])[]): Promise<void> {
     const clock = this.#port("clock");
     if (this.#ports.worldTime() !== from) throw new DomainError("clock-moved", "The world clock changed after this preview.");
-    const cue = async (kinds: readonly (WorkKind | null)[]) => {
+    // The sounds last as long as the clock move they go with (its cinematic, when one plays).
+    const cue = async (kinds: readonly (WorkKind | null)[], seconds: number) => {
       try {
-        await this.#ports.sounds?.cue(kinds);
+        await this.#ports.sounds?.cue(kinds, seconds);
       } catch (error) {
         this.#ports.logError?.("Could not play the work sounds.", error);
       }
     };
     if (!clock.nextDawn?.()) {
       const span = assertAdvance(days * SECONDS_PER_DAY);
-      await cue(kindsByDay.flat());
+      await cue(kindsByDay.flat(), span);
       await clock.advance(span);
       await this.syncClock();
       return;
     }
     for (let day = 0; day < days; day++) {
       const span = assertAdvance(clock.nextDawn() ?? SECONDS_PER_DAY);
-      await cue(kindsByDay[day] ?? []);
+      await cue(kindsByDay[day] ?? [], span);
       await clock.advance(span);
       await this.syncClock();
     }
@@ -643,6 +654,13 @@ export class ActivityController {
       return result;
     });
     await this.#settle(rosterKey, worked);
+    // Every member lives through the days, working or not; days on Subsist cost nothing.
+    const lived = this.#members(rosterKey).map((actorUuid) => ({
+      actorUuid,
+      days,
+      freeDays: worked.filter((w) => w.actorUuid === actorUuid && SUBSIST_ACTIVITIES.has(w.activityId)).reduce((sum, w) => sum + w.days, 0),
+    }));
+    const events = await this.#liveDays(rosterKey, lived, "Work days");
     if (advanceClock) {
       const state = this.#ports.store.load().state;
       const kinds = await Promise.all(
@@ -653,7 +671,73 @@ export class ActivityController {
       );
       await this.#advanceDays(from, days, Array.from({ length: days }, (_, i) => kinds.filter((k) => k.days > i).map((k) => k.kind)));
     }
+    await this.#drawEvents(events);
     return worked;
+  }
+
+  /* ---------------------------------------- GM: cost of living and downtime events ---------------------------------------- */
+
+  /** Sets (or, with null, stops tracking) a character's standard of living. */
+  async setLivingStandard(actorUuid: string, standard: Standard | null): Promise<void> {
+    this.#requireGM();
+    const ctx = this.#context();
+    await this.#ports.store.apply((state) => setStandard(state, { actorUuid, standard }, ctx));
+  }
+
+  /**
+   * Downtime days passed for these characters: their cost of living is charged (after the days'
+   * income, as the books say) and reported on a card, and the downtime events that are now due are
+   * returned to be drawn once the clock has moved.
+   */
+  async #liveDays(rosterKey: string, lived: readonly DaysLived[], label: string): Promise<{ actorUuid: string; count: number }[]> {
+    const systemId = this.#ports.systemId?.() ?? "pf2e";
+    const settings = this.#ports.events?.settings() ?? { tableUuid: null, every: 0 };
+    const ctx = this.#context();
+    let charges: { actorUuid: string; standard: Standard; days: number; copper: number; operationId: string }[] = [];
+    let events: { actorUuid: string; count: number }[] = [];
+    await this.#ports.store.apply((state) => {
+      const result = recordDaysLived(
+        state,
+        {
+          rosterKey,
+          lived,
+          weekly: (standard) => livingCost(systemId, standard).week,
+          unit: smallestUnit(),
+          chargeDays,
+          eventsEvery: settings.tableUuid ? settings.every : 0,
+          label,
+        },
+        ctx,
+      );
+      charges = result.charges;
+      events = result.events;
+      return result;
+    });
+    for (const charge of charges) {
+      await this.continueOperation(charge.operationId);
+      const label = this.#ports.activityLabel?.(`living:${charge.standard}`) ?? charge.standard;
+      await this.#postCard(charge.actorUuid, null, this.#ports.activityLabel?.("living") ?? "Cost of living", [
+        `${label}: ${formatMoney(charge.copper)} for ${charge.days} day${charge.days === 1 ? "" : "s"}.`,
+        ...this.#stepLines([charge.operationId]),
+      ]);
+    }
+    return events;
+  }
+
+  /** Draws the downtime events that are due, one card each, whispered to the GMs. */
+  async #drawEvents(events: readonly { actorUuid: string; count: number }[]): Promise<void> {
+    const port = this.#ports.events;
+    const tableUuid = port?.settings().tableUuid ?? null;
+    if (!port || !tableUuid) return;
+    for (const event of events) {
+      for (let i = 0; i < event.count; i++) {
+        try {
+          await port.draw(event.actorUuid, tableUuid, event.count > 1 ? `${i + 1} of ${event.count}` : "");
+        } catch (error) {
+          this.#ports.logError?.("Could not draw a downtime event.", error);
+        }
+      }
+    }
   }
 
   /**
@@ -1463,10 +1547,20 @@ export class ActivityController {
     });
     const all = Object.values(byActor).flat();
     for (const id of all) await this.continueOperation(id);
+    // Cost of living after the run's income; Subsist days cost nothing.
+    const lived = before
+      ? Object.entries(before.rows).map(([actorUuid, row]) => ({
+          actorUuid,
+          days: preview.days,
+          freeDays: row.days.slice(preview.fromDay, preview.toDay).filter((taskId) => taskId !== null && SUBSIST_ACTIVITIES.has(row.tasks[taskId]?.activityId ?? "")).length,
+        }))
+      : [];
+    const events = await this.#liveDays(preview.rosterKey, lived, this.#ports.activityLabel?.("calendar") ?? "Downtime calendar");
     if (options.advanceClock) await this.#advanceDays(preview.worldTime, preview.days, kinds);
     for (const actor of preview.actors) {
       await this.#postCard(actor.actorUuid, null, this.#ports.activityLabel?.("calendar") ?? "Downtime", [...actor.lines, ...this.#stepLines(byActor[actor.actorUuid] ?? [])]);
     }
+    await this.#drawEvents(events);
     if (!preview.finishes) await this.gatherDueChecks(preview.rosterKey);
     return all;
   }

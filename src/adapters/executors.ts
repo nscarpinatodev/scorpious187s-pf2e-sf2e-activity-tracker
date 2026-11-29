@@ -1,6 +1,8 @@
 import type { StepOutcome } from "../app/controller.ts";
 import { normalizeCompendiumUuid } from "../domain/validation.ts";
 import { MODULE_ID } from "../constants.ts";
+import { currency } from "../domain/money.ts";
+import { addCredits, removeCredits, type CreditActor } from "./credits.ts";
 import type { Operation, OperationStep } from "../domain/types.ts";
 
 /**
@@ -508,10 +510,14 @@ export const executor = {
             return removeCondition(actor, step);
           case "set-focus":
             return restoreFocus(actor, operation, step);
+          // SF2e pays in credits (credsticks and UPBs; adapters/credits.ts). Amounts are the same
+          // copper-equivalents in both systems (domain/money.ts).
           case "add-coins":
-            return addCoins(actor, operation, step, worldTime);
+            return currency() === "credits"
+              ? addCredits(actor as unknown as CreditActor, operation, step, worldTime, game.i18n.localize("PF2EAM.Money.credstick"))
+              : addCoins(actor, operation, step, worldTime);
           case "remove-coins":
-            return removeCoins(actor, operation, step, worldTime);
+            return currency() === "credits" ? removeCredits(actor as unknown as CreditActor, operation, step, worldTime) : removeCoins(actor, operation, step, worldTime);
           case "create-item":
             return createItem(actor, operation, step, worldTime);
           case "remove-item":

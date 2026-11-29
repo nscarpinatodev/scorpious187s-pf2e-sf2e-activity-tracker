@@ -10,6 +10,8 @@
  * and nothing guesses a value outside a table: out-of-range input throws a RangeError.
  */
 
+import { formatMoney } from "../domain/money.ts";
+
 /** Proficiency rank: 0 untrained, 1 trained, 2 expert, 3 master, 4 legendary. */
 export type Rank = 0 | 1 | 2 | 3 | 4;
 /** A rank that can Earn Income or Craft. Untrained characters cannot. */
@@ -69,6 +71,55 @@ export const INCOME_BY_TASK_LEVEL: readonly Readonly<IncomeRow>[] = Object.freez
 /** Highest row of the income table. */
 export const MAX_INCOME_ROW = 21;
 
+/** Credits written as copper-equivalents (1 credit = 10; domain/money.ts). */
+function creditsRow(failure: number | null, trained: number, expert: number, master: number, legendary: number): Readonly<IncomeRow> {
+  const c = (n: number) => n * 10;
+  return row(failure === null ? null : c(failure), c(trained), c(expert), c(master), c(legendary));
+}
+
+/**
+ * SF2e's Income Earned table (Starfinder Player Core, Table 4-2, pg. 186), credits per day by task
+ * level 0..21, stored as copper-equivalents.
+ *
+ * Copied from SF2e 1.7.2's own Earn Income document (`sf2e.actions`, `QyzlsLrqM0EEwd7j`, read from
+ * the installed compendium), which matches Archives of Nethys (2e.aonsrd.com/actions/47). It is not
+ * PF2e's table in other units: below task level 4 SF2e pays 1 credit on a failure and at trained
+ * level 0, where PF2e pays a few copper. SF2e 1.7.2's own Earn Income dialog still carries PF2e's coin
+ * table (`EarnIncomeDialog.REWARDS_BY_LEVEL` in sf2e.mjs); the book is followed here, not the dialog.
+ * Row 21 is the book's "20 (critical success)" row, with no failure value.
+ */
+export const SF2E_INCOME_BY_TASK_LEVEL: readonly Readonly<IncomeRow>[] = Object.freeze([
+  creditsRow(1, 1, 1, 1, 1), // 0
+  creditsRow(1, 2, 2, 2, 2), // 1
+  creditsRow(1, 3, 3, 3, 3), // 2
+  creditsRow(1, 5, 5, 5, 5), // 3
+  creditsRow(1, 7, 8, 8, 8), // 4
+  creditsRow(2, 9, 10, 10, 10), // 5
+  creditsRow(3, 15, 20, 20, 20), // 6
+  creditsRow(4, 20, 25, 25, 25), // 7
+  creditsRow(5, 25, 30, 30, 30), // 8
+  creditsRow(6, 30, 40, 40, 40), // 9
+  creditsRow(7, 40, 50, 60, 60), // 10
+  creditsRow(8, 50, 60, 80, 80), // 11
+  creditsRow(9, 60, 80, 100, 100), // 12
+  creditsRow(10, 70, 100, 150, 150), // 13
+  creditsRow(15, 80, 150, 200, 200), // 14
+  creditsRow(20, 100, 200, 280, 280), // 15
+  creditsRow(25, 130, 250, 360, 400), // 16
+  creditsRow(30, 150, 300, 450, 550), // 17
+  creditsRow(40, 200, 450, 700, 900), // 18
+  creditsRow(60, 300, 600, 1000, 1300), // 19
+  creditsRow(80, 400, 750, 1500, 2000), // 20
+  creditsRow(null, 500, 900, 1750, 3000), // 21 = "20 (critical success)"
+]);
+
+/** Which system's income table: each system's own book, never the other's. */
+export type IncomeTable = "pf2e" | "sf2e";
+
+export function incomeTable(table: IncomeTable): readonly Readonly<IncomeRow>[] {
+  return table === "sf2e" ? SF2E_INCOME_BY_TASK_LEVEL : INCOME_BY_TASK_LEVEL;
+}
+
 const RANK_COLUMNS: Readonly<Record<TrainedRank, Exclude<keyof IncomeRow, "failure">>> = {
   1: "trained",
   2: "expert",
@@ -82,12 +133,12 @@ const RANK_COLUMNS: Readonly<Record<TrainedRank, Exclude<keyof IncomeRow, "failu
  * `taskLevel` here is a table row (0..21), not a validated Earn Income task level: Craft uses the
  * same table indexed by the crafter's level, and a critical success reads one row higher.
  */
-export function incomeFor(taskLevel: number, rank: TrainedRank, outcome: "failure" | "success"): number {
+export function incomeFor(taskLevel: number, rank: TrainedRank, outcome: "failure" | "success", table: IncomeTable = "pf2e"): number {
   if (!Number.isInteger(taskLevel) || taskLevel < 0 || taskLevel > MAX_INCOME_ROW) {
     throw new RangeError(`The income table has rows 0 to ${MAX_INCOME_ROW}; got ${taskLevel}.`);
   }
   if (!isTrainedRank(rank)) throw new RangeError("Income needs a trained, expert, master or legendary rank.");
-  const entry = INCOME_BY_TASK_LEVEL[taskLevel]!;
+  const entry = incomeTable(table)[taskLevel]!;
   if (outcome === "success") return entry[RANK_COLUMNS[rank]];
   if (entry.failure === null) throw new RangeError(`Row ${taskLevel} of the income table has no failure value.`);
   return entry.failure;
@@ -237,14 +288,11 @@ export function assertCopper(value: unknown, what = "An amount"): number {
 }
 
 /**
- * Copper written as gold, silver and copper ("12 gp 3 sp 4 cp"), for step labels. Never platinum,
- * matching how the system normalizes coins.
+ * An amount in the world's currency, for step labels: gold, silver and copper in PF2e ("12 gp 3 sp
+ * 4 cp", never platinum, matching how the system normalizes coins), credits in SF2e ("120
+ * credits"). See src/domain/money.ts.
  */
 export function formatCopper(copper: number): string {
   assertCopper(copper);
-  const gp = Math.floor(copper / 100);
-  const sp = Math.floor((copper % 100) / 10);
-  const cp = copper % 10;
-  const parts = [gp ? `${gp} gp` : "", sp ? `${sp} sp` : "", cp ? `${cp} cp` : ""].filter(Boolean);
-  return parts.length > 0 ? parts.join(" ") : "0 cp";
+  return formatMoney(copper);
 }

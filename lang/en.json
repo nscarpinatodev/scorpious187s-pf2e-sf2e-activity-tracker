@@ -71,7 +71,8 @@
       "craftPay": "Pay the rest",
       "craftDeliver": "Deliver item",
       "projectCheck": "Project check",
-      "projectCosts": "Pay phase costs"
+      "projectCosts": "Pay phase costs",
+      "retryIncome": "Try the check again"
     },
     "Mode": {
       "exploration": "Exploration",
@@ -234,7 +235,10 @@
       "project-completed": "Project completed",
       "plan-created": "Downtime calendar started",
       "plan-cancelled": "Downtime calendar cancelled",
-      "plan-run": "Downtime calendar run"
+      "plan-run": "Downtime calendar run",
+      "living-set": "Cost of living set",
+      "living-charged": "Days lived",
+      "downtime-event": "Downtime event"
     },
     "Orphans": {
       "title": "Activities without a character",
@@ -321,6 +325,13 @@
         "alchemy": "Your own sounds: alchemy",
         "study": "Your own sounds: study",
         "hint": "Optional. A folder of your own sound files for this kind of work, used instead of the module's. Leave empty for the bundled sounds."
+      },
+      "eventsEvery": {
+        "name": "Downtime events",
+        "hint": "As downtime days pass, draw an event for each character from the roll table chosen on the Downtime tab, about once a week or once a month (GM Core, Events). The result is whispered to the GMs.",
+        "off": "Off",
+        "week": "once a week",
+        "month": "once a month"
       }
     },
     "Gate": {
@@ -516,7 +527,11 @@
       "days": "Days",
       "dropItem": "Drag the item here from a sheet, the Items directory or a compendium.",
       "dropNotPhysical": "{name} is not an item that can be made.",
-      "pasteUuid": "or paste its UUID"
+      "pasteUuid": "or paste its UUID",
+      "retryAfter": "Long stretch: after a failure, try again",
+      "retryAfter-0": "Never",
+      "retryAfter-7": "After a week",
+      "retryAfter-30": "After a month (downtime of years)"
     },
     "Assign": {
       "title": "Assign {activity}",
@@ -767,18 +782,21 @@
         "stealth": "Stealth",
         "survival": "Survival",
         "thievery": "Thievery",
-        "perception": "Perception"
+        "perception": "Perception",
+        "computers": "Computers",
+        "piloting": "Piloting"
       },
       "rank": {
         "1": "Trained",
         "2": "Expert",
         "3": "Master",
         "4": "Legendary"
-      }
+      },
+      "addCredits": "Add credits"
     },
     "StepError": {
       "creation-blocked": "Foundry or another module stopped the item from being created.",
-      "insufficient-funds": "The character doesn't have enough coins.",
+      "insufficient-funds": "The character doesn't have enough money.",
       "invalid-condition": "That condition isn't valid.",
       "invalid-statistic": "That skill isn't valid.",
       "item-destroyed": "The item is destroyed.",
@@ -792,7 +810,8 @@
       "not-identifiable": "The item can't be identified this way.",
       "not-permitted": "Only a GM can make this change.",
       "patient-dying": "The patient is dying: use the system's own healing so its dying rules apply.",
-      "unsupported": "The system doesn't offer this here."
+      "unsupported": "The system doesn't offer this here.",
+      "not-whole-credits": "The amount is not a whole number of credits."
     },
     "Companion": {
       "treatWoundsImmunity": "Treat Wounds immunity",
@@ -896,6 +915,31 @@
       "advanceClockDawn": "Also move the world clock on, day by day to each dawn (Calendaria)",
       "stopsAt": "The run stops before {day}, which needs a check. It is asked for after these days.",
       "checksDue": "{day} needs {count} check(s). They are listed under Checks; run on once they are in."
+    },
+    "Money": {
+      "credstick": "Credstick"
+    },
+    "Living": {
+      "title": "Cost of living",
+      "label": "Cost of living",
+      "none": "Not tracked",
+      "free": "No cost (living off the land)",
+      "cost": "{week} a week · {month} a month · {year} a year",
+      "standard": {
+        "subsistence": "Subsistence",
+        "comfortable": "Comfortable",
+        "fine": "Fine",
+        "extravagant": "Extravagant"
+      }
+    },
+    "Events": {
+      "table": "Downtime events",
+      "noTable": "None",
+      "every": "Drawn for each character: {every} (module settings).",
+      "makeTable": "Make a roll table of events to use this.",
+      "cardTitle": "Downtime event: {name}",
+      "rolled": "{table}: rolled {total}",
+      "gmOnly": "Only GMs see this. Decide what it means and what to tell the player."
     }
   }
 }

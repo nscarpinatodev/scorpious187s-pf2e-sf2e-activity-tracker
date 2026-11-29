@@ -15,6 +15,7 @@ import {
   type ProjectTemplate,
 } from "../../domain/projects.ts";
 import { DomainError } from "../../domain/types.ts";
+import { currency, moneyFieldNames, moneyFields, moneyFromFields } from "../../domain/money.ts";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -27,7 +28,7 @@ const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
  */
 
 /** PF2e skill slugs offered as checkboxes. Lores and others are typed in. */
-const SKILLS = [
+const PF2E_SKILLS = [
   "acrobatics",
   "arcana",
   "athletics",
@@ -46,6 +47,23 @@ const SKILLS = [
   "thievery",
   "perception",
 ] as const;
+
+/**
+ * SF2e 1.7.2's skills (`CONFIG.PF2E.skills` in sf2e.mjs): PF2e's sixteen plus Computers and
+ * Piloting.
+ */
+const SF2E_SKILLS = [...PF2E_SKILLS.slice(0, -1), "computers", "piloting", "perception"] as const;
+
+/** The skills this world's system has. */
+function skillList(): readonly string[] {
+  return game.system.id === "sf2e" ? SF2E_SKILLS : PF2E_SKILLS;
+}
+
+/** Money fields for a currency row, in the world's currency. */
+function moneyRow(copper: number): { field: string; label: string; value: number }[] {
+  const values = moneyFields(copper);
+  return moneyFieldNames().map((field) => ({ field, label: field, value: values[field] ?? 0 }));
+}
 
 const RANKS = [1, 2, 3, 4] as const;
 const DEGREES = [3, 2, 1, 0] as const;
@@ -87,10 +105,6 @@ function blankTemplate(): ProjectTemplate {
     houseRule: true,
     phases: [blankPhase("work")],
   };
-}
-
-function copperParts(copper: number): { gp: number; sp: number; cp: number } {
-  return { gp: Math.floor(copper / 100), sp: Math.floor((copper % 100) / 10), cp: copper % 10 };
 }
 
 export class TemplateEditorApp extends HandlebarsApplicationMixin(ApplicationV2) {
@@ -138,9 +152,10 @@ export class TemplateEditorApp extends HandlebarsApplicationMixin(ApplicationV2)
 
   protected override async _prepareContext(_options: object): Promise<object> {
     const t = this.#draft;
+    const SKILLS = skillList();
     const phases = t.phases.map((phase, index) => {
       const others = t.phases.filter((p) => p.id !== phase.id);
-      const extraSkills = phase.skills.filter((s) => !(SKILLS as readonly string[]).includes(s));
+      const extraSkills = phase.skills.filter((s) => !SKILLS.includes(s));
       const dc = phase.dc;
       return {
         index,
@@ -170,7 +185,7 @@ export class TemplateEditorApp extends HandlebarsApplicationMixin(ApplicationV2)
           isCurrency: m.type === "currency",
           isItem: m.type === "item",
           isNote: m.type === "note",
-          ...(m.type === "currency" ? copperParts(m.copper) : {}),
+          money: m.type === "currency" ? moneyRow(m.copper) : [],
           name: m.type === "item" ? m.name : "",
           slug: m.type === "item" ? m.slug : "",
           quantity: m.type === "item" ? m.quantity : 1,
@@ -197,7 +212,7 @@ export class TemplateEditorApp extends HandlebarsApplicationMixin(ApplicationV2)
           isCurrency: r.type === "currency",
           isItem: r.type === "item",
           isNote: r.type === "note",
-          ...(r.type === "currency" ? copperParts(r.copper) : {}),
+          money: r.type === "currency" ? moneyRow(r.copper) : [],
           itemUuid: r.type === "item" ? r.itemUuid : "",
           itemName: r.type === "item" ? this.#itemName(r.itemUuid) : "",
           quantity: r.type === "item" ? r.quantity : 1,
@@ -210,6 +225,7 @@ export class TemplateEditorApp extends HandlebarsApplicationMixin(ApplicationV2)
       description: t.description,
       versionLabel: localize("PF2EAM.Template.versionLabel", { version: this.#storedVersion === null ? 1 : this.#storedVersion + 1 }),
       phases,
+      addMoneyLabel: localize(currency() === "credits" ? "PF2EAM.Template.addCredits" : "PF2EAM.Template.addCoins"),
       problems: this.#problems,
       hasProblems: this.#problems.length > 0,
     };
@@ -241,7 +257,11 @@ export class TemplateEditorApp extends HandlebarsApplicationMixin(ApplicationV2)
       const raw = value(selector, scope).trim();
       return raw === "" ? 0 : Number(raw);
     };
-    const coins = (scope: ParentNode) => num("[data-f=gp]", scope) * 100 + num("[data-f=sp]", scope) * 10 + num("[data-f=cp]", scope);
+    // Unparsable money stays NaN, so validation reports it rather than saving 0.
+    const coins = (scope: ParentNode) => {
+      const fields = Object.fromEntries(moneyFieldNames().map((f) => [f, num(`[data-f=${f}]`, scope)]));
+      return Object.values(fields).some((v) => !Number.isFinite(v)) ? Number.NaN : moneyFromFields(fields);
+    };
     this.#draft.name = value("[name=templateName]");
     this.#draft.description = value("[name=templateDescription]");
     this.#draft.phases = [...root.querySelectorAll<HTMLElement>("[data-phase]")].map((card, index) => {

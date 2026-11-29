@@ -34,7 +34,7 @@ import type {
  * Activity IDs are namespaced by system (`pf2e.treat-wounds`, `sf2e.treat-wounds`) so stored
  * state can never apply one system's rule under the other's name.
  *
- * PF2e entries in ASSISTED_PF2E are ASSISTED: the module rolls with the system's own roller and
+ * Entries in ASSISTED_PF2E (and, for SF2e, ASSISTED_SF2E) are ASSISTED: the module rolls with the system's own roller and
  * proposes changes that a GM confirms. Everything else is TRACK-ONLY: recorded, never rolled or applied. Classification (continuous, timed, trigger,
  * project) was reviewed by hand per activity and per system, not inferred from traits.
  * See docs/RULES-TRACEABILITY.md for the per-activity record.
@@ -74,15 +74,23 @@ interface Spec {
  * PF2e activities the module assists with: it rolls the check with the system's roller (or takes a
  * GM-entered result) and proposes the resulting changes for GM confirmation. Every one has a planner
  * in src/rules/exploration.ts or src/rules/downtime-planners.ts; a test keeps the two lists equal.
- * SF2e activities stay track-only until SF2e is audited and tested on its own.
+ * SF2e activities are track-only unless listed in ASSISTED_SF2E, each audited against SF2e's own
+ * document and tested on its own.
  */
 export const ASSISTED_PF2E: ReadonlySet<string> = new Set([
   "treat-wounds", "refocus", "repair", "identify-magic", "search", "investigate", "sense-direction", "cover-tracks", "track", "avoid-notice",
   "earn-income", "craft", "subsist", "treat-disease", "create-forgery", "learn-a-spell", "long-term-rest", "retraining",
 ]);
 
+/**
+ * SF2e activities the module assists with. Earn Income only: SF2e's own document (Starfinder Player
+ * Core pg. 186) and its credits table were audited (src/rules/tables.ts). Everything else in SF2e is
+ * track-only.
+ */
+export const ASSISTED_SF2E: ReadonlySet<string> = new Set(["earn-income"]);
+
 function define(system: SupportedSystemId, spec: Spec): ActivityDefinition {
-  const assisted = system === "pf2e" && ASSISTED_PF2E.has(spec.slug);
+  const assisted = system === "pf2e" ? ASSISTED_PF2E.has(spec.slug) : ASSISTED_SF2E.has(spec.slug);
   const source = SOURCES[system];
   return {
     id: `${system}.${spec.slug}`,

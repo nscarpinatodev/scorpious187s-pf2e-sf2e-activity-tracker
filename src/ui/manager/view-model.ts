@@ -3,6 +3,9 @@ import { toPlayerHistory } from "../../domain/ledger.ts";
 import type { LoadStatus } from "../../domain/migrations.ts";
 import { nextClockEvent } from "../../domain/clock.ts";
 import { budgetOf } from "../../domain/downtime.ts";
+import { STANDARDS, type Standard } from "../../domain/living.ts";
+import { formatMoney } from "../../domain/money.ts";
+import { livingCost } from "../../rules/cost-of-living.ts";
 import { currentAssignment, evaluateProposal, laneAssignments } from "../../domain/operations.ts";
 import { operationsNeedingAttention } from "../../domain/resolution.ts";
 import { isPlainObject } from "../../domain/validation.ts";
@@ -77,8 +80,30 @@ export interface ViewInput {
   historyFilter?: HistoryCategory | null;
   /** True where the encounter handoff's effects exist (pf2e only for now). */
   handoffSupported?: boolean;
-  /** True when the downtime calendar can run at least one activity in this world (pf2e today). */
+  /** True when the downtime calendar can run at least one activity in this world. */
   calendarAvailable?: boolean;
+  /** The world's system, for its own cost-of-living table. Defaults to "pf2e". */
+  systemId?: string;
+  /** Downtime events: the world's roll tables, the chosen one, and days per event (GM only). */
+  events?: { tables: readonly { uuid: string; name: string }[]; tableUuid: string | null; every: number };
+}
+
+/** A character's standard of living, on the downtime tab. */
+export interface LivingView {
+  canEdit: boolean;
+  /** The current standard, or "Not tracked". */
+  label: string;
+  /** What it costs: "1 gp a week, 4 gp a month, 52 gp a year". Empty when not tracked. */
+  cost: string;
+  options: { value: string; label: string; selected: boolean }[];
+}
+
+/** The GM's downtime events controls. */
+export interface EventsView {
+  tables: { uuid: string; name: string; selected: boolean }[];
+  hasTables: boolean;
+  everyLabel: string;
+  active: boolean;
 }
 
 export interface ActivityOption {
@@ -204,6 +229,8 @@ export interface MemberRow {
   lanes: AssignmentView[];
   /** Downtime days for this actor, on the downtime tab. */
   budget: { granted: number; spent: number; remaining: number } | null;
+  /** Standard of living, on the downtime tab: editable by the GM, shown to players when tracked. */
+  living: LivingView | null;
 }
 
 export interface OrphanRow {
@@ -292,8 +319,10 @@ export interface ManagerView {
   canHandoff: boolean;
   /** The downtime calendar has activities it can run in this world. */
   calendarAvailable: boolean;
-  /** Custom projects exist in this world (pf2e today: they pay in coins). */
+  /** Custom projects exist in this world (paid in the world's own currency). */
   projectsAvailable: boolean;
+  /** Downtime events controls, GM only. */
+  events: EventsView | null;
   nextEventLabel: string | null;
   /** Operations a GM must look at (interrupted, failed, manual steps). GM only. */
   attention: OperationView[];
@@ -523,6 +552,37 @@ function nativeView(member: ActorSnapshot, current: Assignment | null, input: Vi
   return { sync, syncLabel, activities };
 }
 
+function livingView(standard: Standard | null, canEdit: boolean, input: ViewInput): LivingView | null {
+  if (!canEdit && standard === null) return null;
+  const { localize } = input;
+  const systemId = input.systemId ?? "pf2e";
+  const cost = standard ? livingCost(systemId, standard) : null;
+  return {
+    canEdit,
+    label: standard ? localize(`PF2EAM.Living.standard.${standard}`) : localize("PF2EAM.Living.none"),
+    cost: cost
+      ? cost.week === 0
+        ? localize("PF2EAM.Living.free")
+        : localize("PF2EAM.Living.cost", { week: formatMoney(cost.week), month: formatMoney(cost.month), year: formatMoney(cost.year) })
+      : "",
+    options: [
+      { value: "", label: localize("PF2EAM.Living.none"), selected: standard === null },
+      ...STANDARDS.map((s) => ({ value: s, label: localize(`PF2EAM.Living.standard.${s}`), selected: s === standard })),
+    ],
+  };
+}
+
+function eventsView(input: ViewInput): EventsView | null {
+  if (!input.viewer.isGM || !input.canWrite || !input.events) return null;
+  const { tables, tableUuid, every } = input.events;
+  return {
+    tables: tables.map((t) => ({ uuid: t.uuid, name: t.name, selected: t.uuid === tableUuid })),
+    hasTables: tables.length > 0,
+    everyLabel: input.localize(every === 7 ? "PF2EAM.Settings.eventsEvery.week" : every === 30 ? "PF2EAM.Settings.eventsEvery.month" : "PF2EAM.Settings.eventsEvery.off"),
+    active: every > 0 && tableUuid !== null,
+  };
+}
+
 function modeView(mode: ActivityMode, roster: RosterSnapshot | null, input: ViewInput): ModeView {
   const { state, viewer, policy, registry, localize, canWrite } = input;
   // Nobody can review a request while stored state is unreadable or from a newer version.
@@ -562,6 +622,7 @@ function modeView(mode: ActivityMode, roster: RosterSnapshot | null, input: View
         bases,
         lanes: [...inProgress, ...queued].map((a) => assignmentView(a, input)),
         budget: budget ? { ...budget, remaining: budget.granted - budget.spent } : null,
+        living: mode === "downtime" ? livingView(state.living[member.uuid]?.standard ?? null, viewer.isGM && canWrite, input) : null,
       });
     }
 
@@ -724,6 +785,7 @@ export function buildManagerView(input: ViewInput): ManagerView {
     canHandoff: viewer.isGM && input.canWrite && input.handoffSupported === true,
     calendarAvailable: input.calendarAvailable === true,
     projectsAvailable: input.registry.has(CUSTOM_PROJECT_ID),
+    events: eventsView(input),
     nextEventLabel: (() => {
       if (!viewer.isGM) return null;
       const next = nextClockEvent(input.state, input.worldTime);

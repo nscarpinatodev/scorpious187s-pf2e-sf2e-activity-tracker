@@ -106,7 +106,7 @@ function installFoundry(options: FakeOptions = {}) {
     static TABS: Record<string, FoundryTabsConfiguration> = {};
     rendered = false;
     tabGroups: Record<string, string | null> = {};
-    element = { querySelector: () => null };
+    element = { querySelector: () => null, querySelectorAll: () => [] };
     async render(): Promise<this> {
       const self = this as unknown as {
         _prepareContext(o: object): Promise<Record<string, unknown>>;
@@ -413,9 +413,10 @@ describe("startup on a Starfinder 2e world", () => {
     await foundry.boot();
     expect(foundry.notifications.filter((n) => n.level !== "info")).toEqual([]);
     const activities = foundry.api().getActivities();
-    expect(activities).toHaveLength(29);
-    expect(activities.every((a) => a.id.startsWith("sf2e."))).toBe(true);
-    expect(activities.every((a) => a.rules.compendiumUuid?.startsWith("Compendium.sf2e.actions.Item."))).toBe(true);
+    // 29 SF2e activities and the module's own custom project (a house rule, paid in credits).
+    expect(activities).toHaveLength(30);
+    expect(activities.every((a) => a.id.startsWith("sf2e.") || a.id === "pf2eam.custom-project")).toBe(true);
+    expect(activities.filter((a) => a.id.startsWith("sf2e.")).every((a) => a.rules.compendiumUuid?.startsWith("Compendium.sf2e.actions.Item."))).toBe(true);
     const ids = activities.map((a) => a.id);
     expect(ids).toContain("sf2e.install-upgrade");
     expect(ids).not.toContain("sf2e.identify-alchemy");
@@ -455,8 +456,8 @@ describe("startup on a Starfinder 2e world", () => {
     const valeros = view.modes.exploration.members.find((m) => m.name === "Valeros")!;
     expect(valeros.native).toMatchObject({ sync: "in-sync", activities: ["Scout"] });
     // Starfinder sources are not labelled "Remaster".
-    expect(view.library).toHaveLength(29);
-    expect(view.library.every((row) => row.remaster === false && row.source === "Starfinder Player Core")).toBe(true);
+    expect(view.library).toHaveLength(30);
+    expect(view.library.filter((row) => row.source !== "House rule (GM-defined project)").every((row) => row.remaster === false && row.source === "Starfinder Player Core")).toBe(true);
   });
 
   it("does not accept a pf2e activity ID in an sf2e world", async () => {

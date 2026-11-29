@@ -3,9 +3,9 @@ import { describe, expect, it } from "vitest";
 import type { SupportedSystemId } from "../../src/constants.ts";
 import { ActivityRegistry, validateDefinition } from "../../src/domain/registry.ts";
 import type { ActivityDefinition } from "../../src/domain/types.ts";
-import { ASSISTED_PF2E, builtinActivities } from "../../src/rules/builtin.ts";
+import { ASSISTED_PF2E, ASSISTED_SF2E, builtinActivities } from "../../src/rules/builtin.ts";
 import { EXPLORATION_PLANNERS } from "../../src/rules/exploration.ts";
-import { DOWNTIME_PLANNERS } from "../../src/rules/downtime-planners.ts";
+import { DOWNTIME_PLANNERS, SF2E_PLANNERS } from "../../src/rules/downtime-planners.ts";
 import { makeRegistry } from "../fixtures/helpers.ts";
 
 interface SourcedAction {
@@ -85,11 +85,11 @@ describe.each(SYSTEMS)("built-in activities for %s against its own compendium so
   });
 
   it("claims no automation it does not have", () => {
-    // Only pf2e activities with a tested planner are assisted. sf2e is track-only until it is
-    // audited and runtime-tested on its own (AGENTS.md).
+    // Only activities with a tested planner are assisted: in sf2e, only what was audited against
+    // SF2e's own documents (AGENTS.md).
     for (const definition of builtin) {
       const slug = definition.id.slice(system.length + 1);
-      const assisted = system === "pf2e" && ASSISTED_PF2E.has(slug);
+      const assisted = system === "pf2e" ? ASSISTED_PF2E.has(slug) : ASSISTED_SF2E.has(slug);
       expect(definition.automation, definition.id).toBe(assisted ? "assisted" : "track-only");
       if (!assisted) expect(definition.resolution).not.toBe("rolled");
       expect(definition.prepareRoll).toBeUndefined();
@@ -237,6 +237,16 @@ describe("assisted pf2e activities", () => {
     const planned = [...EXPLORATION_PLANNERS, ...DOWNTIME_PLANNERS].flatMap((p) => [...p.activityIds]);
     expect(new Set(planned).size).toBe(planned.length);
     expect([...planned].sort()).toEqual([...ASSISTED_PF2E].map((slug) => `pf2e.${slug}`).sort());
+  });
+});
+
+describe("assisted sf2e activities", () => {
+  it("each has exactly one sf2e planner, and every sf2e planner belongs to an assisted sf2e activity", () => {
+    const planned = SF2E_PLANNERS.flatMap((p) => [...p.activityIds]);
+    expect(new Set(planned).size).toBe(planned.length);
+    expect([...planned].sort()).toEqual([...ASSISTED_SF2E].map((slug) => `sf2e.${slug}`).sort());
+    // No PF2e planner is reused under an sf2e ID.
+    expect(planned.every((id) => id.startsWith("sf2e."))).toBe(true);
   });
 });
 

@@ -6,8 +6,10 @@ For every activity and calculator the module knows about: where its rules come f
 and edition, what the module actually implements, and which feat variants are handled.
 
 The module supports two systems, `pf2e` and `sf2e`. They are recorded separately, were audited
-separately, and use separate activity IDs (`pf2e.treat-wounds`, `sf2e.treat-wounds`). **Every
-assisted activity and every calculator below is PF2e only. Every SF2e activity is track only.**
+separately, and use separate activity IDs (`pf2e.treat-wounds`, `sf2e.treat-wounds`). **The PF2e
+sections cover PF2e only. In SF2e only Earn Income is assisted (its own credits table); every other
+SF2e activity is track only.** Cost of living, downtime events and average progress run in both
+systems, each from its own GM Core (see "Long downtime").
 
 ## Read this first
 
@@ -228,11 +230,11 @@ Disease), as those activities do when assigned on their own.
 
 | Field | Value |
 |---|---|
-| System | PF2e only (pays and rewards in PF2e coins; SF2e credits not audited) |
+| System | Both. Pays and rewards in the world's currency: PF2e coins, SF2e credits (credsticks, then UPBs) |
 | Source | GM-defined templates. Publication recorded as "House rule (GM-defined project)" |
 | Edition | Not applicable |
 | Status | Assisted, house rule, always public |
-| Examples | Four example templates in `src/rules/project-templates.ts` (Fortification repair, Construction, Research, Supply procurement), each labelled as a house rule. The Research example borrows only the general shape of a Victory Points-style subsystem; every number is a GM choice |
+| Examples | Per system, in `src/rules/project-templates.ts`. PF2e: Fortification repair, Construction, Research, Supply procurement. SF2e (credits, SF2e skills): Fund an expedition, Endow an institution, Back a business (investments, note rewards only; see "Long downtime"), Starship refit. Each labelled as a house rule. The Research example borrows only the general shape of a Victory Points-style subsystem; every number is a GM choice |
 
 How it works (template schema 2): a phase needs a number of work-days. A character assigned to it
 banks one work-day per downtime day worked; every `checkEvery` work-days (or what is left) one check
@@ -252,11 +254,50 @@ run needed to reach the target; percentages are each degree's progress relative 
 costs become materials and item costs become notes (they had no slug). Projects' progress is rescaled
 in proportion, and a phase whose costs were paid counts as started (world state schema 3 → 4).
 
+## Long downtime: cost of living, events, average progress (both systems)
+
+Each system's own GM Core chapter "Running Downtime", recorded separately. Neither book is used
+for the other system. Sources: PF2e GM Core (Remaster), Running Downtime (pg. 44 chapter),
+2e.aonprd.com Rules IDs 2621 (Cost of Living), 2614 (Events), 2615 (Average Progress), 2619
+(Investments); Starfinder GM Core pg. 46–49, 2e.aonsrd.com/rules 696 (Cost of Living), 689
+(Events), 690 (Average Progress), 694 (Investments). Read 2026-11-29.
+
+| Rule | Implementation | Status |
+|---|---|---|
+| **Cost of living**, PF2e table (`src/rules/cost-of-living.ts`) | Subsistence 4 sp / 2 gp / 24 gp; Comfortable 1 gp / 4 gp / 52 gp; Fine 30 gp / 130 gp / 1,600 gp; Extravagant 100 gp / 430 gp / 5,200 gp (week / month / year). Subsisting is free | Assisted, PF2e. **Simplification:** charged by the day at the weekly cost ÷ 7 (carried over in sevenths, so a week costs exactly the weekly amount). For short stays the PF2e book points at inn and meal prices instead; the GM can settle those by hand |
+| **Cost of living**, SF2e table | Subsistence free; Comfortable 10 / 40 / 400 credits; Fine 300 / 1,300 / 16,000; Extravagant 1,000 / 4,300 / 52,000 | Assisted, SF2e. Charged by the day at the weekly cost ÷ 7, which is the Starfinder book's own rule for short stays |
+| Cost of living: when | Both books: deduct after income from other downtime activities. The module charges after the days' income is paid (Work days, or a calendar run), for every roster member with a standard set, for every day that passed; days spent on Subsist cost nothing | Month and year rates (slightly cheaper than weeks) are shown, not charged |
+| **Events** | Both books: about one event per character per week or month (or four per year), chosen to suit them. The module draws from a GM roll table (any world RollTable) every 7 or 30 downtime days per character and whispers the result to the GMs | Assisted, both systems. The events themselves are the GM's content; no table from either book is copied |
+| **Average progress** | Both books: for a long stretch, one task level; if the check fails, try again after a week (or a month for downtime of years); a success is not rerolled for a critical success. Earn Income's "Long stretch" option stores the interval on the job and offers **Try the check again** once that many days have been worked since the check, only after a failure. The retry sets the rate from then on; income already earned stays | Assisted, both systems (Earn Income only). The book's example of occasional higher-level tasks is left to the GM (a second Earn Income job) |
+| **Investments** | Both books: investing money does not earn interest; it changes the setting, the time matters more than the money, and a long project can run in the background under a trustworthy NPC | Not a mechanic. SF2e example project templates (Fund an expedition, Endow an institution, Back a business) have note rewards only. A credits return would be a house rule the GM adds. Background work by an NPC: put the NPC in a custom roster with the party (not runtime-tested) |
+
 ## Starfinder Second Edition (`sf2e`)
 
 SF2e is a separate system and is recorded separately. Nothing in the PF2e sections above is
-assumed to hold here. **Every SF2e activity is track only. No SF2e rule is computed.** No planner,
-calculator, encounter handoff or custom project is registered in an SF2e world.
+assumed to hold here. **One SF2e activity is assisted: Earn Income**, with SF2e's own Income Earned
+table. Every other SF2e activity is track only. Custom projects (house rules) run in SF2e, paid in
+credits. No encounter handoff is registered in an SF2e world.
+
+### SF2e Earn Income (`sf2e.earn-income`, assisted)
+
+| Field | Value |
+|---|---|
+| System | SF2e |
+| Source | Starfinder Player Core pg. 186, "Earn Income"; compendium `Compendium.sf2e.actions.Item.QyzlsLrqM0EEwd7j` (installed SF2e 1.7.2 pack, read from a copy); matches 2e.aonsrd.com/actions/47 |
+| Edition | Starfinder Second Edition |
+| Table | Table 4-2 Income Earned, credits per day, task levels 0–20 and "20 (critical success)" (`SF2E_INCOME_BY_TASK_LEVEL`). Not PF2e's table in other units: below task level 4 SF2e pays 1 credit on a failure and 1 credit at trained level 0 |
+| Conflict | SF2e 1.7.2's own Earn Income dialog (`EarnIncomeDialog.REWARDS_BY_LEVEL` in sf2e.mjs) still carries PF2e's coin table. The module follows the book |
+| DCs | Level-based DCs: SF2e 1.7.2 carries the same table as PF2e (sf2e.mjs `dcByLevel`, checked) |
+| Feats | Experienced Professional is not looked for in SF2e: SF2e's feats were not audited |
+| Status | Assisted: the GM rolls with the system (or enters a result); income is paid in credits as days are worked. Runtime-tested (MANUAL-QA Run 12) |
+
+### SF2e credits
+
+Credits are held on credsticks (treasure, category "credstick", balance = `system.price.value.sp`)
+and UPBs (slug "upb", counted by quantity), as SF2e 1.7.2's own inventory keeps them
+(`ActorInventory#addCurrency`/`#removeCurrency`). Stored amounts are copper-equivalents; a credit is
+10, SF2e's own value. Payments take credsticks first, then UPBs. See `src/adapters/credits.ts` and
+docs/API-AUDIT.md.
 
 - **Source checked:** SF2e source at tag `sf2e-1.7.2` (the same commit as `pf2e-8.7.2`), pack
   `sf2e.actions`, and the installed SF2e 1.7.2 compendium. The two matched for every document
@@ -309,7 +350,7 @@ Publication for every row: Starfinder Player Core. Status for every row: **Track
 
 | Item | PF2e | SF2e |
 |---|---|---|
-| Automation | 18 activities assisted, plus handoff and custom projects | None |
+| Automation | 18 activities assisted, plus handoff and custom projects | Earn Income assisted (credits), custom projects |
 | Sustain an Effect, Identify Alchemy, Long-Term Rest | Registered | Not registered (no such document) |
 | Analyze Environment, Implant Augmentation, Install Upgrade, Livestream, Recharge | Not registered (no such document) | Registered, track only |
 | Treat Wounds and Treat Disease requirement shown | Healer's toolkit | Medkit |
@@ -320,8 +361,9 @@ Publication for every row: Starfinder Player Core. Status for every row: **Track
 
 Recorded per `AGENTS.md`:
 
-- SF2e pays in credits, not coins. The coin executor knows only PF2e's coin documents, so nothing
-  that pays or charges is registered for SF2e (custom projects, Earn Income, Craft, Learn a Spell).
+- SF2e pays in credits, not coins. Since 0.3.0 credits are supported (credsticks and UPBs), and
+  Earn Income, custom projects and cost of living pay and charge them. SF2e's Craft (UPBs, Tech and
+  Magical Crafting), Learn a Spell and Subsist were not audited and stay track only.
 - The handoff effects (Scouting, Raise a Shield) are PF2e compendium documents; SF2e's were not audited.
 - SF2e's Treat Wounds and Treat Disease are different documents (medkit); their outcomes were not read.
 - SF2e feats that mention these activities were found and **not reviewed**: Battle Medicine,
@@ -359,7 +401,7 @@ Recorded per `AGENTS.md`:
 | Feats listed above as "not implemented" | GM decision in the preview |
 | Restoring initiative after an encounter | Not wired (restore by hand) |
 | Proficiency Without Level | Not supported |
-| Anything in SF2e beyond tracking | Not implemented |
+| SF2e activities other than Earn Income | Track only |
 
 ## Conflicts and adjudication
 

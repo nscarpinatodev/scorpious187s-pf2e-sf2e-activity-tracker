@@ -24,10 +24,18 @@ modules active; a BBMM module prompt appeared in Run 2, unrelated to this module
 
 ## SF2e
 
-SF2e runs at the track-only level: activities are recorded, checks roll with the system's own
-roller (or a player rolls from a check request) and the result is recorded; no rules act on it.
-The downtime calendar, custom projects and the encounter handoff are PF2e only and are hidden in
-SF2e. A roll's check context is read from the world's own system flag scope: SF2e 1.7.2 writes
+SF2e runs mostly at the track-only level: activities are recorded, checks roll with the system's
+own roller (or a player rolls from a check request) and the result is recorded. Earn Income is
+assisted, with SF2e's own credits table, and custom projects, cost of living and downtime events
+run in credits. The downtime calendar shows in SF2e with Earn Income as its only activity. The
+encounter handoff is PF2e only.
+
+Credits (SF2e 1.7.2, audited in `sf2e.mjs`): a credstick is a treasure item with category
+"credstick" holding its balance as `system.price.value.sp` (prepared as `.credits`); UPBs are
+treasure with slug "upb", counted by quantity. The module writes its own item updates with a receipt
+in the same update rather than calling `inventory.addCurrency`/`removeCurrency`, which cannot carry
+one. It pays from credsticks, then UPBs; spent stacks stay at 0. PF2e coins on an SF2e character
+are not used. Runtime (Run 12): payouts and charges on credsticks; UPBs unit-tested only. A roll's check context is read from the world's own system flag scope: SF2e 1.7.2 writes
 `flags.sf2e.context`, PF2e `flags.pf2e.context`. SF2e exposes `game.pf2e` (its `Check`,
 `worldClock`) as PF2e does. Tested at runtime in Run 11.
 
@@ -95,12 +103,27 @@ is missing, the module uses `game.time.advance` and whole days. Nothing depends 
 Calendaria's cinematic plays only for clock moves longer than 10 minutes (600 s); shorter moves
 use `game.time.advance`.
 
+How long they play: clips loop and fade out with the clock move they go with. When the move plays
+Calendaria's cinematic (the cue says so), each client stops them when Calendaria fires
+`calendaria.cinematicEnd` (or `cinematicAbort`), and at the latest after the length Calendaria
+gives the cinematic once `calendaria.cinematicStart` arrives (Calendaria 1.4.11 `play`:
+max(1000, keyframes × `cinematicPanelDuration`) + `cinematicEndHold`). Without a cinematic they
+stop after one panel's length (`cinematicPanelDuration`, or 3 s without Calendaria). Runtime (Run
+12): a one-day skip's clip faded out 0.3 s before `cinematicEnd`.
+
 Clips play on each client, not over a socket: a GM writes a cue (clip paths) to the hidden world
 setting `workSoundCue`; every client's `onChange` plays it at that user's own client-scope volume
 (`AudioHelper#play` with a 300 ms fade, then `Sound#stop({fade: 300})`). Only users with
 `SETTINGS_MODIFY` can write world settings, and a received cue is still checked: only bundled
 clips or audio files inside one of the GM's sound folders are played. The bundled clips are CC0
 (see `NOTICES.md`).
+
+## Downtime events
+
+The GM picks a world roll table on the Downtime tab. As downtime days pass, the active GM draws
+with `RollTable#draw({displayChat: false})` (Foundry 14.371, `client/documents/roll-table.mjs`:
+rolls, marks results drawn when the table draws without replacement, posts nothing) and posts
+`TableResult#getHTML()` in a chat message whispered to the GMs only. Runtime (Run 12, SF2e).
 
 ## Calendar runs in parts
 
