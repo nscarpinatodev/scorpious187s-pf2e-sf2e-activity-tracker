@@ -9,6 +9,7 @@ import {
 } from "../../src/domain/operations.ts";
 import { DomainError, type WorldState } from "../../src/domain/types.ts";
 import { parseWorldState } from "../../src/domain/validation.ts";
+import { STATE_SCHEMA_VERSION } from "../../src/constants.ts";
 import { contextFactory, emptyState, EZREN, KYRA, makeRegistry, MERISIEL, PARTY_A, PARTY_B, VALEROS, currentIn } from "../fixtures/helpers.ts";
 
 const registry = makeRegistry();
@@ -66,7 +67,7 @@ describe("assignActivity", () => {
       ctx.next(),
       registry,
     );
-    expect(() => parseWorldState(JSON.parse(JSON.stringify(state)), 2)).not.toThrow();
+    expect(() => parseWorldState(JSON.parse(JSON.stringify(state)), STATE_SCHEMA_VERSION)).not.toThrow();
   });
 
   it("sets a due time from world time for fixed-duration activities (B1: parallel, not summed)", () => {

@@ -5,6 +5,9 @@
       {{#if mode.isExploration}}{{localize "PF2EAM.Hint.exploration"}}{{else}}{{localize "PF2EAM.Hint.downtime"}}{{/if}}
     </p>
     <span class="pf2eam-spacer"></span>
+    {{#unless mode.isExploration}}
+      <button type="button" data-action="openCalendar"><i class="fa-solid fa-calendar-days" inert></i> {{localize "PF2EAM.Calendar.open"}}</button>
+    {{/unless}}
     {{#if @root.view.canAdvance}}
       {{#if mode.isExploration}}
         {{#if @root.view.canHandoff}}<button type="button" data-action="handoff"><i class="fa-solid fa-swords" inert></i> {{localize "PF2EAM.Handoff.button"}}</button>{{/if}}

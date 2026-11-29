@@ -72,7 +72,7 @@ function validateOutcome(outcome: OutcomeInput): OutcomeInput {
   return { ...outcome, summary: sanitizeNote(outcome.summary, 500) };
 }
 
-function validateSteps(steps: readonly StepPlan[]): OperationStep[] {
+export function validateSteps(steps: readonly StepPlan[]): OperationStep[] {
   if (steps.length > 50) throw new DomainError("invalid-steps", "Too many changes in one operation.");
   const seen = new Set<string>();
   return steps.map((step) => {

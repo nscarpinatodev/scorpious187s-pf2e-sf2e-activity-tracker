@@ -23,7 +23,7 @@ export const AUDITED_FOUNDRY_GENERATION = 14;
 export const AUDITED_FOUNDRY_BUILD = 371;
 
 /** Version of the persisted world state schema. Bump together with a migration. */
-export const STATE_SCHEMA_VERSION = 2;
+export const STATE_SCHEMA_VERSION = 3;
 
 /** Version of the proposal payload written to actor flags by players. */
 export const PROPOSAL_SCHEMA_VERSION = 1;
@@ -56,6 +56,9 @@ export const PROPOSAL_FLAG_KEYS = {
   exploration: "proposal-exploration",
   downtime: "proposal-downtime",
 } as const;
+
+/** Flag key on Actor documents holding a player's proposed days on the party's downtime calendar. */
+export const CALENDAR_PROPOSAL_FLAG = "proposal-calendar";
 
 export const LIMITS = {
   /** Maximum history entries kept in world state. Older entries are dropped. */
@@ -99,4 +102,5 @@ export const TEMPLATES = {
   clockDialog: `modules/${MODULE_ID}/templates/dialogs/clock.hbs`,
   daysDialog: `modules/${MODULE_ID}/templates/dialogs/days.hbs`,
   handoffDialog: `modules/${MODULE_ID}/templates/dialogs/handoff.hbs`,
+  calendar: `modules/${MODULE_ID}/templates/calendar/calendar.hbs`,
 } as const;

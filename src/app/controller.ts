@@ -47,7 +47,26 @@ import { EXAMPLE_PROJECT_TEMPLATES } from "../rules/project-templates.ts";
 import { CUSTOM_PROJECT_ID } from "../rules/project-planner.ts";
 import { NO_COMPANIONS, type Companions } from "../rules/planners.ts";
 import { isDegree } from "../domain/validation.ts";
-import { keepRoll, REROLL_OPTION, type RerollKeep } from "../rules/check-request.ts";
+import { keepRoll, matchCheckResult, matchReroll, REQUEST_OPTION_PREFIX, REROLL_OPTION, requestOption, type CheckMessageReading, type RerollKeep } from "../rules/check-request.ts";
+import {
+  addPlanTask,
+  beginPlanChecks,
+  cancelPlan,
+  completePlanRun,
+  createPlan,
+  editPlanCheck,
+  recordPlanCheck,
+  removePlanTask,
+  reopenPlan,
+  replacePlanRow,
+  setPlanDays,
+  type DowntimePlan,
+  type PlanCheck,
+  type PlanCheckResult,
+  type PlanRunActor,
+} from "../domain/plans.ts";
+import { CALENDAR_PROPOSAL_SCHEMA, parseCalendarProposal, type CalendarProposal, type CalendarProposalParse } from "../domain/plan-proposals.ts";
+import { CALENDAR_BEHAVIORS, checksNeeded, runPlan, type RunnerInput } from "../rules/plan-runner.ts";
 import type { RosterSnapshot } from "../domain/visibility.ts";
 import {
   PlannerRegistry,
@@ -71,8 +90,8 @@ import type { PrivateNotesStore, WorldStateStore } from "../adapters/storage.ts"
  * Rules enforced here, in addition to what the platform enforces:
  *  - Privileged changes run only on a client whose user may write world state.
  *  - Roster membership and actor ownership are re-read at execution time, never taken from a request.
- *  - Checks are rolled on the GM's own client with the system's roller. A player's client never
- *    reports a roll result to the module.
+ *  - Checks are rolled with the system's roller: on the GM's own client, or by a player from the
+ *    system's own check request, whose chat card is then checked (actor, roller, statistic, DC).
  *  - Before any document changes, the operation and all its steps are written to state. Steps are
  *    then performed one at a time and each result recorded, so an interruption can be reconciled.
  *  - State is written before the proposal that triggered it is cleared, so an interrupted
@@ -135,7 +154,38 @@ export interface ControllerPorts {
   executor?: { execute(operation: Operation, step: OperationStep, worldTime: number): Promise<StepOutcome> };
   /** GM-only store for secret check details. */
   secrets?: { save(record: SecretRecord): Promise<void> };
+  /** Posts a result to chat for a character's owners and the GMs. */
+  cards?: { post(card: ResultCard): Promise<void> };
+  /** Localized activity name ("calendar" names the downtime calendar). */
+  activityLabel?: (activityId: string) => string;
+  logError?: (message: string, error: unknown) => void;
+  /** Players' proposed calendar days, written onto actors they own. */
+  calendarProposals?: {
+    read(actorUuids: readonly string[]): { actorUuid: string; raw: unknown; attestedUserId: string | null }[];
+    write(actorUuid: string, payload: CalendarProposal): Promise<void>;
+    clear(actorUuid: string): Promise<void>;
+  };
 }
+
+export interface ResultCard {
+  actorUuid: string;
+  /** The activity the card reports, or null for a downtime calendar run. */
+  activityId: string | null;
+  title: string;
+  lines: string[];
+}
+
+export interface PlanRunPreview {
+  rosterKey: string;
+  planId: string;
+  days: number;
+  /** World time the run was worked out at. Applying at a different time is refused. */
+  worldTime: number;
+  actors: PlanRunActor[];
+  gmDecisions: Record<string, string[]>;
+}
+
+export type CalendarProposalView = { actorUuid: string; attestedUserId: string | null } & CalendarProposalParse;
 
 export interface Snapshot {
   load: LoadResult;
@@ -488,8 +538,47 @@ export class ActivityController {
       worked = result.worked;
       return result;
     });
+    await this.#settle(rosterKey, worked);
     if (advanceClock) await this.advanceClock(from, days * SECONDS_PER_DAY);
     return worked;
+  }
+
+  /**
+   * After days are worked: what follows from them without a decision (income goes onto the sheet,
+   * a finished item into the inventory) is recorded and applied, and reported in chat.
+   */
+  async #settle(rosterKey: string, worked: readonly WorkedDays[]): Promise<void> {
+    for (const entry of worked) {
+      const planner = this.#planners.for(entry.activityId);
+      if (!planner.settle) continue;
+      const state = this.#ports.store.load().state;
+      const assignment = state.rosterStates[rosterKey]?.assignments[entry.assignmentId];
+      const definition = this.#ports.registry.get(entry.activityId);
+      if (!assignment || !definition || assignment.status !== "active") continue;
+      const settled = planner.settle({ ...this.#planInputBase(state, assignment), targets: await this.#targets(assignment.targetUuids), handledElsewhere: [] });
+      if (!settled) continue;
+      const ctx = this.#context();
+      let operationId: string | null = null;
+      await this.#ports.store.apply((s) => {
+        const result = resolveAssignment(
+          s,
+          {
+            rosterKey,
+            assignmentId: assignment.id,
+            expectedRevision: assignment.revision,
+            outcome: { resolution: "no-check", degree: null, secret: false, summary: settled.summary },
+            steps: settled.steps,
+            job: settled.job,
+            keepOpen: !settled.closes,
+          },
+          ctx,
+        );
+        operationId = result.operationId;
+        return result;
+      });
+      if (operationId) await this.continueOperation(operationId);
+      await this.#postCard(assignment.actorUuid, definition.id, this.#ports.activityLabel?.(definition.id) ?? definition.id, [settled.summary, ...this.#stepLines(operationId ? [operationId] : [])]);
+    }
   }
 
   /* ---------------------------------------- GM: checks and resolution ---------------------------------------- */
@@ -709,6 +798,11 @@ export class ActivityController {
       await this.#saveSecret(preview.rosterKey, assignment, preview.check, plan.secretNote ?? "", preview.decision.degree ?? null);
     }
     if (operationId) await this.continueOperation(operationId);
+    const definition = this.#ports.registry.get(this.#assignment(this.#ports.store.load().state, preview.rosterKey, preview.assignmentId).activityId);
+    if (definition?.mode === "downtime") {
+      const assignment = this.#assignment(this.#ports.store.load().state, preview.rosterKey, preview.assignmentId);
+      await this.#postCard(assignment.actorUuid, definition.id, this.#ports.activityLabel?.(definition.id) ?? definition.id, [plan.outcome.summary, ...this.#stepLines(operationId ? [operationId] : [])]);
+    }
     return operationId;
   }
 
@@ -926,6 +1020,358 @@ export class ActivityController {
       throw new DomainError("not-permitted", "You do not own that actor.");
     }
     await this.#ports.clearProposal(actorUuid, mode);
+  }
+
+  /* ---------------------------------------- Downtime calendar ---------------------------------------- */
+
+  /** Activities the calendar can run in this world. */
+  calendarActivities(): string[] {
+    return Object.keys(CALENDAR_BEHAVIORS).filter((id) => this.#ports.registry.get(id) && this.#planners.has(id));
+  }
+
+  plan(rosterKey: string): DowntimePlan | null {
+    const plans = this.#ports.store.load().state.plans;
+    return Object.hasOwn(plans, rosterKey) ? (plans[rosterKey] ?? null) : null;
+  }
+
+  /** Starts a calendar of `days` days for a roster, granting the days to every member. */
+  async createPlan(rosterKey: string, days: number): Promise<void> {
+    this.#requireGM();
+    const memberUuids = this.#members(rosterKey);
+    const ctx = this.#context();
+    await this.#ports.store.apply((state) => createPlan(state, { rosterKey, memberUuids, days }, ctx));
+  }
+
+  async cancelPlan(rosterKey: string): Promise<void> {
+    this.#requireGM();
+    const ctx = this.#context();
+    await this.#ports.store.apply((state) => cancelPlan(state, { rosterKey }, ctx));
+  }
+
+  /**
+   * Adds a task to a character's calendar. `inputs` and `targetUuids` come from the activity's
+   * parseInputs. Requirement problems need a reason, as when assigning.
+   */
+  async addPlanTask(
+    rosterKey: string,
+    actorUuid: string,
+    activityId: string,
+    task: { inputs: Record<string, unknown>; targetUuids: readonly string[]; overrideReason?: string | null; days?: readonly number[] },
+  ): Promise<string | null> {
+    this.#requireGM();
+    if (!this.#members(rosterKey).includes(actorUuid)) throw new DomainError("not-a-member", "That actor is not a member of this roster.");
+    const check = await this.eligibility(activityId, actorUuid, task.targetUuids, task.inputs);
+    if (check.problems.length > 0 && !task.overrideReason?.trim()) throw new DomainError("not-eligible", check.problems.join("; "));
+    const ctx = this.#context();
+    let taskId: string | null = null;
+    await this.#ports.store.apply((state) => {
+      const result = addPlanTask(
+        state,
+        { rosterKey, actorUuid, activityId, inputs: task.inputs, targetUuids: task.targetUuids, overrideReason: task.overrideReason ?? null, days: task.days, allowed: new Set(this.calendarActivities()) },
+        ctx,
+      );
+      taskId = result.taskId;
+      return result;
+    });
+    return taskId;
+  }
+
+  async setPlanDays(rosterKey: string, actorUuid: string, days: readonly number[], taskId: string | null): Promise<void> {
+    this.#requireGM();
+    const ctx = this.#context();
+    await this.#ports.store.apply((state) => setPlanDays(state, { rosterKey, actorUuid, days, taskId }, ctx));
+  }
+
+  async removePlanTask(rosterKey: string, actorUuid: string, taskId: string): Promise<void> {
+    this.#requireGM();
+    const ctx = this.#context();
+    await this.#ports.store.apply((state) => removePlanTask(state, { rosterKey, actorUuid, taskId }, ctx));
+  }
+
+  async #runnerInput(plan: DowntimePlan): Promise<RunnerInput> {
+    const readings = this.#port("readings");
+    const actors: Record<string, ActorReading | null> = {};
+    const targets: Record<string, (ActorReading | ItemReading | null)[]> = {};
+    for (const [actorUuid, row] of Object.entries(plan.rows)) {
+      actors[actorUuid] = readings.actor(actorUuid);
+      for (const task of Object.values(row.tasks)) targets[`${actorUuid}|${task.id}`] = await this.#targets(task.targetUuids);
+    }
+    return {
+      plan,
+      definitions: (id) => this.#ports.registry.get(id),
+      planners: this.#planners,
+      actors,
+      targets,
+      worldTime: this.#ports.worldTime(),
+      companions: this.companions(),
+      label: (id) => this.#ports.activityLabel?.(id) ?? id,
+    };
+  }
+
+  /** Fixes the planned days and lists every check they need, with suggested statistics and DCs. */
+  async beginPlanChecks(rosterKey: string): Promise<void> {
+    this.#requireGM();
+    const plan = this.plan(rosterKey);
+    if (!plan) throw new DomainError("no-plan", "This party has no downtime calendar.");
+    const checks = checksNeeded(await this.#runnerInput(plan));
+    const ctx = this.#context();
+    await this.#ports.store.apply((state) => beginPlanChecks(state, { rosterKey, checks }, ctx));
+  }
+
+  async reopenPlan(rosterKey: string): Promise<void> {
+    this.#requireGM();
+    const ctx = this.#context();
+    await this.#ports.store.apply((state) => reopenPlan(state, { rosterKey }, ctx));
+  }
+
+  async editPlanCheck(rosterKey: string, checkId: string, statistic: string, dc: number | null): Promise<void> {
+    this.#requireGM();
+    const ctx = this.#context();
+    await this.#ports.store.apply((state) => editPlanCheck(state, { rosterKey, checkId, statistic, dc }, ctx));
+  }
+
+  #planCheck(rosterKey: string, checkId: string): PlanCheck {
+    const check = this.plan(rosterKey)?.checks[checkId];
+    if (!check) throw new DomainError("unknown-check", "That check is not on the calendar.");
+    return check;
+  }
+
+  #resources(actorUuid: string): Record<string, number> {
+    const port = this.#ports.resources;
+    const values: Record<string, number> = {};
+    for (const resource of ["hero-points", "mythic-points"]) {
+      const value = port?.value(actorUuid, resource);
+      if (typeof value === "number" && Number.isSafeInteger(value) && value >= 0) values[resource] = value;
+    }
+    return values;
+  }
+
+  /** The GM enters a check's result by hand (a physical die, a ruling). */
+  async enterPlanCheck(rosterKey: string, checkId: string, degree: Degree): Promise<void> {
+    this.#requireGM();
+    if (!isDegree(degree)) throw new DomainError("invalid-outcome", "Choose a degree of success.");
+    const check = this.#planCheck(rosterKey, checkId);
+    const ctx = this.#context();
+    await this.#ports.store.apply((state) =>
+      recordPlanCheck(
+        state,
+        { rosterKey, checkId, result: { total: null, natural: null, degree, rolledBy: "GM", method: "manual", resources: this.#resources(check.actorUuid), reroll: null } },
+        ctx,
+      ),
+    );
+  }
+
+  /** Rolls a calendar check with the system's roller on this GM's client; the card is public. */
+  async rollPlanCheck(rosterKey: string, checkId: string, label: string): Promise<void> {
+    this.#requireGM();
+    const check = this.#planCheck(rosterKey, checkId);
+    if (check.result) return;
+    if (check.dc === null) throw new DomainError("invalid-dc", "Set the DC first.");
+    const task = this.plan(rosterKey)?.rows[check.actorUuid]?.tasks[check.taskId];
+    const slug = task?.activityId.split(".")[1];
+    const result = await this.#port("checks").roll({
+      actorUuid: check.actorUuid,
+      statistic: check.statistic,
+      dc: check.dc,
+      secret: false,
+      label,
+      rollOptions: [...(slug ? [`action:${slug}`] : []), requestOption(checkId)],
+    });
+    if (!isDegree(result.degree)) throw new DomainError("invalid-outcome", "The roll has no degree of success.");
+    const ctx = this.#context();
+    await this.#ports.store.apply((state) =>
+      recordPlanCheck(
+        state,
+        {
+          rosterKey,
+          checkId,
+          result: { total: result.total, natural: result.natural, degree: result.degree as Degree, rolledBy: "GM", method: "rolled", resources: this.#resources(check.actorUuid), reroll: null },
+        },
+        ctx,
+      ),
+    );
+  }
+
+  /**
+   * Looks at a chat message for the answer to a calendar check: a player's roll from the check
+   * request, or the system's reroll of a check's card (a Hero Point, say). Run by the single active
+   * GM. The same checks as for any requested roll apply (see matchCheckResult, matchReroll).
+   */
+  async notePlanRoll(reading: CheckMessageReading): Promise<boolean> {
+    const user = this.#ports.user();
+    if (!user.isGM || !user.isActiveGM || !this.#ports.store.canWrite) return false;
+    const marker = reading.options.find((o) => o.startsWith(REQUEST_OPTION_PREFIX));
+    if (!marker) return false;
+    const checkId = marker.slice(REQUEST_OPTION_PREFIX.length);
+    const plans = this.#ports.store.load().state.plans;
+    const plan = Object.values(plans).find((p) => p.status === "checks" && Object.hasOwn(p.checks, checkId));
+    const check = plan?.checks[checkId];
+    if (!plan || !check) return false;
+    const expected = { requestId: checkId, actorUuid: check.actorUuid, statistic: check.statistic, dc: check.dc, secret: false };
+    const previous = check.result;
+    // Once a check has its result, only a reroll of its card can change it; anything else is the
+    // same roll seen again (the GM's own card), not news.
+    if (previous && !reading.options.includes(REROLL_OPTION)) return false;
+    const match = previous
+      ? previous.reroll === null
+        ? matchReroll(reading, expected, (resource) => {
+            const before = previous.resources[resource];
+            const now = this.#ports.resources?.value(check.actorUuid, resource);
+            return typeof before === "number" && typeof now === "number" && now < before;
+          })
+        : null
+      : matchCheckResult(reading, expected);
+    if (!match) return false;
+    if (!match.ok) throw new DomainError("roll-refused", match.reason);
+    if (!isDegree(match.check.degree)) throw new DomainError("roll-refused", "no-degree");
+    const result: PlanCheckResult = {
+      total: match.check.total,
+      natural: match.check.natural,
+      degree: match.check.degree,
+      rolledBy: previous ? previous.rolledBy : match.rolledBy,
+      method: "rolled",
+      resources: previous ? previous.resources : this.#resources(check.actorUuid),
+      reroll: match.check.reroll ? (match.check.reroll.resource ?? "plain") : null,
+    };
+    const ctx = this.#context();
+    await this.#ports.store.apply((state) => recordPlanCheck(state, { rosterKey: plan.rosterKey, checkId, result, reroll: previous !== null }, ctx));
+    return true;
+  }
+
+  /** Works out what running the calendar would change. Changes nothing. */
+  async previewPlanRun(rosterKey: string): Promise<PlanRunPreview> {
+    this.#requireGM();
+    const plan = this.plan(rosterKey);
+    if (!plan) throw new DomainError("no-plan", "This party has no downtime calendar.");
+    if (plan.status !== "checks") throw new DomainError("plan-status", "Gather the checks first.");
+    if (Object.values(plan.checks).some((c) => c.result === null)) throw new DomainError("checks-missing", "Some checks have no result yet.");
+    const input = await this.#runnerInput(plan);
+    const result = runPlan(input);
+    return { rosterKey, planId: plan.id, days: plan.days, worldTime: input.worldTime, ...result };
+  }
+
+  /**
+   * Runs the calendar: records it, spends the days, makes the changes one step at a time and posts
+   * each character's summary to chat. Optionally moves the world clock on by the calendar's days.
+   */
+  async applyPlanRun(preview: PlanRunPreview, options: { advanceClock: boolean }): Promise<string[]> {
+    this.#requireGM();
+    if (preview.worldTime !== this.#ports.worldTime()) throw new DomainError("clock-moved", "The world clock changed since this was previewed.");
+    if (options.advanceClock) {
+      this.#port("clock");
+      assertAdvance(preview.days * SECONDS_PER_DAY);
+    }
+    const ctx = this.#context();
+    let byActor: Record<string, string[]> = {};
+    await this.#ports.store.apply((state) => {
+      const result = completePlanRun(state, { rosterKey: preview.rosterKey, planId: preview.planId, actors: preview.actors }, ctx);
+      byActor = result.operationIds;
+      return result;
+    });
+    const all = Object.values(byActor).flat();
+    for (const id of all) await this.continueOperation(id);
+    for (const actor of preview.actors) {
+      await this.#postCard(actor.actorUuid, null, this.#ports.activityLabel?.("calendar") ?? "Downtime", [...actor.lines, ...this.#stepLines(byActor[actor.actorUuid] ?? [])]);
+    }
+    if (options.advanceClock) await this.advanceClock(preview.worldTime, preview.days * SECONDS_PER_DAY);
+    return all;
+  }
+
+  /* ---------------------------------------- Calendar: players ---------------------------------------- */
+
+  /**
+   * A player proposes their own character's days. Written onto the actor (ownership enforced by
+   * the server); the GM accepts or rejects it. Task inputs are raw form values, validated by the
+   * GM's client on acceptance.
+   */
+  async proposePlan(rosterKey: string, actorUuid: string, days: readonly (string | null)[], tasks: Record<string, { activityId: string; values: Record<string, unknown> }>): Promise<void> {
+    const user = this.#ports.user();
+    if (!this.#ports.userOwnsActor(user.id, actorUuid)) throw new DomainError("not-permitted", "You do not own that actor.");
+    const plan = this.plan(rosterKey);
+    if (!plan || plan.status !== "planning") throw new DomainError("plan-status", "The calendar is not open for planning.");
+    if (!plan.rows[actorUuid]) throw new DomainError("not-a-member", "That character is not on this calendar.");
+    const payload: CalendarProposal = {
+      schema: CALENDAR_PROPOSAL_SCHEMA,
+      id: this.#ports.newId(),
+      planId: plan.id,
+      days: [...days],
+      tasks: structuredClone(tasks),
+      createdWorldTime: this.#ports.worldTime(),
+    };
+    const port = this.#port("calendarProposals");
+    await port.write(actorUuid, payload);
+  }
+
+  async withdrawPlanProposal(actorUuid: string): Promise<void> {
+    const user = this.#ports.user();
+    if (!user.isGM && !this.#ports.userOwnsActor(user.id, actorUuid)) throw new DomainError("not-permitted", "You do not own that actor.");
+    await this.#port("calendarProposals").clear(actorUuid);
+  }
+
+  /** Pending calendar proposals for a roster's members, parsed (or with the reason they cannot be used). */
+  planProposals(rosterKey: string): CalendarProposalView[] {
+    const plan = this.plan(rosterKey);
+    const port = this.#ports.calendarProposals;
+    if (!plan || !port) return [];
+    return port.read(Object.keys(plan.rows)).map((p) => {
+      const parsed = parseCalendarProposal(p.raw, plan, new Set(this.calendarActivities()));
+      return { actorUuid: p.actorUuid, attestedUserId: p.attestedUserId, ...parsed };
+    });
+  }
+
+  /** Accepts a player's proposed days for their character. Requirement problems need a reason. */
+  async acceptPlanProposal(rosterKey: string, actorUuid: string, overrideReason?: string): Promise<void> {
+    this.#requireGM();
+    const proposal = this.planProposals(rosterKey).find((p) => p.actorUuid === actorUuid);
+    if (!proposal) throw new DomainError("missing-proposal", "That proposal is no longer pending.");
+    if (!proposal.ok) throw new DomainError("invalid-proposal", proposal.problem);
+    const userId = proposal.attestedUserId && this.#ports.userOwnsActor(proposal.attestedUserId, actorUuid) ? proposal.attestedUserId : null;
+    const newTasks: Record<string, { activityId: string; inputs: Record<string, unknown>; targetUuids: string[]; overrideReason: string | null }> = {};
+    const problems: string[] = [];
+    for (const [key, task] of Object.entries(proposal.proposal.tasks)) {
+      const parsed = this.parseInputs(task.activityId, actorUuid, task.values);
+      if (parsed.problems.length > 0) throw new DomainError("invalid-inputs", parsed.problems.join(" "));
+      const check = await this.eligibility(task.activityId, actorUuid, parsed.targetUuids, parsed.inputs);
+      problems.push(...check.problems);
+      newTasks[key] = { activityId: task.activityId, inputs: parsed.inputs, targetUuids: parsed.targetUuids, overrideReason: overrideReason?.trim() || null };
+    }
+    if (problems.length > 0 && !overrideReason?.trim()) throw new DomainError("not-eligible", problems.join("; "));
+    const ctx = this.#context();
+    await this.#ports.store.apply((state) =>
+      replacePlanRow(state, { rosterKey, actorUuid, newTasks, days: proposal.proposal.days, allowed: new Set(this.calendarActivities()), originUserId: userId }, ctx),
+    );
+    await this.#port("calendarProposals").clear(actorUuid);
+  }
+
+  async rejectPlanProposal(rosterKey: string, actorUuid: string): Promise<void> {
+    this.#requireGM();
+    void rosterKey;
+    await this.#port("calendarProposals").clear(actorUuid);
+  }
+
+  /* ---------------------------------------- Chat cards ---------------------------------------- */
+
+  /** What each step of some operations came to, for a chat card. */
+  #stepLines(operationIds: readonly string[]): string[] {
+    const operations = this.#ports.store.load().state.operations;
+    return operationIds.flatMap((id) =>
+      (operations[id]?.steps ?? []).map((step) => {
+        if (step.status === "done") return `✓ ${step.label}`;
+        if (step.status === "skipped") return `Skipped: ${step.label}`;
+        if (step.kind === "manual") return `GM to do: ${step.label}`;
+        if (step.status === "pending") return `Waiting: ${step.label}`;
+        return `Not done yet, the GM is checking: ${step.label}`;
+      }),
+    );
+  }
+
+  /** Posts a result card to the character's owners and the GMs. Never fails the change it reports. */
+  async #postCard(actorUuid: string, activityId: string | null, title: string, lines: readonly string[]): Promise<void> {
+    try {
+      await this.#ports.cards?.post({ actorUuid, activityId, title, lines: lines.filter(Boolean) });
+    } catch (error) {
+      this.#ports.logError?.("Could not post the result to chat.", error);
+    }
   }
 
   /* ---------------------------------------- GM: rosters ---------------------------------------- */

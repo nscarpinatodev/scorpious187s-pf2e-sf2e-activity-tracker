@@ -24,6 +24,7 @@ import { buildManagerView, visibleHistory, type ManagerView, type ViewInput } fr
 import type { PlannerAction } from "../../rules/planners.ts";
 import type { ReconcileAction } from "../../domain/resolution.ts";
 import { isOccupying } from "../../domain/transitions.ts";
+import { CalendarApp } from "../calendar/calendar-app.ts";
 
 const { ApplicationV2, HandlebarsApplicationMixin, DialogV2 } = foundry.applications.api;
 
@@ -83,6 +84,7 @@ export class ManagerApp extends HandlebarsApplicationMixin(ApplicationV2) {
       importTemplates: ManagerApp.#onImportTemplates,
       exportTemplates: ManagerApp.#onExportTemplates,
       addExampleTemplates: ManagerApp.#onAddExampleTemplates,
+      openCalendar: ManagerApp.#onOpenCalendar,
     },
   };
 
@@ -617,6 +619,10 @@ export class ManagerApp extends HandlebarsApplicationMixin(ApplicationV2) {
       const count = await this.#controller.addExampleTemplates();
       ui.notifications.info(localize("PF2EAM.Template.examplesAdded", { count }));
     });
+  }
+
+  static #onOpenCalendar(this: ManagerApp): void {
+    void CalendarApp.open(this.#controller, { rosterKey: this.#view?.selectedRosterKey ?? undefined });
   }
 
   static #onContinueOperation(this: ManagerApp, _event: PointerEvent, target: HTMLElement): Promise<void> {

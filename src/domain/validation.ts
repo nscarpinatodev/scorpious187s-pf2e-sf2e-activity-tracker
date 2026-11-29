@@ -1,5 +1,6 @@
 import { LIMITS, PROPOSAL_SCHEMA_VERSION } from "../constants.ts";
 import { parseProjectRecords, parseProjectTemplates } from "./project-state.ts";
+import { parsePlans } from "./plans.ts";
 import type {
   Assignment,
   AssignmentStatus,
@@ -383,6 +384,7 @@ export function parseWorldState(raw: unknown, expectedSchemaVersion: number): Wo
   // Project fields were added during schema 2 development; a value without them has none.
   const projectTemplates = parseProjectTemplates(raw.projectTemplates ?? {});
   const projects = parseProjectRecords(raw.projects ?? {});
+  const plans = parsePlans(raw.plans);
 
   return {
     schemaVersion: expectedSchemaVersion,
@@ -396,6 +398,7 @@ export function parseWorldState(raw: unknown, expectedSchemaVersion: number): Wo
     lastWorldTime: raw.lastWorldTime,
     projectTemplates,
     projects,
+    plans,
   };
 }
 

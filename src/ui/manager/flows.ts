@@ -241,6 +241,9 @@ export async function resolveFlow(controller: ActivityController, ctx: ResolveCo
       secret: suggestion.secret,
       needsEarlyReason,
       requestLabel: !noCheck && ordered.length > 0 && rollers.length > 0 ? localize("PF2EAM.Request.option", { names: rollers.map((r) => r.name).join(", ") }) : "",
+      // A downtime check the player can see anyway goes to the player by default.
+      defaultRequest: !noCheck && ordered.length > 0 && rollers.length > 0 && definition.mode === "downtime" && !suggestion.secret,
+      secretAllowed: suggestion.secretAllowed !== false,
     });
     const values = await formDialog(localize("PF2EAM.Resolve.title", { activity: activityLabel }), content, localize("PF2EAM.Resolve.next"));
     if (!values) return;
@@ -718,4 +721,121 @@ async function requestPlayerRoll(input: {
   }
   const answer = await wait.result;
   return answer ? { ...answer, requestId } : null;
+}
+
+/* ---------------------------------------- Downtime calendar ---------------------------------------- */
+
+/**
+ * Asks for a calendar task's details with the activity's own form (task level, the item to craft,
+ * the patient...). Returns the raw form values, {} when the activity needs none, or null when
+ * cancelled.
+ */
+export async function askTaskValues(
+  controller: ActivityController,
+  input: { activityId: string; actorUuid: string; actorName: string; members: { uuid: string; name: string }[] },
+): Promise<FormValues | null> {
+  const definition = controller.registry.get(input.activityId);
+  if (!definition) throw new DomainError("unknown-activity");
+  const fields = controller.planners.for(input.activityId).fields ?? [];
+  if (fields.length === 0) return {};
+  const ctx: AssignContext = { rosterKey: "", actorUuid: input.actorUuid, actorName: input.actorName, activityId: input.activityId, bases: {}, members: input.members };
+  const activityLabel = localize(definition.labelKey);
+  const content = await render(TEMPLATES.assignDialog, { actorName: input.actorName, activityLabel, fields: fields.map((f) => fieldView(f, ctx)) });
+  return formDialog(localize("PF2EAM.Calendar.taskTitle", { activity: activityLabel }), content, localize("PF2EAM.Calendar.addTask"));
+}
+
+/** GM: adds a task to a character's calendar on some days, asking for a reason if a requirement is not met. */
+export async function calendarTaskFlow(
+  controller: ActivityController,
+  input: { rosterKey: string; activityId: string; actorUuid: string; actorName: string; members: { uuid: string; name: string }[]; days: number[] },
+): Promise<void> {
+  const values = await askTaskValues(controller, input);
+  if (!values) return;
+  const parsed = controller.parseInputs(input.activityId, input.actorUuid, values);
+  if (parsed.problems.length > 0) throw new DomainError("invalid-inputs", parsed.problems.join(" "));
+  const eligibility = await controller.eligibility(input.activityId, input.actorUuid, parsed.targetUuids, parsed.inputs);
+  let overrideReason = "";
+  if (eligibility.problems.length > 0) {
+    overrideReason = (await askReason(eligibility.problems)) ?? "";
+    if (!overrideReason) return;
+  }
+  await controller.addPlanTask(input.rosterKey, input.actorUuid, input.activityId, { inputs: parsed.inputs, targetUuids: parsed.targetUuids, overrideReason, days: input.days });
+}
+
+/** Shows requirement problems and asks for a logged reason to go ahead anyway. Null when declined. */
+async function askReason(problems: readonly string[]): Promise<string | null> {
+  const content = `<div class="pf2e-activity-manager pf2eam-dialog"><p>${esc(localize("PF2EAM.Assign.problems"))}</p><ul>${problems
+    .map((p) => `<li>${esc(problemText(p))}</li>`)
+    .join("")}</ul><label><span>${esc(localize("PF2EAM.Assign.reason"))}</span><input type="text" name="overrideReason" maxlength="280"></label></div>`;
+  const result = await formDialog(localize("PF2EAM.Assign.problemsTitle"), content, localize("PF2EAM.Assign.overrideConfirm"));
+  const reason = typeof result?.overrideReason === "string" ? result.overrideReason.trim() : "";
+  return reason || null;
+}
+
+/** GM: accepts a player's proposed days, asking for a reason when a requirement is not met. */
+export async function acceptCalendarProposalFlow(controller: ActivityController, rosterKey: string, actorUuid: string): Promise<void> {
+  try {
+    await controller.acceptPlanProposal(rosterKey, actorUuid);
+  } catch (error) {
+    if (!(error instanceof DomainError) || error.code !== "not-eligible") throw error;
+    const reason = await askReason(error.message.split("; "));
+    if (!reason) return;
+    await controller.acceptPlanProposal(rosterKey, actorUuid, reason);
+  }
+}
+
+/** GM: starts a calendar, asking how many days of downtime the party has. */
+export async function createCalendarFlow(controller: ActivityController, rosterKey: string): Promise<void> {
+  const values = await formDialog(
+    localize("PF2EAM.Calendar.create"),
+    `<div class="pf2e-activity-manager pf2eam-dialog"><p class="pf2eam-hint">${esc(localize("PF2EAM.Calendar.createHint"))}</p><label><span>${esc(
+      localize("PF2EAM.Field.days"),
+    )}</span><input type="number" name="days" min="1" max="365" step="1" value="7" required autofocus></label></div>`,
+    localize("PF2EAM.Calendar.create"),
+  );
+  if (!values) return;
+  const days = Number(values.days);
+  if (!Number.isSafeInteger(days) || days < 1 || days > 365) throw new DomainError("invalid-days");
+  await controller.createPlan(rosterKey, days);
+}
+
+/** Posts a calendar check to the character's players with the system's own check request. */
+export async function requestCalendarCheck(controller: ActivityController, rosterKey: string, checkId: string): Promise<boolean> {
+  const plan = controller.plan(rosterKey);
+  const check = plan?.checks[checkId];
+  if (!plan || !check || check.result) return false;
+  if (check.dc === null) throw new DomainError("invalid-dc");
+  if (rollersFor(check.actorUuid).length === 0) return false;
+  const task = plan.rows[check.actorUuid]?.tasks[check.taskId];
+  const definition = task ? controller.registry.get(task.activityId) : undefined;
+  await postCheckRequest({
+    actorUuid: check.actorUuid,
+    statistic: check.statistic,
+    dc: check.dc,
+    secret: false,
+    actionSlug: definition ? systemActionSlug(definition.id) : null,
+    label: definition ? localize(definition.labelKey) : localize("PF2EAM.Calendar.title"),
+    requestId: checkId,
+  });
+  return true;
+}
+
+/** GM: shows what running the calendar would change, then runs it. */
+export async function runCalendarFlow(controller: ActivityController, rosterKey: string, names: Map<string, string>): Promise<void> {
+  const preview = await controller.previewPlanRun(rosterKey);
+  const sections = preview.actors
+    .map((actor) => {
+      const steps = actor.steps.map((s) => `<li>${esc(s.label)}${s.kind === "manual" ? ` <span class="pf2eam-tag pf2eam-tag--muted">${esc(localize("PF2EAM.Preview.manualStep"))}</span>` : ""}</li>`).join("");
+      const decisions = (preview.gmDecisions[actor.actorUuid] ?? []).map((d) => `<li>${esc(d)}</li>`).join("");
+      return `<section class="pf2eam-run-actor"><h4>${esc(names.get(actor.actorUuid) ?? actor.actorUuid)}</h4><ul>${actor.lines.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>${
+        steps ? `<p><strong>${esc(localize("PF2EAM.Preview.changes"))}</strong></p><ol class="pf2eam-steps">${steps}</ol>` : ""
+      }${decisions ? `<p><strong>${esc(localize("PF2EAM.Preview.decisions"))}</strong></p><ul>${decisions}</ul>` : ""}</section>`;
+    })
+    .join("");
+  const content = `<div class="pf2e-activity-manager pf2eam-dialog">${sections}<label class="pf2eam-radio"><input type="checkbox" name="advanceClock"> ${esc(
+    localize("PF2EAM.Calendar.advanceClock", { days: preview.days }),
+  )}</label></div>`;
+  const values = await formDialog(localize("PF2EAM.Calendar.runTitle", { days: preview.days }), content, localize("PF2EAM.Calendar.run"));
+  if (!values) return;
+  await controller.applyPlanRun(preview, { advanceClock: values.advanceClock === true });
 }

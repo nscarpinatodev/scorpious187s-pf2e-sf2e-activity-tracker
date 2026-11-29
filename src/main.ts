@@ -1,4 +1,15 @@
-import { AttestationTracker, clearProposal, readProposals, userOwnsActor, writeProposal } from "./adapters/authority.ts";
+import {
+  AttestationTracker,
+  clearCalendarProposal,
+  clearProposal,
+  readCalendarProposals,
+  readProposals,
+  userOwnsActor,
+  writeCalendarProposal,
+  writeProposal,
+} from "./adapters/authority.ts";
+import { postResultCard } from "./adapters/cards.ts";
+import { CalendarApp } from "./ui/calendar/calendar-app.ts";
 import { evaluateEnvironment, localize, log, logError, newId, notify, readEnvironment } from "./adapters/foundry.ts";
 import { snapshotRosters } from "./adapters/pf2e.ts";
 import { PrivateNotesStore, WorldStateStore } from "./adapters/storage.ts";
@@ -7,7 +18,7 @@ import { executor } from "./adapters/executors.ts";
 import { checks, clock, dice, readings } from "./adapters/runtime.ts";
 import { registerSecretQueries, SecretStore } from "./adapters/secret-store.ts";
 import { detectCompanions } from "./adapters/companions.ts";
-import { resourceValue, spendResource } from "./adapters/check-requests.ts";
+import { readCheckMessage, resourceValue, spendResource } from "./adapters/check-requests.ts";
 import { PlannerRegistry } from "./rules/planners.ts";
 import { EXPLORATION_PLANNERS } from "./rules/exploration.ts";
 import { DOWNTIME_PLANNERS } from "./rules/downtime-planners.ts";
@@ -91,6 +102,14 @@ Hooks.once("init", () => {
     executor,
     secrets,
     companions: detectCompanions,
+    cards: { post: postResultCard },
+    activityLabel: (activityId) => (activityId === "calendar" ? localize("PF2EAM.Calendar.title") : localize(registry.get(activityId)?.labelKey ?? activityId)),
+    logError,
+    calendarProposals: {
+      read: (actorUuids) => readCalendarProposals(actorUuids, attestations),
+      write: writeCalendarProposal,
+      clear: clearCalendarProposal,
+    },
   });
 
   const created = createApi({
@@ -137,8 +156,17 @@ Hooks.once("ready", () => {
 
   onChange = foundry.utils.debounce(() => {
     ManagerApp.refresh();
+    CalendarApp.refresh();
     emitStatus();
   }, 100);
+
+  // Rolls answering a calendar check (from a player's check request, or a reroll of its card) are
+  // recorded by the single active GM.
+  Hooks.on("createChatMessage", (message: unknown) => {
+    const reading = readCheckMessage(message);
+    if (!reading) return;
+    active.notePlanRoll(reading).catch((error: unknown) => logError("Ignored a roll for a calendar check.", error));
+  });
 
   Hooks.on("updateActor", (actor: FoundryActor, changed: unknown, _options: unknown, userId: string) => {
     // `userId` is stamped by the server from the writer's session; see adapters/authority.ts.

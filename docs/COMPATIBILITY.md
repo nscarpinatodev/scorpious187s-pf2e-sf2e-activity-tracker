@@ -58,6 +58,20 @@ predicates see a reroll), then spends the Hero Point with `actor.updateResource`
 system's reroll does after rolling. Runtime-tested for all three paths in pf2e 8.7.2
 (docs/MANUAL-QA.md, Run 5).
 
+## Downtime calendar and result cards
+
+Calendar checks use the same system check request as player-rolled checks, with the calendar
+check's ID as the marker. The single active GM's client records the answer from the
+`createChatMessage` hook, after the same checks (actor, roller's ownership, statistic, DC, total)
+and the same reroll rule (once, and a claimed Hero Point or Mythic Point must really have been
+spent). Proposed days from players are written onto an actor they own (flag
+`proposal-calendar`); the server enforces ownership and the GM's client validates every field.
+Calendars are stored in world state schema 3; a module version that only knows schema 2 sees the
+state as newer and leaves it read-only rather than drop the calendars.
+
+Result cards are core chat messages whispered to the GMs and the character's owners, with escaped
+text only.
+
 ## Working with other modules
 
 Where a maintained module already does part of an activity better, this module leaves that part to

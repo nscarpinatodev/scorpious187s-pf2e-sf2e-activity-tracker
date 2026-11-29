@@ -184,6 +184,31 @@ Run the whole checklist in an SF2e 1.7.2 world and record it separately, plus:
 | 2026-11-28 | Claude (GM and QA Player 2 at once) | 14.371 | PF2e 8.7.2 | working tree after 0.1.0 | Others active | Run 4: player-rolled checks | Pass |
 | 2026-11-28 | Claude (GM and QA Player 2 at once) | 14.371 | PF2e 8.7.2 | working tree after 0.1.0 | Others active | Run 5: rerolls | Pass |
 | 2026-11-28 | Claude (GM) | 14.371 | PF2e 8.7.2 | working tree after 0.1.0 | Others active | Run 6: Earn Income fixes | Pass |
+| 2026-11-28 | Claude (GM and QA Player 2 at once) | 14.371 | PF2e 8.7.2 | working tree after 0.1.0 | Others active | Run 7: downtime calendar, automatic income and delivery, result cards | Pass after fixes |
+
+## Run 7 — 2026-11-28, downtime calendar, automatic income and delivery, result cards
+
+GM client and QA Player 2 (owner of "QA C2") in separate browsers.
+
+| Check | Result |
+|---|---|
+| Upgrade | Pass. Stored schema 2 was read and upgraded to 3 on the first calendar change |
+| Plan downtime (7 days) | Pass. Each member got a row of 7 days and 7 granted days |
+| GM fills days | Pass. QA Healer: New: Earn Income (task level dialog) on day 1, the same task on day 2, New: Long-Term Rest on days 3–4, New: Craft (10 torches, formula) on day 5, the Craft task on days 6–7. The task list showed each task and its days |
+| Player plan | Pass. QA Player 2 opened the calendar, could edit only QA C2, used Fill all days with New: Earn Income, and sent it. The GM saw "Proposed by QA Player 2" and accepted; the task level was parsed (1), the flag was cleared, and the history recorded QA Player 2 as the proposer |
+| Get checks | Pass after a fix: QA C2 has no trained skill, so no skill was suggested and the step failed with "Choose a skill"; it now starts from one of the character's skills. Three checks were listed (QA C2 Earn Income, QA Healer Earn Income, QA Healer Craft); none for resting |
+| Push to the player | Pass. Ask the players to roll posted `@Check[acrobatics|dc:15|traits:action:earn-income|options:pf2eam:request:<check>|roller:self]` as QA C2, whispered to the GM and QA Player 2. The player's roll (6, failure) was recorded on the GM's calendar by itself, credited to QA Player 2 |
+| GM rolls and Hero Point reroll | Pass. QA Healer's checks were rolled with the system (6 failure; Craft 11 failure). The Craft card was rerolled with a Hero Point from its chat menu: 14, success, Hero Points 1 → 0, marked as rerolled |
+| Run (7 days) | Pass with a finding. The preview listed QA C2 "Not trained in that skill" (a GM call), QA Healer: 2 days of income (4 cp), 2 days of rest, Craft started, succeeded and finished (10 torches), yeet 7 free days. Cards were posted to each character's owners and the GMs. Finding: QA Healer is at 0 HP, so the first rest step failed ("patient-dying", by design) and, because all of a character's changes were one strict sequence, held back the income and the torches. After Skip on both rest steps the rest applied: materials paid, 10 torches added, 4 cp added |
+| Fix: one operation per task | Pass. A 2-day calendar (Earn Income, then rest) for QA Healer: the income was added (+2 sp) while the rest step failed and waits under Changes that need you; the card showed "✓ Add 2 sp…" and "Not done yet, the GM is checking: Restore 2 Hit Points" |
+| Work days pays at once | Pass. yeet's running job (1 gp 4 sp owed): Grant 1 day, Work 1 day → 1 gp 6 sp added to the sheet, and a card "Earned 1 gp 6 sp (8 days worked at 2 sp a day), added to the character's coins" whispered to the GM and yeet's player |
+
+Not run at runtime: Subsist and Treat Disease days, Retraining across calendars, Learn a Spell on the
+calendar, Craft carried to a second calendar (unit-tested), a player Hero Point reroll of a calendar
+check, Cancel calendar.
+
+Left in the test world: QA Healer's last rest step waits under Changes that need you (QA Healer is at
+0 HP); the last calendar is finished.
 
 ## Run 6 — 2026-11-28, Earn Income fixes
 

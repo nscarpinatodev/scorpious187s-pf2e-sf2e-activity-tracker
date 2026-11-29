@@ -47,10 +47,10 @@ export function newCheckMarker(): string {
 const newRequestId = newCheckMarker;
 
 /** Posts the request, spoken by the character and whispered to its owners and the GMs. */
-export async function postCheckRequest(input: Omit<CheckRequestSpec, "requestId"> & { actorUuid: string; label: string }): Promise<string> {
+export async function postCheckRequest(input: Omit<CheckRequestSpec, "requestId"> & { actorUuid: string; label: string; requestId?: string }): Promise<string> {
   const actor = actorOf(input.actorUuid);
   if (!actor) throw new Error("missing-actor");
-  const requestId = newRequestId();
+  const requestId = input.requestId ?? newRequestId();
   const text = checkRequestText({ requestId, statistic: input.statistic, dc: input.dc, secret: input.secret, actionSlug: input.actionSlug });
   const recipients = (game.users.filter(() => true) as unknown as UserLike[]).filter((u) => u.isGM || actor.testUserPermission(u, "OWNER")).map((u) => u.id);
   const ChatMessage = getDocumentClass("ChatMessage") as unknown as ChatMessageClass;
@@ -83,6 +83,14 @@ function read(message: MessageLike, actorUuid: string): CheckMessageReading {
     degree: roll?.degreeOfSuccess,
     isCheckRoll: roll?.constructor?.name === "CheckRoll",
   };
+}
+
+/** What a chat message says about a check, judged against the actor it speaks for. */
+export function readCheckMessage(message: unknown): CheckMessageReading | null {
+  const m = message as MessageLike;
+  const actorUuid = m?.actor?.uuid;
+  if (typeof actorUuid !== "string") return null;
+  return read(m, actorUuid);
 }
 
 export interface CheckWait {

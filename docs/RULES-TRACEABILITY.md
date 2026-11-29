@@ -205,6 +205,20 @@ Keep rules match the system's: a Hero Point or Mythic Point keeps the new roll; 
 "keep lower" compare totals, and a tie keeps the new roll. A reroll that claims a Hero Point or
 Mythic Point is accepted only if the character's count went down.
 
+## Downtime calendar (PF2e, `src/rules/plan-runner.ts`, `src/domain/plans.ts`)
+
+The calendar adds no rule of its own: it runs each planned day with the activity's own rules module,
+in day order, and records one check per job (Earn Income, Craft) or per day (Subsist, Treat
+Disease), as those activities do when assigned on their own.
+
+| Point | How it is handled |
+|---|---|
+| Earn Income over several days | One check sets the rate; each planned day earns it (Player Core, Earn Income). Separate stretches of the same task are the same job |
+| Craft across calendars | Setup days, the check after them, extra days and payment follow the Craft rules above; unfinished work carries to the next calendar. A failure ends the attempt (Remaster: start over) |
+| Check before the day it belongs to | Checks are gathered before the days run, at the GM's choice ("checks first"). The result is applied on the day the rules call for it (a Craft check at the end of setup) |
+| Days granted | Planning N days grants N days to each member; running the calendar spends them, free days included |
+| Not on the calendar | Create Forgery (always secret) and custom projects (house rule, checks per cadence) |
+
 ## Custom projects (`pf2eam.custom-project`)
 
 **House rule.** Not rules as written; no Paizo book defines these projects.

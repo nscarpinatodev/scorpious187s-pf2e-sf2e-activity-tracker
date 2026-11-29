@@ -3,6 +3,7 @@
  */
 import type { ProjectRecord } from "./project-state.ts";
 import type { ProjectTemplate } from "./projects.ts";
+import type { DowntimePlan } from "./plans.ts";
 
 export const ACTIVITY_MODES = ["exploration", "downtime"] as const;
 export type ActivityMode = (typeof ACTIVITY_MODES)[number];
@@ -330,6 +331,9 @@ export const HISTORY_KINDS = [
   "project-cancelled",
   "project-progress",
   "project-completed",
+  "plan-created",
+  "plan-cancelled",
+  "plan-run",
 ] as const;
 export type HistoryKind = (typeof HISTORY_KINDS)[number];
 
@@ -381,6 +385,8 @@ export interface WorldState {
   projectTemplates: Record<string, ProjectTemplate>;
   /** Public custom projects, keyed by project ID, each with the template it was started from. */
   projects: Record<string, ProjectRecord>;
+  /** Downtime calendars, keyed by roster key. Public. */
+  plans: Record<string, DowntimePlan>;
 }
 
 /** What a player writes onto an actor they own. Untrusted until validated. */

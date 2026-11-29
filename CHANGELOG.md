@@ -4,6 +4,18 @@ All notable changes to this module.
 
 ## Unreleased
 
+- **Downtime calendar:** plan several days of downtime per character, one activity per day (Earn
+  Income, Craft, Long-Term Rest, Subsist, Treat Disease, Retraining, Learn a Spell), with Fill all
+  days. Planning the days grants them. Every check the days need is gathered first (players roll
+  their own from the system's check request); then all the days run at once after a preview. Each
+  task's changes apply on their own. Unfinished Craft and Retraining carry over to the next calendar.
+- **Players plan their own days** on the calendar and send them to the GM, who accepts or rejects.
+- **Income goes onto the sheet automatically** as Earn Income days are worked; no Pay out step.
+- **Crafted items go into the inventory automatically** once nothing is left to pay.
+- **Result cards:** every downtime result and calendar run is posted in chat to the GMs and the
+  character's players.
+- **Earn Income checks go to the player** by default when one is connected, and are never secret.
+- World state schema 3 (calendars). Older module versions leave it read-only.
 - **Earn Income fixes:** downtime days worked before the job's check now earn at the rate the check
   sets (they were dropped, so a job could finish with 0 cp). **Resolve** on a running job no longer
   asks for a roll it then ignored; it finishes the job and its preview shows the days worked, the

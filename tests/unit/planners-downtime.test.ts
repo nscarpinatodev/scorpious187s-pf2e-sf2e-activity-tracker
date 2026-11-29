@@ -208,7 +208,7 @@ describe("Earn Income", () => {
   });
 
   it("suggests the task level's DC and the character's trained skills, public", () => {
-    expect(earnIncome.suggest!(earnInput())).toEqual({ statistics: ["crafting"], dc: 20, dcNote: "Task level 5", secret: false });
+    expect(earnIncome.suggest!(earnInput())).toEqual({ statistics: ["crafting"], dc: 20, dcNote: "Task level 5", secret: false, secretAllowed: false });
     // Crafting, Performance and Lores first, best rank first; untrained skills are not offered.
     const skilled = actor({ skills: { athletics: { rank: 3, label: "Athletics" }, "sailing-lore": { rank: 1, label: "Sailing Lore" }, stealth: { rank: 0, label: "Stealth" } } });
     expect(earnIncome.suggest!(earnInput({ actor: skilled })).statistics).toEqual(["sailing-lore", "athletics"]);
@@ -302,7 +302,7 @@ describe("Earn Income", () => {
         params: { copper: 200, reason: "earn-income" },
       },
     ]);
-    expect(first.outcome.summary).toBe("Paid 2 gp.");
+    expect(first.outcome.summary).toBe("Pay 2 gp of income earned so far.");
     expect(first.keepOpen).toBe(true);
     expect(first.job).toMatchObject({ accruedCopper: 300, paidCopper: 300 });
     // Paying again from the recorded job pays nothing.
@@ -506,35 +506,37 @@ describe("Craft", () => {
     expect(craft.accrue!(assignment({ job: {} }), 3)).toBeUndefined();
   });
 
-  it("pays the remaining cost in one step and then delivers the item once", () => {
-    const paid = craft.planAction!(craftInput({ job: checkedJob() }), "pay-remainder");
+  it("pays the remaining cost and hands over the item in the same change, payment first", () => {
+    const paid = craft.planAction!(craftInput({ job: checkedJob(), worldTime: 123_456 }), "pay-remainder");
     expectInvariants(paid);
     expect(paid.steps).toEqual([
       { id: "craft-remainder", kind: "remove-coins", targetUuid: KYRA, label: "Remove 10 gp from the crafter to finish the item now.", params: { copper: 1000, reason: "craft-remainder" } },
-    ]);
-    expect(paid.keepOpen).toBe(true);
-    expect(paid.job).toMatchObject({ stage: "ready-to-deliver", remainderPaidCopper: 1000 });
-    expect(craft.actions!(craftInput({ job: paid.job! }))).toEqual([{ id: "deliver", labelKey: "PF2EAM.Action.craftDeliver", needsCheck: false }]);
-
-    const delivered = craft.planAction!(craftInput({ job: paid.job!, worldTime: 123_456 }), "deliver");
-    expectInvariants(delivered);
-    expect(delivered.steps).toEqual([
       { id: "craft-deliver", kind: "create-item", targetUuid: KYRA, label: "Give the crafter the finished item (quantity 2).", params: { itemUuid: CRAFT_ITEM, quantity: 2 } },
     ]);
-    expect(delivered.keepOpen).toBe(false);
-    expect(delivered.job).toMatchObject({ stage: "delivered", deliveredAt: 123_456 });
-    expect(craft.actions!(craftInput({ job: delivered.job! }))).toEqual([]);
+    expect(paid.keepOpen).toBe(false);
+    expect(paid.job).toMatchObject({ stage: "delivered", remainderPaidCopper: 1000, deliveredAt: 123_456 });
+    expect(craft.actions!(craftInput({ job: paid.job! }))).toEqual([]);
   });
 
-  it("delivers without paying when extra days covered the cost", () => {
+  it("hands over the item at once when the check leaves nothing to pay", () => {
+    const base = started() as { materialsCopper: number };
+    const cheap = { ...base, totalPriceCopper: base.materialsCopper, remainingCopper: 0 };
+    const checked = craft.planAction!(craftInput({ job: cheap, degree: 2, worldTime: 50 }), "check");
+    expect(checked.steps.map((s) => s.kind)).toEqual(["create-item"]);
+    expect(checked.keepOpen).toBe(false);
+    expect(checked.job).toMatchObject({ stage: "delivered", deliveredAt: 50 });
+  });
+
+  it("settles extra days that cover the cost by handing over the item", () => {
     const done = craft.accrue!(assignment({ job: checkedJob() }), 30)!;
-    expect(craft.actions!(craftInput({ job: done }))).toEqual([{ id: "deliver", labelKey: "PF2EAM.Action.craftDeliver", needsCheck: false }]);
-    expect(craft.planAction!(craftInput({ job: done }), "deliver").steps.map((s) => s.kind)).toEqual(["create-item"]);
+    const settled = craft.settle!(craftInput({ job: done, worldTime: 77 }));
+    expect(settled).toMatchObject({ closes: true, job: { stage: "delivered", deliveredAt: 77 } });
+    expect(settled!.steps.map((s) => s.kind)).toEqual(["create-item"]);
+    expect(craft.settle!(craftInput({ job: checkedJob() }))).toBeNull();
   });
 
   it("refuses (throws) rather than delivering twice or paying out of stage", () => {
-    const paid = craft.planAction!(craftInput({ job: checkedJob() }), "pay-remainder").job!;
-    const delivered = craft.planAction!(craftInput({ job: paid }), "deliver").job!;
+    const delivered = craft.planAction!(craftInput({ job: checkedJob() }), "pay-remainder").job!;
     expect(() => craft.planAction!(craftInput({ job: delivered }), "deliver")).toThrow(DomainError);
     expect(() => craft.planAction!(craftInput({ job: started() }), "pay-remainder")).toThrow(DomainError);
     expect(() => craft.planAction!(craftInput({ job: checkedJob() }), "check")).toThrow(DomainError);

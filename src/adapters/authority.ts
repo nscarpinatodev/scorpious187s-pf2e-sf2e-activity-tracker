@@ -1,4 +1,5 @@
-import { MODULE_ID, PROPOSAL_FLAG_KEYS } from "../constants.ts";
+import { CALENDAR_PROPOSAL_FLAG, MODULE_ID, PROPOSAL_FLAG_KEYS } from "../constants.ts";
+import type { CalendarProposal } from "../domain/plan-proposals.ts";
 import type { ActivityMode, ProposalPayload } from "../domain/types.ts";
 import { ACTIVITY_MODES, DomainError } from "../domain/types.ts";
 import type { SlotProposal } from "../ui/manager/view-model.ts";
@@ -39,7 +40,7 @@ function readSlot(actor: FoundryActor, mode: ActivityMode): unknown {
 export class AttestationTracker {
   readonly #seen = new Map<string, { userId: string; proposalId: unknown }>();
 
-  static #key(actorUuid: string, mode: ActivityMode): string {
+  static #key(actorUuid: string, mode: ActivityMode | "calendar"): string {
     return `${actorUuid}|${mode}`;
   }
 
@@ -57,10 +58,16 @@ export class AttestationTracker {
       if (isRecord(raw)) this.#seen.set(key, { userId, proposalId: raw.id });
       else this.#seen.delete(key);
     }
+    if (Object.hasOwn(scope, CALENDAR_PROPOSAL_FLAG) || Object.hasOwn(scope, `-=${CALENDAR_PROPOSAL_FLAG}`)) {
+      const key = AttestationTracker.#key(actor.uuid, "calendar");
+      const raw = actor.flags[MODULE_ID]?.[CALENDAR_PROPOSAL_FLAG];
+      if (isRecord(raw)) this.#seen.set(key, { userId, proposalId: raw.id });
+      else this.#seen.delete(key);
+    }
   }
 
   /** The attested author of the proposal currently in the slot, or null if this client did not see it written. */
-  lookup(actorUuid: string, mode: ActivityMode, raw: unknown): string | null {
+  lookup(actorUuid: string, mode: ActivityMode | "calendar", raw: unknown): string | null {
     const seen = this.#seen.get(AttestationTracker.#key(actorUuid, mode));
     if (!seen || !isRecord(raw) || raw.id !== seen.proposalId) return null;
     return seen.userId;
@@ -103,4 +110,32 @@ export function userOwnsActor(userId: string, actorUuid: string): boolean {
   const user = game.users.get(userId);
   const actor = resolveActor(actorUuid);
   return Boolean(user && actor && actor.testUserPermission(user, CONST.DOCUMENT_OWNERSHIP_LEVELS.OWNER));
+}
+
+/* ---------------------------------------- Calendar proposals ---------------------------------------- */
+
+/** Reads players' proposed calendar days on the given actors. Raw and unvalidated. */
+export function readCalendarProposals(actorUuids: readonly string[], attestations: AttestationTracker): { actorUuid: string; raw: unknown; attestedUserId: string | null }[] {
+  const found: { actorUuid: string; raw: unknown; attestedUserId: string | null }[] = [];
+  for (const uuid of new Set(actorUuids)) {
+    const actor = resolveActor(uuid);
+    const raw = actor?.flags[MODULE_ID]?.[CALENDAR_PROPOSAL_FLAG];
+    if (raw === undefined || raw === null) continue;
+    found.push({ actorUuid: uuid, raw, attestedUserId: attestations.lookup(uuid, "calendar", raw) });
+  }
+  return found;
+}
+
+/** Player side: writes proposed days onto an actor the current user owns. The server enforces ownership. */
+export async function writeCalendarProposal(actorUuid: string, payload: CalendarProposal): Promise<void> {
+  const actor = resolveActor(actorUuid);
+  if (!actor) throw new DomainError("missing-actor", "That actor no longer exists.");
+  if (!actor.isOwner) throw new DomainError("not-permitted", "You do not own that actor.");
+  await actor.setFlag(MODULE_ID, CALENDAR_PROPOSAL_FLAG, payload);
+}
+
+export async function clearCalendarProposal(actorUuid: string): Promise<void> {
+  const actor = resolveActor(actorUuid);
+  if (!actor || actor.flags[MODULE_ID]?.[CALENDAR_PROPOSAL_FLAG] === undefined) return;
+  await actor.unsetFlag(MODULE_ID, CALENDAR_PROPOSAL_FLAG);
 }

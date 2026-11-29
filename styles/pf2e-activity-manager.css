@@ -483,3 +483,124 @@
   font-size: var(--font-size-12);
   resize: vertical;
 }
+
+/* ---------------------------------------- Downtime calendar ---------------------------------------- */
+
+.pf2e-activity-manager.pf2eam-calendar .pf2eam-calendar-root {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.pf2e-activity-manager .pf2eam-calendar-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 8px 12px;
+}
+
+.pf2e-activity-manager .pf2eam-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pf2e-activity-manager .pf2eam-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.pf2e-activity-manager .pf2eam-grid-wrap {
+  overflow-x: auto;
+}
+
+.pf2e-activity-manager .pf2eam-grid {
+  border-collapse: collapse;
+  width: max-content;
+  min-width: 100%;
+}
+
+.pf2e-activity-manager .pf2eam-grid th,
+.pf2e-activity-manager .pf2eam-grid td {
+  padding: 2px 4px;
+  border: 1px solid var(--color-border);
+  vertical-align: middle;
+  text-align: left;
+}
+
+.pf2e-activity-manager .pf2eam-grid select {
+  width: 9.5rem;
+}
+
+.pf2e-activity-manager .pf2eam-grid-name {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 10rem;
+  background: var(--color-cool-5, var(--color-bg-option));
+  white-space: nowrap;
+}
+
+.pf2e-activity-manager .pf2eam-grid-name .pf2eam-portrait {
+  vertical-align: middle;
+  margin-right: 4px;
+}
+
+.pf2e-activity-manager .pf2eam-cell-free .pf2eam-cell-label {
+  color: var(--color-text-secondary);
+}
+
+.pf2e-activity-manager .pf2eam-grid-tools td {
+  border-top: none;
+  padding-bottom: 8px;
+}
+
+.pf2e-activity-manager .pf2eam-task-list {
+  margin: 4px 0 0;
+  padding-left: 1.2rem;
+}
+
+.pf2e-activity-manager .pf2eam-icon-button {
+  display: inline-flex;
+  width: auto;
+  padding: 0 4px;
+  line-height: 1;
+}
+
+.pf2e-activity-manager .pf2eam-proposal-days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  margin: 4px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pf2e-activity-manager .pf2eam-check-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.pf2e-activity-manager .pf2eam-check-table th,
+.pf2e-activity-manager .pf2eam-check-table td {
+  padding: 4px;
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.pf2e-activity-manager .pf2eam-dc-input {
+  width: 4rem;
+}
+
+.pf2e-activity-manager .pf2eam-run-actor h4 {
+  margin: 8px 0 2px;
+}
+
+.pf2e-activity-manager.pf2eam-result-card ul {
+  margin: 0;
+  padding-left: 1.1rem;
+}

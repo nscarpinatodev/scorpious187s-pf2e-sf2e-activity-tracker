@@ -4,10 +4,10 @@
   <fieldset>
     <legend>{{localize "PF2EAM.Resolve.method"}}</legend>
     {{#if canRoll}}
-      <label class="pf2eam-radio"><input type="radio" name="method" value="rolled" {{#if defaultRoll}}checked{{/if}}> {{localize "PF2EAM.Resolve.roll"}}</label>
+      <label class="pf2eam-radio"><input type="radio" name="method" value="rolled" {{#if defaultRoll}}{{#unless defaultRequest}}checked{{/unless}}{{/if}}> {{localize "PF2EAM.Resolve.roll"}}</label>
     {{/if}}
     {{#if requestLabel}}
-      <label class="pf2eam-radio"><input type="radio" name="method" value="request"> {{requestLabel}}</label>
+      <label class="pf2eam-radio"><input type="radio" name="method" value="request" {{#if defaultRequest}}checked{{/if}}> {{requestLabel}}</label>
     {{/if}}
     <label class="pf2eam-radio"><input type="radio" name="method" value="manual" {{#unless defaultRoll}}{{#unless noCheck}}checked{{/unless}}{{/unless}}> {{localize "PF2EAM.Resolve.manual"}}</label>
     {{#if allowNoCheck}}
@@ -43,11 +43,13 @@
     <p class="hint">{{localize "PF2EAM.Resolve.degreeHint"}}</p>
   </div>
 
-  <label class="pf2eam-radio">
-    <input type="checkbox" name="secret" {{#if secret}}checked{{/if}}>
-    {{localize "PF2EAM.Resolve.secret"}}
-  </label>
-  <p class="pf2eam-hint">{{localize "PF2EAM.Resolve.secretHint"}}</p>
+  {{#if secretAllowed}}
+    <label class="pf2eam-radio">
+      <input type="checkbox" name="secret" {{#if secret}}checked{{/if}}>
+      {{localize "PF2EAM.Resolve.secret"}}
+    </label>
+    <p class="pf2eam-hint">{{localize "PF2EAM.Resolve.secretHint"}}</p>
+  {{/if}}
 
   {{#if needsEarlyReason}}
     <div class="form-group">

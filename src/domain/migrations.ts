@@ -16,6 +16,7 @@ export function createEmptyState(): WorldState {
     lastWorldTime: null,
     projectTemplates: {},
     projects: {},
+    plans: {},
   };
 }
 
@@ -94,6 +95,11 @@ function migrate1to2(state: Raw): Raw {
   };
 }
 
+/** Schema 2 → 3: downtime calendars. Older module versions treat schema 3 as newer and leave it alone. */
+function migrate2to3(state: Raw): Raw {
+  return { ...state, plans: state.plans ?? {} };
+}
+
 /**
  * One step per schema version: `MIGRATIONS[n]` upgrades a version-n value to version n+1.
  * Steps must be pure, must not throw on already-upgraded fields, and must never drop data they
@@ -102,6 +108,7 @@ function migrate1to2(state: Raw): Raw {
 type MigrationStep = (state: Raw) => Raw;
 const MIGRATIONS: Readonly<Record<number, MigrationStep>> = {
   1: migrate1to2,
+  2: migrate2to3,
 };
 
 export type LoadStatus =

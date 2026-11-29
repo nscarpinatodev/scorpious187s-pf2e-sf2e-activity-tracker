@@ -163,6 +163,8 @@ export interface CheckSuggestion {
   /** Why this DC (shown next to it). */
   dcNote: string;
   secret: boolean;
+  /** False when the result shows anyway (an Earn Income job's rate), so the check cannot be secret. */
+  secretAllowed?: boolean;
 }
 
 export interface PlannerAction {
@@ -196,6 +198,19 @@ export interface ActivityPlanner {
    * job whose check was already made). The resolve form then asks for no roll. Defaults to true.
    */
   resolveNeedsCheck?(assignment: Assignment): boolean;
+  /**
+   * After downtime days are worked: what follows from them without a GM decision, such as paying
+   * income already earned or handing over an item that is finished. Null when there is nothing.
+   * `closes` is true when this finishes the activity.
+   */
+  settle?(input: Omit<PlanInput, "method" | "degree" | "check" | "secret" | "dice">): Settlement | null;
+}
+
+export interface Settlement {
+  steps: StepPlan[];
+  job: Record<string, unknown>;
+  summary: string;
+  closes: boolean;
 }
 
 export const DEGREE_LABELS: Readonly<Record<Degree, string>> = {

@@ -61,7 +61,7 @@ and the secret query handlers. Planners and `pf2eam.custom-project` are register
 | `npm install` | Installs dev dependencies. There are no runtime dependencies | OK when last run. Not re-run for this update |
 | `npm run lint` | ESLint over source, tests and tools | Pass, 0 problems (re-run for this update) |
 | `npm run typecheck` | `tsc --noEmit`, strict | Pass, 0 errors (re-run for this update) |
-| `npm run test` | Vitest, unit and integration | **24 files, 826 passed, 4 todo, 0 failed, 0 skipped** (re-run for this update) |
+| `npm run test` | Vitest, unit and integration | **27 files, 870 passed, 4 todo, 0 failed, 0 skipped** (re-run for this update) |
 | `npm run build` | Bundles to `dist/scripts/main.js`, copies manifest, templates, styles, lang | Pass when last run. Not re-run for this documentation update |
 | `npm run validate:manifest -- "<Foundry app dir>"` | Validates `module.json` with Foundry's real `BaseModule` schema | Pass against 14.371 when last run. Needs a local Foundry install (`FOUNDRY_APP_DIR` or an argument). Availability: `UNKNOWN` (expected: no `verified` field) |
 | `npm run package` | Builds and zips `dist/` to `package/pf2e-activity-manager.zip` | Pass when last run (18 files including the source map). Not re-run for this update |
@@ -91,7 +91,7 @@ The 4 todo tests are known open gaps, written down as tests that do not run yet:
 |---|---|---|
 | Manifest | `module.json` | v14 only, `pf2e` and `sf2e`, no `verified`, no author, URLs or license (owner decisions). Description updated to the current scope |
 | Toolchain | `package.json`, `tsconfig.json`, `vite.config.ts`, `vitest.config.ts`, `eslint.config.js`, `tools/` | Working |
-| Domain (pure, no Foundry globals) | `src/domain/` | Types, status machine, registry, validation, migrations (schema 1 → 2), operations, scheduler and clock (`clock.ts`), downtime budgets (`downtime.ts`), resolution and the operations ledger (`resolution.ts`), secret records (`secrets.ts`), projects (`projects.ts`, `project-state.ts`, `project-io.ts`) |
+| Domain (pure, no Foundry globals) | `src/domain/` | Types, status machine, registry, validation, migrations (schema 1 → 2 → 3), downtime calendars (`plans.ts`, `plan-proposals.ts`), operations, scheduler and clock (`clock.ts`), downtime budgets (`downtime.ts`), resolution and the operations ledger (`resolution.ts`), secret records (`secrets.ts`), projects (`projects.ts`, `project-state.ts`, `project-io.ts`) |
 | Rules (pure) | `src/rules/` | Built-in activities per system (`builtin.ts`), tables pinned to PF2e 8.7.2 (`tables.ts`), degree of success for hand-entered totals (`degree.ts`), planners (`exploration.ts`, `encounter.ts`, `downtime-planners.ts`, `earn-income.ts`, `craft.ts`, `downtime-misc.ts`, `project-planner.ts`), example templates (`project-templates.ts`) |
 | Adapters | `src/adapters/` | Foundry access, system reads, state store, private notes, proposal channel, world time, live readings and system rollers (`runtime.ts`), step executors with receipts (`executors.ts`), GM-only secret store with `User#query` sharing (`secret-store.ts`) |
 | Controller | `src/app/controller.ts` | All user-initiated changes, with ports for testing |
@@ -160,7 +160,7 @@ Status per `ACCEPTANCE-TESTS.md`. "Runtime" refers to PF2e only. SF2e has no run
 | E3 Subsist, Retrain, Treat Disease, Long-Term Rest, Learn a Spell | Met (mock) | Mock | Not run in Foundry |
 | E4 Custom projects | Met (mock); partly runtime | Mock: two contributors, cycles, replays, invalid import. Runtime: start, failed then retried cost, critical success progress, player read-only view | Import, export and the template editor not run through the UI |
 | F1 Reproducible build and ZIP | Met when last run | `npm run package`; archive checked | License and attribution files missing (owner decision) |
-| F2 Upgrade migration | Met for schema 1 → 2 | Mock: repeat-safe, preserves data. Runtime: stored v1 state (revision 32, 14 assignments) upgraded on the first write (revision 33) | The schema-1 value is saved to `stateBackups` before the first upgraded write (unit-tested; added after Run 2, not re-checked at runtime) |
+| F2 Upgrade migration | Met for schema 1 → 2; schema 2 → 3 (calendars) upgraded at runtime in Run 7 | Mock: repeat-safe, preserves data. Runtime: stored v1 state (revision 32, 14 assignments) upgraded on the first write (revision 33) | The schema-1 value is saved to `stateBackups` before the first upgraded write (unit-tested; added after Run 2, not re-checked at runtime) |
 | F3 Runtime QA matrix | Recorded with gaps | `MANUAL-QA.md` | Clean pass with other modules disabled; two players; second GM; SF2e |
 
 ## Changelog of defects fixed during Phase 7 testing

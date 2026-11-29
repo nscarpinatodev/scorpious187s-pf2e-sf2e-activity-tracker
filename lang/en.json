@@ -227,7 +227,10 @@
       "project-created": "Project started",
       "project-cancelled": "Project cancelled",
       "project-progress": "Project progress",
-      "project-completed": "Project completed"
+      "project-completed": "Project completed",
+      "plan-created": "Downtime calendar started",
+      "plan-cancelled": "Downtime calendar cancelled",
+      "plan-run": "Downtime calendar run"
     },
     "Orphans": {
       "title": "Activities without a character",
@@ -377,7 +380,21 @@
       "too-many-contributors": "This phase already has the most contributors allowed for one check.",
       "contribution-id-reused": "That contribution was already recorded differently.",
       "phase-not-completed": "Rewards are given when the phase is complete.",
-      "duplicate-handoff": "This party's encounter handoff was already applied just now."
+      "duplicate-handoff": "This party's encounter handoff was already applied just now.",
+      "no-plan": "This party has no downtime calendar.",
+      "plan-open": "Finish or cancel the current downtime calendar first.",
+      "plan-status": "The calendar is not at that step.",
+      "checks-missing": "Some checks have no result yet.",
+      "task-started": "Work already done on that task is kept.",
+      "task-finished": "That task is already finished.",
+      "not-on-calendar": "That activity cannot be planned on the calendar.",
+      "unknown-task": "That task is no longer on the calendar.",
+      "unknown-check": "That check is no longer on the calendar.",
+      "too-many-tasks": "A character can have at most 20 tasks on one calendar.",
+      "check-done": "That check was already rolled.",
+      "not-rolled": "That check has not been rolled yet.",
+      "roll-refused": "That roll was not accepted for the check.",
+      "invalid-proposal": "That proposal cannot be used."
     },
     "Activity": {
       "avoid-notice": "Avoid Notice",
@@ -462,7 +479,8 @@
       "retrain-initial-skill": "An initial trained skill",
       "retrain-class-feature": "A class feature",
       "minutes": "Minutes",
-      "minutesHint": "Leave empty when the time is open-ended."
+      "minutesHint": "Leave empty when the time is open-ended.",
+      "days": "Days"
     },
     "Assign": {
       "title": "Assign {activity}",
@@ -688,6 +706,68 @@
       "noteHeroPoint": "rerolled with a Hero Point",
       "noteMythicPoint": "rerolled with a Mythic Point",
       "hintNoCard": "Rerolling with a Hero Point? Use Reroll; this preview updates to the kept roll."
+    },
+    "Calendar": {
+      "title": "Downtime calendar",
+      "open": "Downtime calendar",
+      "create": "Plan downtime",
+      "createHint": "How many days of downtime does the party have? Each character gets that many days to fill, and the days are granted to them now.",
+      "daysCount": "Days: {days}",
+      "cancel": "Cancel calendar",
+      "cancelConfirm": "Cancel this calendar? The days it granted are taken back. Work carried over from an earlier calendar is kept.",
+      "beginChecks": "Get checks",
+      "reopen": "Back to planning",
+      "reopenConfirm": "Go back to planning? Every check result gathered so far is discarded.",
+      "run": "Run the days",
+      "runTitle": "Run {days} days of downtime",
+      "advanceClock": "Also move the world clock on by {days} days",
+      "character": "Character",
+      "day": "Day {day}",
+      "free": "Free",
+      "newTask": "New: {activity}…",
+      "taskTitle": "Plan {activity}",
+      "addTask": "Add to the calendar",
+      "fillAll": "Fill all days",
+      "removeTask": "Remove this task",
+      "taskPlanned": "days planned: {days}",
+      "taskDays": "days worked so far: {days}",
+      "taskCarried": "unfinished, days worked so far: {days}",
+      "taskFinished": "finished",
+      "send": "Send to the GM",
+      "sent": "Your plan was sent to the GM.",
+      "resetDraft": "Start over",
+      "pending": "Waiting for the GM",
+      "aPlayer": "a player",
+      "proposedBy": "Proposed by {name}:",
+      "proposalProblem": {
+        "malformed": "This proposal cannot be read.",
+        "schema": "This proposal was made by another version of the module.",
+        "stale": "This proposal was made for an earlier calendar.",
+        "closed": "The calendar is no longer being planned.",
+        "activity": "This proposal includes an activity the calendar cannot run."
+      },
+      "checks": "Checks",
+      "for": "For",
+      "result": "Result",
+      "enter": "Enter",
+      "requestAll": "Ask the players to roll",
+      "requested": "The check request was posted to the player.",
+      "requestedAll": "{count} check requests were posted to players.",
+      "waitingForRoll": "Waiting for the roll",
+      "noChecks": "None of the planned days needs a check. Run the days when you are ready.",
+      "none": "This party has no downtime calendar yet.",
+      "noRoster": "No party to plan for.",
+      "hintNone": "Plan downtime sets how many days the party has; then each character's days are filled with activities.",
+      "hintNonePlayer": "Your GM has not started a downtime calendar for this party yet.",
+      "hintPlanningGM": "Choose what each character does on each day. Pick New: … to add an activity, or Fill all days to use one activity for every day. Then get the checks the days need.",
+      "hintPlanningPlayer": "Choose what your character does on each day, then send your plan to the GM.",
+      "hintChecks": "Every check the plan needs is listed here. Ask the players to roll, roll yourself, or enter a result. When all are in, run the days.",
+      "hintDone": "These days were run; the results were posted in chat. Plan downtime starts the next calendar; unfinished work carries over.",
+      "status": {
+        "planning": "Planning",
+        "checks": "Gathering checks",
+        "done": "Done"
+      }
     }
   }
 }

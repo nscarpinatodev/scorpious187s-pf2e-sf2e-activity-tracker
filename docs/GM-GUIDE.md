@@ -275,15 +275,62 @@ Downtime runs on **downtime days**, and every character has their own.
    party, not once per character.
 
 Each row shows "Downtime days: X left (Y of Z used)". Days worked are added to the activity: an
-Earn Income job earns for them, a Craft project counts setup and extra days, a custom project banks
+Earn Income job earns for them and the money goes straight onto the sheet, a Craft project counts
+setup and extra days (and a finished item goes straight into the inventory), a custom project banks
 them toward its next check.
+
+Every downtime result is posted in chat as a short card, whispered to you and the character's
+players: what happened, and each change made (✓), skipped, or still waiting for you.
+
+## The downtime calendar
+
+For more than one activity over a stretch of days ("Earn Income for two days, rest for two days,
+then Craft for three"), use the **Downtime calendar** button on the Downtime tab.
+
+1. **Plan downtime:** enter how many days the party has. Each character gets that many days, and
+   the days are granted to them in the same step.
+2. **Fill the days.** Each character has a row with one cell per day. In a cell, pick **New: …**
+   to add an activity (it asks for the same details as assigning it: task level, item to craft,
+   patient...), or pick one of the character's tasks already on the calendar. **Fill all days** puts
+   one choice on every day. Consecutive or separate days of the same task are one task: two days of
+   Earn Income are one job with one check. The task list under the row shows each task and its
+   days; the trash button removes a task.
+3. **Get checks:** the planned days are fixed and every check they need is listed: one for each
+   Earn Income job, one for each Craft project whose setup ends in these days, one per day for
+   Subsist and Treat Disease, one for Learn a Spell. Rest and retraining need none. Change the skill
+   or DC if you need to. Then, for each check: **Ask … to roll** (or **Ask the players to roll** for
+   all of them at once) posts the system's own check request to the character's players; **Roll with
+   the system** rolls it yourself; or enter the result. A player's roll arrives by itself. A Hero
+   Point reroll of the check's card is taken too (once, and only if the Hero Point was spent).
+   **Back to planning** discards the results and lets you change the days.
+4. **Run the days:** the preview shows, per character, what each day does and every change in
+   order. Tick **Also move the world clock on** if you want. Then every change is made, each task on
+   its own: if one waits for you (healing a dying character with the system's own tools, say),
+   the others still go through. A card per character is posted in chat.
+
+What each activity does with its days on the calendar:
+
+| Activity | On the calendar |
+|---|---|
+| **Earn Income** | One check when the job starts. Every planned day earns the rate; the money is added to the character's coins when the days run, and the job ends |
+| **Craft** | Materials are paid on its first day; after the setup days the check is applied; extra days lower the remaining cost; the finished item goes into the inventory. Unfinished work carries over to the next calendar, where it can be planned again |
+| **Long-Term Rest** | Each day restores Hit Points on its own |
+| **Subsist**, **Treat Disease** | Each day has its own check and outcome |
+| **Retraining** | Days add up across calendars; when its time is reached, its checklist opens |
+| **Learn a Spell** | Takes less than a day: resolved once, on its first planned day |
+| Create Forgery, custom projects | Not on the calendar: assign them as before |
+
+**Players** open the same calendar. They can change only their own character's days, as a draft,
+then **Send to the GM**. You see "Proposed by …" under that character's row with their days;
+**Accept** puts them on the calendar (if a requirement is not met, you are asked for a reason), or
+**Reject**. Their task details are checked with the activity's rules on your side when you accept.
 
 ## Downtime activities (PF2e)
 
 | Activity | How it runs |
 |---|---|
-| **Earn Income** | Assign with the **task level** you choose (not the character's level). **Roll check** makes the job's check with a trained skill; it sets the daily rate (critical success reads the next level's row; a critical failure ends the job). **Work days** add earnings. **Pay out** adds what is owed as coins, once; it is offered only while something is owed. Days already worked before the check count at the rate it sets. **Resolve** ends the job and pays the rest, without another roll; its preview shows the days worked and the total, and says so if the job earned nothing because no days were worked. The check cannot be secret: the rate shows the result |
-| **Craft** | Assign with the item (its UUID, from the item sheet's Copy UUID button), the quantity, whether the crafter has the formula (1 day of setup instead of 2) and, for uncommon or rarer items, your approval. Then follow the steps: **Start: pay materials** (half the price), work the setup days, **Craft check** (once), then either work extra days (each reduces the remaining cost) or **Pay the rest**, then **Deliver item**. A failure lets the materials be salvaged; a critical failure ruins some. Each charge and the delivery happen once |
+| **Earn Income** | Assign with the **task level** you choose (not the character's level). **Roll check** makes the job's check with a trained skill; it sets the daily rate (critical success reads the next level's row; a critical failure ends the job). When one of the character's players is connected, the form asks them to roll by default. **Work days** add earnings, and the money goes onto the sheet at once. **Pay out** is offered only if something is still owed (for example after an interrupted payment). Days already worked before the check count at the rate it sets. **Resolve** ends the job and pays the rest, without another roll; its preview shows the days worked and the total, and says so if the job earned nothing because no days were worked. The check cannot be secret: the rate shows the result |
+| **Craft** | Assign with the item (its UUID, from the item sheet's Copy UUID button), the quantity, whether the crafter has the formula (1 day of setup instead of 2) and, for uncommon or rarer items, your approval. Then follow the steps: **Start: pay materials** (half the price), work the setup days, **Craft check** (once), then either work extra days (each reduces the remaining cost) or **Pay the rest**. The finished item goes into the crafter's inventory as soon as nothing is left to pay. A failure ends the attempt (Remaster: you start over) and lets the materials be salvaged; a critical failure ruins some. Each charge and the delivery happen once |
 | **Subsist** | One check (Survival or Society; you set the DC for the place). On a failure you decide on fatigue; on a critical failure the system's adverse Subsist effect is applied after you approve it |
 | **Treat Disease** | Choose the patient; needs Medicine and a healer's toolkit, and the disease's DC. The result's modifier to the patient's next save against the disease is applied as an effect after you approve it |
 | **Create Forgery** | Always secret; the result is GM-only |

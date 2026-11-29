@@ -94,7 +94,7 @@ export const earnIncome: ActivityPlanner = {
       .sort(([a, x], [b, y]) => y.rank - x.rank || a.localeCompare(b))
       .map(([slug]) => slug);
     const preferred = trained.filter((slug) => slug === "crafting" || slug === "performance" || slug.endsWith("-lore"));
-    return { statistics: [...preferred, ...trained.filter((s) => !preferred.includes(s))], dc: levelBasedDC(taskLevel), dcNote: `Task level ${taskLevel}`, secret: false };
+    return { statistics: [...preferred, ...trained.filter((s) => !preferred.includes(s))], dc: levelBasedDC(taskLevel), dcNote: `Task level ${taskLevel}`, secret: false, secretAllowed: false };
   },
   actions({ assignment }) {
     const job = assignment.job;
@@ -107,11 +107,24 @@ export const earnIncome: ActivityPlanner = {
   },
   // Once the job's check is made, Resolve only finishes the job: no second check is asked for.
   resolveNeedsCheck: (assignment) => !isEarnIncomeJob(assignment.job),
+  // Income goes onto the sheet as soon as it is earned.
+  settle({ assignment }) {
+    const job = assignment.job;
+    if (!isEarnIncomeJob(job)) return null;
+    const { steps, amountCopper } = payoutSteps(job, assignment.actorUuid, "Earn Income");
+    if (amountCopper === 0) return null;
+    return {
+      steps,
+      job: markPaid(job, amountCopper) as unknown as Record<string, unknown>,
+      summary: `Earned ${formatCopper(amountCopper)} (${assignment.daysWorked} day${assignment.daysWorked === 1 ? "" : "s"} worked at ${formatCopper(job.dailyCopper)} a day), added to the character's coins.`,
+      closes: false,
+    };
+  },
   planAction(input, actionId) {
     const job = input.assignment.job;
     if (actionId !== "payout" || !isEarnIncomeJob(job)) return base(input, "Nothing to do.", [], { keepOpen: true });
     const { steps, amountCopper } = payoutSteps(job, input.assignment.actorUuid, "Earn Income");
-    return base(input, `Paid ${formatCopper(amountCopper)}.`, steps, { keepOpen: true, job: markPaid(job, amountCopper) as unknown as Record<string, unknown> });
+    return base(input, `Pay ${formatCopper(amountCopper)} of income earned so far.`, steps, { keepOpen: true, job: markPaid(job, amountCopper) as unknown as Record<string, unknown> });
   },
   plan(input) {
     const existing = input.assignment.job;
@@ -151,12 +164,14 @@ export const earnIncome: ActivityPlanner = {
     const fresh = newJob(jobInput);
     const job = priorDays > 0 && !fresh.ended ? accrueDays(fresh, priorDays) : fresh;
     const rateNotes = earnIncomeRate(jobInput).gmDecisions;
-    const sofar = priorDays > 0 && !job.ended ? ` ${priorDays} day${priorDays === 1 ? "" : "s"} already worked: ${formatCopper(job.accruedCopper)} earned so far.` : "";
+    const sofar = priorDays > 0 && !job.ended ? ` ${priorDays} day${priorDays === 1 ? "" : "s"} already worked: ${formatCopper(job.accruedCopper)} earned, added to the character's coins.` : "";
     const summary =
       input.degree === 0 ? "Critical failure: no income; the job is lost." : `${DEGREE_LABELS[input.degree]}: ${formatCopper(job.dailyCopper)} per day of work.${sofar}`;
-    return base(input, summary, [], {
+    // Days already worked are paid at once.
+    const { steps, amountCopper } = payoutSteps(job, input.assignment.actorUuid, "Earn Income");
+    return base(input, summary, steps, {
       keepOpen: input.degree !== 0,
-      job: job as unknown as Record<string, unknown>,
+      job: markPaid(job, amountCopper) as unknown as Record<string, unknown>,
       gmDecisions: rateNotes,
     });
   },
@@ -230,6 +245,17 @@ export const craft: ActivityPlanner = {
     if (!isCraftJob(job) || !(job.stage === "checked" || job.stage === "working") || job.degree === null || job.degree < 2) return undefined;
     return applyExtraDays(job, days) as unknown as Record<string, unknown>;
   },
+  // Extra days that bring the cost to nothing finish the item: it goes into the inventory at once.
+  settle({ assignment, worldTime }) {
+    const job = assignment.job;
+    if (!isCraftJob(job) || job.stage !== "ready-to-deliver" || job.deliveredAt !== null) return null;
+    return {
+      steps: deliverySteps(job, assignment.actorUuid),
+      job: markDelivered(job, worldTime) as unknown as Record<string, unknown>,
+      summary: "The item is finished and added to the crafter's inventory.",
+      closes: true,
+    };
+  },
   planAction(input, actionId) {
     const actorUuid = input.assignment.actorUuid;
     const job = input.assignment.job;
@@ -265,14 +291,26 @@ export const craft: ActivityPlanner = {
         const steps = input.degree === 0 ? criticalFailureSteps(checked, actorUuid) : failureSteps(checked, actorUuid);
         return base(input, input.degree === 0 ? "Critical failure: some materials are ruined." : "Failure: the materials can be salvaged.", steps, { keepOpen: false, job: checked as unknown as Record<string, unknown> });
       }
+      if (checked.stage === "ready-to-deliver") {
+        // Nothing left to pay: the item is finished and handed over now.
+        return base(input, `${DEGREE_LABELS[input.degree]}: the item is finished and added to the crafter's inventory.`, deliverySteps(checked, actorUuid), {
+          keepOpen: false,
+          job: markDelivered(checked, input.worldTime) as unknown as Record<string, unknown>,
+        });
+      }
       return base(input, `${DEGREE_LABELS[input.degree]}: ${formatCopper(checked.remainingCopper)} still to cover, reduced by ${formatCopper(checked.dailyReductionCopper)} per extra day.`, [], {
         keepOpen: true,
         job: checked as unknown as Record<string, unknown>,
       });
     }
     if (actionId === "pay-remainder") {
-      const steps = payRemainderSteps(job, actorUuid);
-      return base(input, `Paid the remaining ${formatCopper(job.remainingCopper)}.`, steps, { keepOpen: true, job: markRemainderPaid(job, job.remainingCopper) as unknown as Record<string, unknown> });
+      // Paying the rest finishes the item; it is handed over in the same change, after the payment.
+      const paid = markRemainderPaid(job, job.remainingCopper);
+      const steps = [...payRemainderSteps(job, actorUuid), ...deliverySteps(paid, actorUuid)];
+      return base(input, `Paid the remaining ${formatCopper(job.remainingCopper)}; the item is finished and added to the crafter's inventory.`, steps, {
+        keepOpen: false,
+        job: markDelivered(paid, input.worldTime) as unknown as Record<string, unknown>,
+      });
     }
     if (actionId === "deliver") {
       const steps = deliverySteps(job, actorUuid);
