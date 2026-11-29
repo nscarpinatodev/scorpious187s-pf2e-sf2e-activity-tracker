@@ -805,7 +805,8 @@ export class ActivityController {
       const kinds = await Promise.all(
         worked.map(async (w) => {
           const assignment = state.rosterStates[rosterKey]?.assignments[w.assignmentId];
-          return { days: w.days, kind: assignment ? await this.#workKind(assignment.activityId, assignment.targetUuids, null) : null };
+          const statistic = typeof assignment?.job.statistic === "string" ? assignment.job.statistic : null;
+          return { days: w.days, kind: assignment ? await this.#workKind(assignment.activityId, assignment.targetUuids, statistic) : null };
         }),
       );
       await this.#advanceDays(from, days, Array.from({ length: days }, (_, i) => kinds.filter((k) => k.days > i).map((k) => k.kind)));

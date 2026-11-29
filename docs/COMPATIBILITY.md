@@ -103,6 +103,13 @@ is missing, the module uses `game.time.advance` and whole days. Nothing depends 
 Calendaria's cinematic plays only for clock moves longer than 10 minutes (600 s); shorter moves
 use `game.time.advance`.
 
+Each system has its own bundled clips, chosen by `game.system.id`: PF2e's medieval set in
+`sounds/`, SF2e's sci-fi set in `sounds/sf2e/` (Freesound CC0, credited in NOTICES.md). Kinds of
+work: workshop, forge, alchemy (a lab in SF2e), study, performance and piloting; PF2e has no
+performance or piloting clips, so those are silent there unless the GM sets a folder. A city set
+(SF2e only, bundled) can take the day's second clip slot (world setting, on by default). A received
+cue is checked against the clips of the world's own system.
+
 How long they play: clips loop and fade out with the clock move they go with. When the move plays
 Calendaria's cinematic (the cue says so), each client stops them when Calendaria fires
 `calendaria.cinematicEnd` (or `cinematicAbort`), and at the latest after the length Calendaria

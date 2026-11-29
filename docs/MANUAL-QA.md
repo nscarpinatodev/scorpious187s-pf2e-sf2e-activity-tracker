@@ -191,6 +191,17 @@ Run the whole checklist in an SF2e 1.7.2 world and record it separately, plus:
 | 2026-11-29 | Claude (GM + QA Player) | 14.371 | **SF2e 1.7.2**, Calendaria 1.4.11 | 0.2.0 (working tree) | Others active | Run 11: first SF2e run, track only | Pass after fixes |
 | 2026-11-29 | Claude (GM) | 14.371 | **SF2e 1.7.2**, Calendaria 1.4.11 | working tree after 0.2.0 | Others active | Run 12: SF2e credits, Earn Income, cost of living, events, average progress, projects, sound length | Pass after fixes |
 | 2026-11-29 | Claude (GM) | 14.371 | **SF2e 1.7.2**, Calendaria 1.4.11 | working tree after e7fb3e5 | Others active | Run 13: NPC crews on projects | Pass after a fix |
+| 2026-11-29 | Claude (GM) | 14.371 | **SF2e 1.7.2**, Calendaria 1.4.11 | working tree after 732c6f9 | Others active | Run 14: Starfinder work sounds and the city clip | Pass |
+
+## Run 14 — 2026-11-29, Starfinder work sounds (SF2e)
+
+World "SF2e System Test", GM only, after a real click to unlock the browser's audio. One Work day
+for Navasi (Earn Income) with the clock moving: the cue named `sounds/sf2e/workshop-steppers.ogg`
+and `sounds/sf2e/city-neon.ogg` (cinematic: true); the work clip started at 0.47 s, the city clip
+1.2 s later, both looping; both began their fade at 5.72 s and Calendaria's cinematic ended at
+6.05 s. Pass. Navasi's job was started before jobs recorded their skill, so it sounded like the
+workshop; a new Piloting or Performance job was not run (unit-tested only). The owner chose 18
+clips on a listening page of 48 candidates, then asked for the 13 marked "Maybe" too: 31 clips.
 
 ## Run 13 — 2026-11-29, NPC crews on projects (SF2e)
 

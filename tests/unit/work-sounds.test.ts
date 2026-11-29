@@ -1,7 +1,9 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { BUNDLED_SOUNDS, MAX_CLIPS_PER_DAY, WORK_KINDS, inFolder, pickClips, readCue, workKindOf } from "../../src/rules/work-sounds.ts";
+import { bundledSounds, MAX_CLIPS_PER_DAY, PF2E_SOUNDS, SF2E_SOUNDS, SOUND_SETS, inFolder, pickClips, readCue, workKindOf } from "../../src/rules/work-sounds.ts";
+
+const BUNDLED_SOUNDS = PF2E_SOUNDS;
 
 /** Pure rules for work sounds. Playing them on clients is covered by manual QA (docs/MANUAL-QA.md). */
 
@@ -20,7 +22,8 @@ describe("workKindOf", () => {
     expect(workKindOf({ activityId: "pf2e.earn-income", statistic: "crafting" })).toBe("workshop");
     expect(workKindOf({ activityId: "pf2e.earn-income", statistic: "medicine" })).toBe("alchemy");
     expect(workKindOf({ activityId: "pf2e.earn-income", statistic: "sailing-lore" })).toBe("study");
-    expect(workKindOf({ activityId: "pf2e.earn-income", statistic: "performance" })).toBeNull();
+    expect(workKindOf({ activityId: "pf2e.earn-income", statistic: "performance" })).toBe("performance");
+    expect(workKindOf({ activityId: "pf2e.earn-income", statistic: "athletics" })).toBeNull();
     expect(workKindOf({ activityId: "pf2eam.custom-project", statistic: "athletics" })).toBe("workshop");
     expect(workKindOf({ activityId: "pf2e.retraining" })).toBe("study");
     expect(workKindOf({ activityId: "pf2e.treat-disease" })).toBe("alchemy");
@@ -29,7 +32,9 @@ describe("workKindOf", () => {
 
   it("hears SF2e downtime by its own activity IDs", () => {
     expect(workKindOf({ activityId: "sf2e.craft", item: { type: "weapon" } })).toBe("forge");
-    expect(workKindOf({ activityId: "sf2e.earn-income", statistic: "computers" })).toBeNull();
+    expect(workKindOf({ activityId: "sf2e.earn-income", statistic: "computers" })).toBe("study");
+    expect(workKindOf({ activityId: "sf2e.earn-income", statistic: "piloting" })).toBe("piloting");
+    expect(workKindOf({ activityId: "sf2e.earn-income", statistic: "performance" })).toBe("performance");
     expect(workKindOf({ activityId: "sf2e.earn-income", statistic: "crafting" })).toBe("workshop");
     expect(workKindOf({ activityId: "sf2e.retraining" })).toBe("study");
     expect(workKindOf({ activityId: "sf2e.treat-disease" })).toBe("alchemy");
@@ -56,8 +61,29 @@ describe("pickClips", () => {
     expect(pickClips([null, "study"], "random", BUNDLED_SOUNDS, Math.random)).toHaveLength(1);
   });
 
-  it("ships every bundled clip", () => {
-    for (const kind of WORK_KINDS) for (const clip of BUNDLED_SOUNDS[kind]) expect(existsSync(join(process.cwd(), clip)), clip).toBe(true);
+  it("ships every bundled clip, for each system", () => {
+    for (const system of ["pf2e", "sf2e"]) for (const set of SOUND_SETS) for (const clip of bundledSounds(system)[set]) expect(existsSync(join(process.cwd(), clip)), clip).toBe(true);
+  });
+
+  it("keeps each system's clips apart: SF2e plays its own set, PF2e keeps the medieval one", () => {
+    expect(bundledSounds("sf2e")).toBe(SF2E_SOUNDS);
+    expect(bundledSounds("pf2e")).toBe(PF2E_SOUNDS);
+    const pf2e = new Set(SOUND_SETS.flatMap((s) => PF2E_SOUNDS[s]));
+    expect(SOUND_SETS.flatMap((s) => SF2E_SOUNDS[s]).some((c) => pf2e.has(c))).toBe(false);
+    expect(SOUND_SETS.every((s) => SF2E_SOUNDS[s].length > 0)).toBe(true);
+    expect(PF2E_SOUNDS.performance).toEqual([]);
+    expect(PF2E_SOUNDS.city).toEqual([]);
+  });
+
+  it("with the city on: one work clip, then one city clip; nothing from the city when nobody works", () => {
+    expect(pickClips(["workshop", "study"], "by-work", SF2E_SOUNDS, always, true)).toEqual([SF2E_SOUNDS.workshop[0], SF2E_SOUNDS.city[0]]);
+    expect(pickClips(["piloting"], "random", SF2E_SOUNDS, always, true)).toHaveLength(2);
+    expect(pickClips([null], "by-work", SF2E_SOUNDS, always, true)).toEqual([]);
+    // No city clips (PF2e), or the setting off: two work clips as before.
+    expect(pickClips(["workshop", "study"], "by-work", PF2E_SOUNDS, always, true)).toEqual([PF2E_SOUNDS.workshop[0], PF2E_SOUNDS.study[0]]);
+    expect(pickClips(["workshop", "study"], "by-work", SF2E_SOUNDS, always, false)).toEqual([SF2E_SOUNDS.workshop[0], SF2E_SOUNDS.study[0]]);
+    // A kind with no clips in this system is silent, and does not take a slot.
+    expect(pickClips(["performance", "forge"], "by-work", PF2E_SOUNDS, always)).toEqual([PF2E_SOUNDS.forge[0]]);
   });
 });
 

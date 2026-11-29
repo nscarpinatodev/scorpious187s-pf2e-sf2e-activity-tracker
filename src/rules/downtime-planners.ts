@@ -218,7 +218,7 @@ export function earnIncomePlanner(system: "pf2e" | "sf2e"): ActivityPlanner {
     };
     // Downtime days already worked on this assignment before its check count at the new rate.
     const priorDays = input.assignment.daysWorked;
-    const fresh = newJob(jobInput);
+    const fresh = { ...newJob(jobInput), ...(statistic ? { statistic } : {}) };
     const job = priorDays > 0 && !fresh.ended ? accrueDays(fresh, priorDays) : fresh;
     const rateNotes = [
       ...earnIncomeRate(jobInput).gmDecisions,

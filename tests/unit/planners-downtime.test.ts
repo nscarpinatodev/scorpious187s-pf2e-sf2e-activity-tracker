@@ -228,7 +228,7 @@ describe("Earn Income", () => {
     expect(plan.outcome).toEqual({ resolution: "rolled", degree, secret: false, summary });
     expect(plan.steps).toEqual([]);
     expect(plan.keepOpen).toBe(true);
-    expect(plan.job).toEqual(job({ degree, dailyCopper, rowLevel }));
+    expect(plan.job).toEqual(job({ degree, dailyCopper, rowLevel, statistic: "crafting" }));
   });
 
   it("ends the job at once on a critical failure, paying nothing", () => {

@@ -2,7 +2,7 @@
 
 How Scorpious187's PF2e & SF2e Activity Manager works at the table, from the GM's side.
 
-This guide describes version 0.2.0 and the unreleased changes after it. Where it says "PF2e only",
+This guide describes version 0.3.0. Where it says "PF2e only",
 Starfinder (SF2e) worlds track the activity but never roll or change anything. In SF2e, Earn Income,
 custom projects, cost of living and downtime events do work, in credits.
 
@@ -352,11 +352,16 @@ offers Earn Income only (the other SF2e downtime activities are track only).
    through. A card per character is posted in chat after the days have passed.
 
 **Work sounds.** While downtime days pass (a calendar run, or Work days with the clock moving), short
-sounds of the work play for everyone: sawing and hammering, the anvil for weapons and armor,
-bubbling and bottles for alchemy and medicine, pages and writing for study and retraining. By
-default they follow the work done each day (at most two clips a day); they can be random instead,
-or off. Each user sets their own volume (**Work sound volume**, 0 turns them off), and every clip
-fades in and out over 0.3 seconds. You can point each kind of work at a folder of your own sounds.
+sounds of the work play for everyone. In Pathfinder: sawing and hammering, the anvil for weapons
+and armor, bubbling and bottles for alchemy and medicine, pages and writing for study and
+retraining. In Starfinder: 3D printers, CNC machines, servos and drills; a plasma cutter and a
+welder; lab equipment and a heart monitor; keyboards and computer chatter; a nightclub for
+Performance; a starship's hum for Piloting. By default they follow the work done each day (at most
+two clips a day); they can be random instead, or off. In Starfinder the second clip is the city
+around the work (a skycar going by, a crowd, a buzzing neon sign) unless you turn off **Work
+sounds: the city around the work**. The clips last as long as the day's time skip. Each user sets
+their own volume (**Work sound volume**, 0 turns them off), and every clip fades in and out over
+0.3 seconds. You can point each kind of work, and the city, at a folder of your own sounds.
 
 What each activity does with its days on the calendar:
 
@@ -526,7 +531,8 @@ Settings (Configure Settings → this module):
 | Use Calendaria's time skip | On | When Calendaria is active: its cinematic plays when the clock moves, and downtime days end at dawn |
 | Work sounds | By the work done each day | Or random, or off |
 | Work sound volume | 0.5 | Each user's own volume (shown to players too) |
-| Your own sounds: workshop, forge, alchemy, study | Empty | A folder of your own clips for that kind of work, used instead of the bundled ones |
+| Work sounds: the city around the work | On | The day's second clip is a city sound (bundled in Starfinder only) |
+| Your own sounds: workshop, forge, alchemy or lab, study, performance, piloting, city | Empty | A folder of your own clips for that kind of work, used instead of the bundled ones |
 
 Only users with the **Modify Configuration Settings** permission (GMs, by default) can change
 activity data. Others can view it.

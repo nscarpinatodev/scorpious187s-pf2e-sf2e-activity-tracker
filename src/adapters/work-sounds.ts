@@ -1,6 +1,6 @@
 import { MODULE_ID } from "../constants.ts";
-import { BUNDLED_SOUNDS, WORK_KINDS, inFolder, isAudioFile, pickClips, readCue, type WorkKind } from "../rules/work-sounds.ts";
-import { workSoundFolder, workSoundMode, workSoundVolume, writeSoundCue } from "../settings.ts";
+import { bundledSounds, SOUND_SETS, inFolder, isAudioFile, pickClips, readCue, type SoundSet, type WorkKind } from "../rules/work-sounds.ts";
+import { workSoundCity, workSoundFolder, workSoundMode, workSoundVolume, writeSoundCue } from "../settings.ts";
 import { cinematicLengthMs, cinematicPanelMs, playsCinematic } from "./time-skip.ts";
 
 /**
@@ -23,13 +23,14 @@ const STAGGER_MS = 1200;
 
 const bundledPath = (relative: string): string => `modules/${MODULE_ID}/${relative}`;
 
-function bundled(kind: WorkKind): string[] {
-  return BUNDLED_SOUNDS[kind].map(bundledPath);
+/** This world's system's bundled clips for a set (PF2e and SF2e each have their own). */
+function bundled(set: SoundSet): string[] {
+  return bundledSounds(game.system.id)[set].map(bundledPath);
 }
 
 /** Clips allowed in a cue: the bundled ones, or audio files in one of the GM's sound folders. */
 function allowed(src: string): boolean {
-  return WORK_KINDS.some((kind) => bundled(kind).includes(src) || inFolder(src, workSoundFolder(kind)));
+  return SOUND_SETS.some((set) => bundled(set).includes(src) || inFolder(src, workSoundFolder(set)));
 }
 
 async function folderClips(folder: string): Promise<string[]> {
@@ -42,16 +43,16 @@ async function folderClips(folder: string): Promise<string[]> {
   }
 }
 
-/** The clips for each kind of work: the GM's folder when it is set and holds audio, else the bundled ones. */
-async function library(): Promise<Record<WorkKind, string[]>> {
+/** The clips for each kind of work and the city: the GM's folder when it is set and holds audio, else the bundled ones. */
+async function library(): Promise<Record<SoundSet, string[]>> {
   const entries = await Promise.all(
-    WORK_KINDS.map(async (kind): Promise<[WorkKind, string[]]> => {
-      const folder = workSoundFolder(kind);
+    SOUND_SETS.map(async (set): Promise<[SoundSet, string[]]> => {
+      const folder = workSoundFolder(set);
       const own = folder ? await folderClips(folder) : [];
-      return [kind, own.length > 0 ? own : bundled(kind)];
+      return [set, own.length > 0 ? own : bundled(set)];
     }),
   );
-  return Object.fromEntries(entries) as Record<WorkKind, string[]>;
+  return Object.fromEntries(entries) as Record<SoundSet, string[]>;
 }
 
 /** GM: plays one day's work sounds for everyone, for a clock move of `seconds`. Does nothing when sounds are off or nobody works. */
@@ -59,7 +60,7 @@ export async function cueWorkSounds(kinds: readonly (WorkKind | null)[], seconds
   if (!game.user.isGM) return;
   const mode = workSoundMode();
   if (mode === "off") return;
-  const srcs = pickClips(kinds, mode, await library());
+  const srcs = pickClips(kinds, mode, await library(), Math.random, workSoundCity());
   if (srcs.length === 0) return;
   await writeSoundCue({ id: foundry.utils.randomID(), srcs, cinematic: playsCinematic(seconds) });
 }

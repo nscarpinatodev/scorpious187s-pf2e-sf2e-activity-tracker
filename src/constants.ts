@@ -59,6 +59,10 @@ export const SETTINGS = {
   workSoundFolderForge: "workSoundFolderForge",
   workSoundFolderAlchemy: "workSoundFolderAlchemy",
   workSoundFolderStudy: "workSoundFolderStudy",
+  workSoundFolderPerformance: "workSoundFolderPerformance",
+  workSoundFolderPiloting: "workSoundFolderPiloting",
+  workSoundFolderCity: "workSoundFolderCity",
+  workSoundCity: "workSoundCity",
   /**
    * World scope, hidden. The latest work-sound cue. A GM writes it; every client plays it on change,
    * at its own volume. Only GMs can write world settings, so no socket message is involved.

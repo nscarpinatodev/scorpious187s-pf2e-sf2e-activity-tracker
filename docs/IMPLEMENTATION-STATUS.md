@@ -1,6 +1,6 @@
 # Implementation status
 
-Last updated: 2026-11-29 (version 0.2.0 plus unreleased work: SF2e credits, long downtime). Current phase: **Phase 7 (audit, QA and release preparation).**
+Last updated: 2026-11-29 (version 0.3.0). Current phase: **Phase 7 (audit, QA and release preparation).**
 
 | System | State |
 |---|---|

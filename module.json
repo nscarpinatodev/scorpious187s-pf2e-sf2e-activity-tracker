@@ -2,7 +2,7 @@
   "id": "pf2e-activity-manager",
   "title": "Scorpious187's PF2e & SF2e Activity Manager",
   "description": "<p>A party-oriented manager for exploration and downtime activities in the Pathfinder Second Edition (Remaster) and Starfinder Second Edition systems. In Pathfinder worlds it rolls checks with the system and applies their results after GM approval; in Starfinder worlds it tracks activities only.</p>",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "authors": [
     {
       "name": "Scorpious187",
@@ -11,7 +11,7 @@
   ],
   "url": "https://github.com/nscarpinatodev/scorpious187s-pf2e-sf2e-activity-tracker",
   "manifest": "https://github.com/nscarpinatodev/scorpious187s-pf2e-sf2e-activity-tracker/releases/latest/download/module.json",
-  "download": "https://github.com/nscarpinatodev/scorpious187s-pf2e-sf2e-activity-tracker/releases/download/v0.2.0/module.zip",
+  "download": "https://github.com/nscarpinatodev/scorpious187s-pf2e-sf2e-activity-tracker/releases/download/v0.3.0/module.zip",
   "bugs": "https://github.com/nscarpinatodev/scorpious187s-pf2e-sf2e-activity-tracker/issues",
   "readme": "https://github.com/nscarpinatodev/scorpious187s-pf2e-sf2e-activity-tracker/blob/main/README.md",
   "changelog": "https://github.com/nscarpinatodev/scorpious187s-pf2e-sf2e-activity-tracker/blob/main/CHANGELOG.md",

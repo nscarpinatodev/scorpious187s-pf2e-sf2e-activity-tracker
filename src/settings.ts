@@ -1,16 +1,19 @@
 import type { PrivateNotesIO, StateIO } from "./adapters/storage.ts";
 import { MODULE_ID, SETTINGS } from "./constants.ts";
 import { PLAYER_VISIBILITY, type PlayerVisibility } from "./domain/visibility.ts";
-import { SOUND_MODES, type SoundMode, type WorkKind } from "./rules/work-sounds.ts";
+import { SOUND_MODES, type SoundMode, type SoundSet } from "./rules/work-sounds.ts";
 
 export const CHECK_TIMINGS = ["upfront", "as-needed"] as const;
 export type CheckTiming = (typeof CHECK_TIMINGS)[number];
 
-const FOLDER_SETTINGS: Readonly<Record<WorkKind, string>> = {
+const FOLDER_SETTINGS: Readonly<Record<SoundSet, string>> = {
   workshop: SETTINGS.workSoundFolderWorkshop,
   forge: SETTINGS.workSoundFolderForge,
   alchemy: SETTINGS.workSoundFolderAlchemy,
   study: SETTINGS.workSoundFolderStudy,
+  performance: SETTINGS.workSoundFolderPerformance,
+  piloting: SETTINGS.workSoundFolderPiloting,
+  city: SETTINGS.workSoundFolderCity,
 };
 
 /**
@@ -124,6 +127,15 @@ export function registerSettings(onStateChange: () => void, onSoundCue: (cue: un
     default: 0.5,
   });
 
+  game.settings.register(MODULE_ID, SETTINGS.workSoundCity, {
+    name: "PF2EAM.Settings.workSoundCity.name",
+    hint: "PF2EAM.Settings.workSoundCity.hint",
+    scope: "world",
+    config: true,
+    type: Boolean,
+    default: true,
+  });
+
   for (const [kind, key] of Object.entries(FOLDER_SETTINGS)) {
     game.settings.register(MODULE_ID, key, {
       name: `PF2EAM.Settings.workSoundFolder.${kind}`,
@@ -227,8 +239,13 @@ export function workSoundVolume(): number {
   return Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0.5;
 }
 
-/** The GM's own sound folder for a kind of work, or "" for the bundled clips. */
-export function workSoundFolder(kind: WorkKind): string {
+/** True when a day's second clip may be the city around the work (when there are city clips). */
+export function workSoundCity(): boolean {
+  return game.settings.get(MODULE_ID, SETTINGS.workSoundCity) !== false;
+}
+
+/** The GM's own sound folder for a kind of work (or the city), or "" for the bundled clips. */
+export function workSoundFolder(kind: SoundSet): string {
   const value = game.settings.get(MODULE_ID, FOLDER_SETTINGS[kind]);
   return typeof value === "string" ? value.trim() : "";
 }

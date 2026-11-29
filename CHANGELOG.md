@@ -2,7 +2,7 @@
 
 All notable changes to this module.
 
-## Unreleased
+## 0.3.0 — 2026-11-29
 
 - **SF2e credits.** In an SF2e world money is shown, entered and paid in credits: income goes onto
   the character's credstick (one is created if needed), and costs come off credsticks, then UPBs,
@@ -24,6 +24,12 @@ All notable changes to this module.
 - **Work sounds last as long as the time skip**: the clips loop and fade out when Calendaria's
   cinematic ends (or after one cinematic panel's length when no cinematic plays), instead of
   playing their whole length.
+- **Starfinder work sounds**: SF2e worlds get their own clips (3D printers and CNC machines,
+  servos and drills, a plasma cutter and a welder, lab equipment, keyboards and computer chatter, a
+  nightclub, a starship's hum; 31 clips), chosen from a listening page; PF2e keeps its own. New kinds of work:
+  Performance and Piloting. In SF2e the day's second clip is the city around the work (skycar
+  flybys, crowds and streets, a neon hum, a station announcement), with a setting to turn it off. Earn Income jobs now remember their
+  skill, so Work days sound like the job.
 - **NPC crews on projects** (house rule): put an NPC to work on a project phase; it banks a
   work-day for every day the world clock moves on, while the party is away. When a check is due the
   GM is told and makes it (rolled for the NPC, or entered); days keep banking meanwhile. A crew moves

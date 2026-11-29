@@ -322,9 +322,12 @@
       "workSoundFolder": {
         "workshop": "Your own sounds: workshop",
         "forge": "Your own sounds: forge",
-        "alchemy": "Your own sounds: alchemy",
+        "alchemy": "Your own sounds: alchemy or lab",
         "study": "Your own sounds: study",
-        "hint": "Optional. A folder of your own sound files for this kind of work, used instead of the module's. Leave empty for the bundled sounds."
+        "hint": "Optional. A folder of your own sound files for this kind of work, used instead of the module's. Leave empty for the bundled sounds.",
+        "performance": "Your own sounds: performance",
+        "piloting": "Your own sounds: piloting",
+        "city": "Your own sounds: city"
       },
       "eventsEvery": {
         "name": "Downtime events",
@@ -332,6 +335,10 @@
         "off": "Off",
         "week": "once a week",
         "month": "once a month"
+      },
+      "workSoundCity": {
+        "name": "Work sounds: the city around the work",
+        "hint": "On days someone works, the second clip is a city sound (a skycar going by, a crowd, a buzzing neon sign) instead of a second work clip. Starfinder worlds have bundled city clips; in Pathfinder worlds this needs a city sound folder."
       }
     },
     "Gate": {

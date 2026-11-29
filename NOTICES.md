@@ -52,6 +52,29 @@ Nail and Hammer #1 (#5), Boiling water (#149), Water bubbles (#150), Bottle clin
 turn #1 (#493), Pencil #1 (#221), by Joseph Sardin; Anvil #1 (#3589) and Anvil #2 (#3590), by Pablo
 Bergel; Great Page that Turns #1 (#362), by Denis Chardonnet.
 
+The Starfinder work sounds in `sounds/sf2e/` are cut down (trimmed to about 8 seconds, faded,
+level-matched, mostly mixed to mono; flybys kept whole) from the high-quality previews of recordings on Freesound.org
+released under Creative Commons 0 (public domain); credit is not required. Recordings used, as
+"title" by author (Freesound sound ID, https://freesound.org/s/<ID>/):
+"3D Printer" by johnchu (545642); "CNC Machine 02" by dnewtonjr (164008); "CNC Stepper Motors" by
+squashy555 (614362); "Servo motor working" by D31V228 (723999); "Electric_Drill" by uniuniversal
+(634322); "Plasma Cutter 01" by C-V (733483); "MIG Welding" by unfa (264827); "Laboratory fridge
+air-conditioner beeping humming plus door closing" by kentspublicdomain (324667); "Heart Monitor
+Beep" by samfk360 (148897); "Keyboard typing sounds: modded Omnikey 101" by zrrion (685984); "Sci-Fi
+computing, transmission 01_Stereo" by cabled_mess (757449); "COMTelm_Sci-fi computer data
+processing" by pryanic (773832); "Distant Dance Club" by DeVern (586173); "Outside an urban rave"
+by OSFX (410592); "Spaceship Interior Background Noise" by Suhuy (715175); "Flyby_RightToLeft" by
+ceich93 (318797); "Large Crowd Ambience" by a deleted Freesound user (383768); "ELECBuzz_Neon
+Fluorescent Light Hum with Pops and Crackles" by harrisonlace (871465); "Servo motor" by
+Burningmonkey (322021); "Arc Welding" by squashy555 (256915); "LA Trap Lab, Bubbling Chemicals" by
+LilMati (705949); "lab_ambience" by saangosu (688249); "Computer Room" by LilMati (363721);
+"sci-fi machine 3 (computer interface)" by chungus43A (610402); "Spaceship Interior Midflight Engine
+Pumping Background" by Suhuy (715176); "Whoosh_Passby_Spaceship_SciFi_Long_Stereo" by Nox_Sound
+(623014); "Blade Runner ambient 03 - vehicles outside the streets" by Simonus18 (727078); "City
+streets from far away" by BonnyOrbit (645851); "City Street Station Underground Sci-Fi" by szegvari
+(534197); "Aircraft Fighter City Fly Sci-Fi Fantasy Night Atmo Surround" by szegvari (609152);
+"Victoria Train Station Announcement and Ambience" by hyderpotter (245047).
+
 ## What this module does not include
 
 No artwork from Paizo or the game systems, and no copied rules text. Starfinder Second Edition

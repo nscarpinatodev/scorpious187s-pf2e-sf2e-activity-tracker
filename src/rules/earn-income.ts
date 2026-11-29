@@ -144,6 +144,8 @@ export interface EarnIncomeJob {
   retryAfter?: number;
   /** Days worked since the job's last check. */
   daysSinceCheck?: number;
+  /** The skill the job's check used, for the sound of the work. */
+  statistic?: string;
 }
 
 /** Retry intervals the module offers for average progress: a week, or a month for downtime of years. */
