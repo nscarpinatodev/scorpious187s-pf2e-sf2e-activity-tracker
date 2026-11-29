@@ -45,6 +45,7 @@ import { cancelProjectInState, deleteTemplate, saveTemplates, startProject, type
 import { exportTemplates, importTemplates } from "../domain/project-io.ts";
 import { EXAMPLE_PROJECT_TEMPLATES } from "../rules/project-templates.ts";
 import { CUSTOM_PROJECT_ID } from "../rules/project-planner.ts";
+import { NO_COMPANIONS, type Companions } from "../rules/planners.ts";
 import { isDegree } from "../domain/validation.ts";
 import type { RosterSnapshot } from "../domain/visibility.ts";
 import {
@@ -112,6 +113,8 @@ export interface ControllerPorts {
   /** True when the user currently owns the actor, per live document permissions. */
   userOwnsActor: (userId: string, actorUuid: string) => boolean;
   autoAccept: () => boolean;
+  /** Other modules that handle part of an activity (src/adapters/companions.ts). */
+  companions?: () => Companions;
   /** Snapshots of live documents for planners. */
   readings?: {
     actor(uuid: string): ActorReading | null;
@@ -161,6 +164,8 @@ export interface Decision {
   check?: CheckResult | null;
   /** True when this outcome must stay hidden from players. */
   secret: boolean;
+  /** Parts another module already handled during the roll (see Companions). */
+  handledElsewhere?: string[];
 }
 
 export interface Preview {
@@ -282,6 +287,7 @@ export class ActivityController {
       actor: this.#ports.readings.actor(actorUuid),
       targets: await this.#targets(targetUuids),
       project: projectFor(state, placeholder),
+      companions: this.companions(),
     });
     const problems = [...result.problems];
     for (const targetUuid of targetUuids) {
@@ -326,6 +332,11 @@ export class ActivityController {
     return this.#ports.store.apply((state) =>
       transitionAssignment(state, { rosterKey, assignmentId, to, expectedRevision, note }, ctx, this.#ports.registry),
     );
+  }
+
+  /** Modules that already handle part of an activity. None when the port is missing. */
+  companions(): Companions {
+    return this.#ports.companions?.() ?? NO_COMPANIONS;
   }
 
   /* ------------------------------------ GM: custom projects ------------------------------------ */
@@ -527,6 +538,7 @@ export class ActivityController {
       worldTime: this.#ports.worldTime(),
       actor: this.#ports.readings?.actor(assignment.actorUuid) ?? null,
       project: projectFor(state, assignment),
+      companions: this.companions(),
     };
   }
 
@@ -594,6 +606,8 @@ export class ActivityController {
       secret: decision.secret,
       dice: {},
       project: projectFor(state, assignment),
+      companions: this.companions(),
+      handledElsewhere: decision.handledElsewhere ?? [],
     };
     const dice: Record<string, number> = {};
     for (const request of planner.dice?.(base) ?? []) {
@@ -707,7 +721,7 @@ export class ActivityController {
     const members = roster.members
       .map((m) => ({ actor: readings.actor(m.uuid), travel: currentAssignment(load.state, rosterKey, m.uuid, "travel") }))
       .filter((m): m is { actor: ActorReading; travel: Assignment | null } => m.actor !== null);
-    return planHandoff(members);
+    return planHandoff(members, this.companions());
   }
 
   async applyHandoff(rosterKey: string, plan: HandoffPlan): Promise<string | null> {

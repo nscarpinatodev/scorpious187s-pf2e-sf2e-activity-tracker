@@ -36,7 +36,7 @@ From a fresh clone or a clean working tree:
 
 - [ ] `npm ci`, using the repository's `package-lock.json`. Node 22 or later (`package.json` `engines`).
 - [ ] `npm run check` passes: lint, typecheck, tests, build. Record the test count. Last recorded:
-      24 files, 816 passed, 4 todo, 0 failed.
+      24 files, 826 passed, 4 todo, 0 failed.
 - [ ] `npm run validate:manifest -- "<Foundry app dir>"` passes, or set `FOUNDRY_APP_DIR` to the
       folder containing `common/` and `client/` (for example
       `C:/Program Files/Foundry Virtual Tabletop/resources/app`). Needs a local Foundry install.

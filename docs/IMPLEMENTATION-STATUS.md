@@ -61,13 +61,13 @@ and the secret query handlers. Planners and `pf2eam.custom-project` are register
 | `npm install` | Installs dev dependencies. There are no runtime dependencies | OK when last run. Not re-run for this update |
 | `npm run lint` | ESLint over source, tests and tools | Pass, 0 problems (re-run for this update) |
 | `npm run typecheck` | `tsc --noEmit`, strict | Pass, 0 errors (re-run for this update) |
-| `npm run test` | Vitest, unit and integration | **24 files, 816 passed, 4 todo, 0 failed, 0 skipped** (re-run for this update) |
+| `npm run test` | Vitest, unit and integration | **24 files, 826 passed, 4 todo, 0 failed, 0 skipped** (re-run for this update) |
 | `npm run build` | Bundles to `dist/scripts/main.js`, copies manifest, templates, styles, lang | Pass when last run. Not re-run for this documentation update |
 | `npm run validate:manifest -- "<Foundry app dir>"` | Validates `module.json` with Foundry's real `BaseModule` schema | Pass against 14.371 when last run. Needs a local Foundry install (`FOUNDRY_APP_DIR` or an argument). Availability: `UNKNOWN` (expected: no `verified` field) |
 | `npm run package` | Builds and zips `dist/` to `package/pf2e-activity-manager.zip` | Pass when last run (18 files including the source map). Not re-run for this update |
 | `npm run check` | lint + typecheck + test + build | Pass when last run |
 
-Every one of the 816 tests is a mock test: in-memory fakes for Foundry, the system, documents and
+Every one of the 826 tests is a mock test: in-memory fakes for Foundry, the system, documents and
 storage. None runs inside Foundry.
 
 The 4 todo tests are known open gaps, written down as tests that do not run yet:
@@ -201,6 +201,12 @@ Found in runtime QA Run 2 and fixed (each re-checked in Foundry unless noted):
    refreshed in place.
 
 ## Known gaps and limitations
+
+- **Working with other modules** (`COMPATIBILITY.md`, "Working with other modules"): PF2e Automations,
+  PF2e Avoid Notice and PF2e Toolbelt are detected and left their part. Treat Wounds with PF2e
+  Automations was runtime-tested (Run 3); the Avoid Notice shield and Toolbelt identify paths are
+  unit-tested only. Detection relies on those modules' current setting keys and behaviour, audited
+  at the versions listed; a later version could change them.
 
 - **SF2e:** track only, and not run in Foundry at all. No SF2e result is claimed anywhere.
 - **Runtime coverage on PF2e:** not tested in Foundry: Craft, Subsist, Treat Disease, Create

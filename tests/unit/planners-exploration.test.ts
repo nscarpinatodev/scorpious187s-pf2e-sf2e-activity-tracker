@@ -762,3 +762,47 @@ describe("travel checks", () => {
     }
   });
 });
+
+describe("deferring to other modules", () => {
+  const none = { treatWoundsImmunity: null, raiseShields: null, avoidNoticeResults: null, identify: null };
+  const automations = { ...none, treatWoundsImmunity: "PF2e Automations" };
+
+  it("leaves the Treat Wounds immunity to PF2e Automations when it saw the targeted check, and keeps healing", () => {
+    const plan = treatWounds.plan(treatInput({ degree: 2, dice: { healing: 9 }, companions: automations, handledElsewhere: ["treat-wounds-immunity"] }));
+    expect(plan.steps.map((s) => s.id)).toEqual(["heal", "wounded"]);
+    expect(plan.cooldowns).toEqual([]);
+    expect(plan.gmDecisions.join(" ")).toContain("PF2e Automations applies the Treat Wounds immunity");
+  });
+
+  it("applies the immunity itself when PF2e Automations could not see the check (no target, secret or entered result)", () => {
+    const plan = treatWounds.plan(treatInput({ degree: 2, dice: { healing: 9 }, companions: automations, handledElsewhere: [] }));
+    expect(plan.steps.map((s) => s.id)).toContain("immunity");
+    expect(plan.cooldowns).toHaveLength(1);
+  });
+
+  it("refuses a patient who is still immune, whichever module gave the immunity", () => {
+    const immune = patient({ effects: [TREAT_WOUNDS_IMMUNITY] });
+    expect(treatWounds.eligibility!(treatInput({ targets: [immune] })).problems).toContain("The patient is still immune to Treat Wounds.");
+    // Not when the immunity is the one PF2e Automations gave for this very check.
+    expect(treatWounds.eligibility!(treatInput({ targets: [immune], handledElsewhere: ["treat-wounds-immunity"] })).problems).not.toContain("The patient is still immune to Treat Wounds.");
+  });
+
+  it("points Continual Recovery and Ward Medic to PF2e Automations when it is active", () => {
+    const feats = healer(1, { feats: ["continual-recovery", "ward-medic"] });
+    const notes = treatWounds.eligibility!(treatInput({ actor: feats, companions: automations })).gmDecisions.join(" ");
+    expect(notes).toContain("PF2e Automations shortens the immunity");
+    expect(notes).toContain("PF2e Automations gives every targeted patient the immunity");
+  });
+
+  it("leaves identifying the item to PF2e Toolbelt, still secret and with no public trace", () => {
+    for (const degree of [0, 1, 2, 3] as const) {
+      const plan = identifyMagic.plan(
+        input("pf2e.identify-magic", { degree, secret: true, assignment: assignment({ activityId: "pf2e.identify-magic", targetUuids: [ITEM] }), companions: { ...none, identify: "PF2e Toolbelt" } }),
+      );
+      expect(plan.steps).toEqual([]);
+      expect(plan.cooldowns).toEqual([]);
+      expect(plan.outcome).toMatchObject({ degree: null, secret: true, summary: "Resolved by the GM." });
+      expect(plan.secretNote).toContain("PF2e Toolbelt's Identify tool");
+    }
+  });
+});

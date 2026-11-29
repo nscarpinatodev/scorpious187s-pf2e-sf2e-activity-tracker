@@ -1,4 +1,4 @@
-import type { StepPlan } from "../domain/resolution.ts";
+import type { CooldownInput, StepPlan } from "../domain/resolution.ts";
 import type { Degree } from "../domain/types.ts";
 import { isUuid } from "../domain/validation.ts";
 import { DEGREE_LABELS, type ActivityPlanner, type ActorReading, type ItemReading, type ParsedInputs, type PlanInput, type PlannedOutcome } from "./planners.ts";
@@ -28,7 +28,7 @@ import { levelBasedDC, SIMPLE_DC, isRarity } from "./tables.ts";
  * here does not double anything — and the module never calls that action as well.
  */
 
-const TREAT_WOUNDS_IMMUNITY = "Compendium.pf2e.feat-effects.Item.Lb4q2bBAgxamtix5";
+export const TREAT_WOUNDS_IMMUNITY = "Compendium.pf2e.feat-effects.Item.Lb4q2bBAgxamtix5";
 const HEALERS_TOOLKITS = ["healers-toolkit", "healers-toolkit-expanded"];
 const REPAIR_TOOLKITS = ["repair-toolkit", "repair-toolkit-superb"];
 const HOUR = 3600;
@@ -122,7 +122,7 @@ export const treatWounds: ActivityPlanner = {
     const fullHour = raw.fullHour === true;
     return { inputs: { tier, fullHour }, targetUuids: isUuid(patient) ? [patient] : [], durationSeconds: fullHour ? HOUR : 600, problems };
   },
-  eligibility({ actor, targets, assignment }) {
+  eligibility({ actor, targets, assignment, companions, handledElsewhere }) {
     const problems: string[] = [];
     const warnings: string[] = [];
     const tier = TREAT_WOUNDS_TIERS[readTier(assignment.inputs.tier)];
@@ -138,10 +138,19 @@ export const treatWounds: ActivityPlanner = {
       else if (patient.hp.value >= patient.hp.max && patient.wounded === 0) problems.push("The patient is not injured.");
       if (patient.traits.some((t) => t === "construct" || t === "undead")) problems.push("Treat Wounds works on living creatures.");
       if (patient.dying > 0) warnings.push("The patient is dying. Healing a dying creature follows the system's own rules; the module will not apply it.");
+      // An immunity another module gave during this very check is this treatment's own, not a bar to it.
+      if (patient.effects?.includes(TREAT_WOUNDS_IMMUNITY) && !handledElsewhere?.includes("treat-wounds-immunity")) {
+        problems.push("The patient is still immune to Treat Wounds.");
+      }
     }
+    const automations = companions?.treatWoundsImmunity ?? null;
     const gmDecisions = featNotes(actor, {
-      "continual-recovery": "The healer has Continual Recovery (shorter immunity). Not automated: adjust the immunity by hand.",
-      "ward-medic": "The healer has Ward Medic (several patients). Not automated: assign one Treat Wounds per patient.",
+      "continual-recovery": automations
+        ? `The healer has Continual Recovery: ${automations} shortens the immunity when it applies it.`
+        : "The healer has Continual Recovery (shorter immunity). Not automated: adjust the immunity by hand.",
+      "ward-medic": automations
+        ? `The healer has Ward Medic: ${automations} gives every targeted patient the immunity. Healing is still one Treat Wounds per patient here.`
+        : "The healer has Ward Medic (several patients). Not automated: assign one Treat Wounds per patient.",
       "risky-surgery": "The healer has Risky Surgery. Not automated: decide whether it was used.",
       "natural-medicine": "The healer has Natural Medicine and may use Nature instead of Medicine. In the wilderness the GM may grant a circumstance bonus; not applied automatically.",
       "mortal-healing": "The healer has Mortal Healing. The system applies it only through its own Treat Wounds card; adjudicate the degree.",
@@ -194,6 +203,15 @@ export const treatWounds: ActivityPlanner = {
       summary = "Failure: no healing.";
     } else {
       summary = "Decided by the GM.";
+    }
+    // PF2e Automations already gave the immunity when it saw the targeted check (with Continual
+    // Recovery's shorter duration): leave it to that module, and do not record a 1-hour wait here.
+    const automations = input.companions?.treatWoundsImmunity ?? null;
+    if (automations && input.handledElsewhere?.includes("treat-wounds-immunity")) {
+      return outcome(input, summary, steps, {
+        warnings,
+        gmDecisions: [`${automations} applies the Treat Wounds immunity from the check's chat card.`],
+      });
     }
     // The immunity applies whatever the result, from the start of treatment.
     steps.push({
@@ -310,8 +328,16 @@ export const identifyMagic: ActivityPlanner = {
     const degree: Degree | null = input.degree;
     const steps: StepPlan[] = [];
     const gmDecisions: string[] = [];
-    const cooldowns = [];
+    const cooldowns: CooldownInput[] = [];
     let secretNote: string;
+    const toolbelt = input.companions?.identify ?? null;
+    if (toolbelt) {
+      // The item side (identifying it, remembering a failed attempt) is left to the other module.
+      secretNote = degree === null ? "Decided by the GM." : `${DEGREE_LABELS[degree]}. Record it in ${toolbelt}'s Identify tool.`;
+      if (degree === 0) gmDecisions.push("Critical failure: tell the player something false about the magic. The module never invents it.");
+      gmDecisions.push(`${toolbelt} manages identification: mark the result in its Identify tool. It keeps failed attempts on the item, where the item's owner can see them.`);
+      return { outcome: { resolution: input.method, degree: null, secret: true, summary: "Resolved by the GM." }, steps, cooldowns, warnings: [], gmDecisions, keepOpen: false, secretNote };
+    }
     if (degree === 2 || degree === 3) {
       secretNote = `${DEGREE_LABELS[degree]}: the character identifies it.`;
       if (itemUuid && isItemReading(item) && !item.identified) {

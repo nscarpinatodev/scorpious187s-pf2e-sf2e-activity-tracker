@@ -6,7 +6,7 @@ Last updated: 2026-11-28 (Phase 7).
 
 | Foundry VTT | System | Module | Source audit | Automated tests (mocks) | Runtime test in Foundry |
 |---|---|---|---|---|---|
-| 14.371 | PF2e 8.7.2 | 0.1.0 (working tree) | Done (`API-AUDIT.md`) | 24 files, 816 passed, 4 todo | Run 1 and Run 2, 2026-11-28, with gaps: other modules active, one player client, no second GM, several activities not run (`MANUAL-QA.md`) |
+| 14.371 | PF2e 8.7.2 | 0.1.0 (working tree) | Done (`API-AUDIT.md`) | 24 files, 826 passed, 4 todo | Runs 1–3, 2026-11-28, with gaps: other modules active, one player client, no second GM, several activities not run (`MANUAL-QA.md`) |
 | 14.371 | SF2e 1.7.2 | 0.1.0 (working tree) | Done for what the module reads at the track-only level | Included in the same suite | **Not run** |
 
 Automated tests run against in-memory fakes. They never establish compatibility.
@@ -18,9 +18,27 @@ What follows from the gaps:
 - At startup the module warns a GM if the Foundry build or the system version differs from the
   audited one (each system is compared with its own audited version). It does not claim support.
 
-No other version has been audited or tested. No compatibility with any other module has been
-tested, and none is claimed. Both runs had other modules active; a BBMM module prompt appeared in
-Run 2, unrelated to this module.
+No other version has been audited or tested. Compatibility with other modules is claimed only for
+the three listed under "Working with other modules", and only as tested there. All runs had other
+modules active; a BBMM module prompt appeared in Run 2, unrelated to this module.
+
+## Working with other modules
+
+Where a maintained module already does part of an activity better, this module leaves that part to
+it. Nothing is required: without them the module does everything itself. Detection reads only
+whether the module is active and, where it has one, its own feature setting
+(`src/adapters/companions.ts`). The Library tab lists what is being left to which module.
+
+| Module (version audited) | When | What is left to it | What this module still does |
+|---|---|---|---|
+| PF2e Automations 1.4.13 | Active | The Treat Wounds immunity, including Continual Recovery's 10 minutes and Ward Medic's several patients. It applies it from a public check card with the patient targeted, outside combat only | Targets the patient's token for a system roll (then restores the GM's targets) and waits up to 2 s for that module's immunity. **Only if it appears** does it leave it out; otherwise (in combat, a secret or entered result, no single token) it applies its own as before. Healing and wounded removal are always applied here. An immunity on the patient from any module blocks a new Treat Wounds |
+| PF2e Avoid Notice 14.0.2 | Active, and its `raiseShields` setting on | Raising held shields for Defend at combat start | The handoff no longer applies Raise a Shield. It still switches Avoid Notice characters to Stealth for initiative (that module does not; it compares the Stealth results with enemies' Perception, which the handoff now mentions) |
+| PF2e Toolbelt 3.62.0 | Active, and its `identify.enabled` setting on | Identifying the item and tracking failed attempts (on the item, where its owner can see them) | Rolls Identify Magic secretly and keeps the result GM-only, with a note to record it in Toolbelt's Identify tool. No set-identified step and no wait of its own |
+
+Compendium UUIDs are compared in their full form (`Compendium.<pack>.Item.<id>`); other modules may
+write the short form (`Compendium.<pack>.<id>`, as PF2e Automations does), and both match.
+Expired effects (`EffectPF2e#isExpired`) do not count as running, so an immunity follows the
+system's own expiry (in an encounter, the start of the patient's next turn).
 
 ## Supported scope
 

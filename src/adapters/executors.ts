@@ -1,4 +1,5 @@
 import type { StepOutcome } from "../app/controller.ts";
+import { normalizeCompendiumUuid } from "../domain/validation.ts";
 import { MODULE_ID } from "../constants.ts";
 import type { Operation, OperationStep } from "../domain/types.ts";
 
@@ -242,9 +243,9 @@ async function sourceFromUuid(uuid: string): Promise<Record<string, unknown> | n
 /** The compendium document an embedded item was created from (core _stats, or the legacy flag). */
 function sourceOf(item: ItemDoc): string | null {
   const stats = (item as unknown as { _stats?: { compendiumSource?: unknown } })._stats;
-  if (typeof stats?.compendiumSource === "string") return stats.compendiumSource;
+  if (typeof stats?.compendiumSource === "string") return normalizeCompendiumUuid(stats.compendiumSource);
   const legacy = (item.flags?.core as { sourceId?: unknown } | undefined)?.sourceId;
-  return typeof legacy === "string" ? legacy : null;
+  return typeof legacy === "string" ? normalizeCompendiumUuid(legacy) : null;
 }
 
 function findCreated(actor: ActorDoc, key: string): ItemDoc | undefined {
@@ -275,7 +276,7 @@ async function applyEffect(actor: ActorDoc, operation: Operation, step: Operatio
     const effectUuid = step.params.effectUuid;
     // The same effect already on the actor (e.g. Treat Wounds immunity from an earlier treatment) is
     // refreshed, not duplicated: it takes this step's receipt and start below.
-    const existing = typeof effectUuid === "string" ? actor.items.contents.find((item) => item.type === "effect" && sourceOf(item) === effectUuid) : undefined;
+    const existing = typeof effectUuid === "string" ? actor.items.contents.find((item) => item.type === "effect" && sourceOf(item) === normalizeCompendiumUuid(effectUuid)) : undefined;
     if (existing) {
       await existing.update({ [`flags.${MODULE_ID}.receipt`]: key });
       effect = existing;

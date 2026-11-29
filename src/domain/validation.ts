@@ -71,6 +71,16 @@ export function isDegree(value: unknown): value is Degree {
  * True for JSON-compatible data of bounded depth and size: plain objects, arrays, finite numbers,
  * strings, booleans and null. Used for stored activity-specific data, which is never executed.
  */
+/**
+ * The full form of a compendium document UUID. Foundry also accepts the short form without the
+ * document type ("Compendium.pf2e.feat-effects.<id>"), which other modules write; compare UUIDs in
+ * this form so both match.
+ */
+export function normalizeCompendiumUuid(uuid: string): string {
+  const short = /^Compendium\.([^.]+)\.([^.]+)\.([A-Za-z0-9]{16})$/.exec(uuid);
+  return short ? `Compendium.${short[1]}.${short[2]}.Item.${short[3]}` : uuid;
+}
+
 export function isJsonValue(value: unknown, depth = 0): boolean {
   if (depth > 6) return false;
   if (value === null || typeof value === "boolean") return true;

@@ -239,3 +239,14 @@ describe("assisted pf2e activities", () => {
     expect([...planned].sort()).toEqual([...ASSISTED_PF2E].map((slug) => `pf2e.${slug}`).sort());
   });
 });
+
+describe("normalizeCompendiumUuid", () => {
+  it("adds the document type to the short form and leaves everything else alone", async () => {
+    const { normalizeCompendiumUuid } = await import("../../src/domain/validation.ts");
+    expect(normalizeCompendiumUuid("Compendium.pf2e.feat-effects.Lb4q2bBAgxamtix5")).toBe("Compendium.pf2e.feat-effects.Item.Lb4q2bBAgxamtix5");
+    expect(normalizeCompendiumUuid("Compendium.pf2e.feat-effects.Item.Lb4q2bBAgxamtix5")).toBe("Compendium.pf2e.feat-effects.Item.Lb4q2bBAgxamtix5");
+    expect(normalizeCompendiumUuid("Actor.HiSSUjvlqlfWzKNK")).toBe("Actor.HiSSUjvlqlfWzKNK");
+    // Dots must be real separators.
+    expect(normalizeCompendiumUuid("CompendiumXpf2eXfeat-effectsXLb4q2bBAgxamtix5")).toBe("CompendiumXpf2eXfeat-effectsXLb4q2bBAgxamtix5");
+  });
+});

@@ -1,6 +1,6 @@
 import type { StepPlan } from "../domain/resolution.ts";
 import type { Assignment } from "../domain/types.ts";
-import type { ActorReading } from "./planners.ts";
+import { NO_COMPANIONS, type ActorReading, type Companions } from "./planners.ts";
 
 /**
  * Encounter handoff: what each character's exploration activity means when an encounter starts.
@@ -50,7 +50,7 @@ function holdsUsableShield(actor: ActorReading): boolean {
   return actor.items.some((item) => item.type === "shield" && item.held && (!item.hp || item.hp.value > item.hp.brokenThreshold));
 }
 
-export function planHandoff(members: readonly HandoffMember[]): HandoffPlan {
+export function planHandoff(members: readonly HandoffMember[], companions: Companions = NO_COMPANIONS): HandoffPlan {
   const steps: StepPlan[] = [];
   const lines: HandoffPlan["lines"] = [];
   const gmDecisions: string[] = [];
@@ -94,7 +94,9 @@ export function planHandoff(members: readonly HandoffMember[]): HandoffPlan {
       }
     }
     if (id === "pf2e.defend") {
-      if (holdsUsableShield(actor)) {
+      if (companions.raiseShields) {
+        notes.push(`${companions.raiseShields} raises the shield at combat start`);
+      } else if (holdsUsableShield(actor)) {
         steps.push({ id: slugFor(actor.uuid, "shield"), kind: "apply-effect", targetUuid: actor.uuid, label: `${actor.name}: Raise a Shield`, params: { effectUuid: RAISE_A_SHIELD_EFFECT } });
         notes.push("Shield raised");
       } else {
@@ -106,6 +108,9 @@ export function planHandoff(members: readonly HandoffMember[]): HandoffPlan {
   }
   if (members.some((m) => activity(m) === "pf2e.search")) {
     gmDecisions.push("Search: decide whether a free secret Seek applies. Nothing is revealed automatically.");
+  }
+  if (companions.avoidNoticeResults && members.some((m) => activity(m) === "pf2e.avoid-notice")) {
+    gmDecisions.push(`${companions.avoidNoticeResults} compares the Stealth initiative results with the enemies' Perception when combat starts.`);
   }
   gmDecisions.push("Initiative is rolled by the players and the GM as usual. The module rolls nothing.");
   return { steps, lines, gmDecisions, summary: `Encounter handoff for ${members.length} character${members.length === 1 ? "" : "s"}.` };

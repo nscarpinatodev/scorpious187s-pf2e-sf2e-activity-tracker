@@ -10,6 +10,22 @@ import { DomainError, type Degree, type Lane } from "../../domain/types.ts";
 import { DEGREE_LABELS, type FieldSpec } from "../../rules/planners.ts";
 import { validateTemplate } from "../../domain/projects.ts";
 import { MAX_IMPORT_BYTES } from "../../domain/project-io.ts";
+import { targetForRoll } from "../../adapters/companions.ts";
+import { TREAT_WOUNDS_IMMUNITY } from "../../rules/exploration.ts";
+
+/** True when the actor has a running Treat Wounds immunity, from any module. */
+function hasImmunity(actorUuid: string): boolean {
+  return readActor(actorUuid)?.effects?.includes(TREAT_WOUNDS_IMMUNITY) === true;
+}
+
+/** Waits briefly for another module's reaction to a chat card. */
+async function appears(test: () => boolean, timeoutMs = 2000): Promise<boolean> {
+  for (let waited = 0; waited <= timeoutMs; waited += 100) {
+    if (test()) return true;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  return false;
+}
 
 /**
  * The GM's step-by-step dialogs. Each flow gathers input, asks the controller to work out what
@@ -223,8 +239,20 @@ export async function resolveFlow(controller: ActivityController, ctx: ResolveCo
     earlyReason = typeof values.earlyReason === "string" && values.earlyReason.trim() ? values.earlyReason.trim() : undefined;
     if (needsEarlyReason && !earlyReason) throw new DomainError("not-due");
     if (method === "rolled") {
-      const check = await controller.rollCheck(ctx.rosterKey, ctx.assignmentId, { statistic, dc, secret, label: activityLabel, rollOptions: [`action:${definition.id.split(".")[1]}`] });
-      decision = { method, check, secret, actionId: ctx.actionId };
+      // PF2e Automations applies the Treat Wounds immunity from a public check card with the patient
+      // targeted (outside combat only). Target the patient for the roll and put the GM's own targets
+      // back; then leave the immunity to it only if it really appeared on the patient.
+      const patient = assignment.targetUuids[0];
+      const tryDefer = definition.id === "pf2e.treat-wounds" && !secret && !ctx.actionId && controller.companions().treatWoundsImmunity !== null && patient !== undefined && !hasImmunity(patient);
+      const restoreTargets = tryDefer ? targetForRoll(patient) : null;
+      let check;
+      try {
+        check = await controller.rollCheck(ctx.rosterKey, ctx.assignmentId, { statistic, dc, secret, label: activityLabel, rollOptions: [`action:${definition.id.split(".")[1]}`] });
+      } finally {
+        restoreTargets?.();
+      }
+      const deferred = restoreTargets !== null && patient !== undefined && (await appears(() => hasImmunity(patient)));
+      decision = { method, check, secret, actionId: ctx.actionId, handledElsewhere: deferred ? ["treat-wounds-immunity"] : [] };
     } else if (method === "manual") {
       decision = { method, degree: Number(values.degree) as Degree, statistic, dc, secret, actionId: ctx.actionId };
     } else {

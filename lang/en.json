@@ -654,6 +654,16 @@
       "not-permitted": "Only a GM can make this change.",
       "patient-dying": "The patient is dying: use the system's own healing so its dying rules apply.",
       "unsupported": "The system doesn't offer this here."
+    },
+    "Companion": {
+      "treatWoundsImmunity": "Treat Wounds immunity",
+      "treatWoundsImmunityDetail": "Left to {module} when it applies it: a Treat Wounds check rolled here targets the patient so {module} gives the immunity (with Continual Recovery and Ward Medic). {module} does this only outside combat; if no immunity appears, it is applied here instead. Healing and wounded removal are always applied here.",
+      "raiseShields": "Raise a Shield for Defend",
+      "raiseShieldsDetail": "Left to {module}, which raises held shields when combat starts.",
+      "avoidNoticeResults": "Avoid Notice results",
+      "avoidNoticeResultsDetail": "{module} compares Stealth initiative with the enemies' Perception. The encounter handoff here only switches initiative to Stealth.",
+      "identify": "Identifying items",
+      "identifyDetail": "Left to {module}'s Identify tool. Identify Magic is still rolled secretly here; mark the result in {module}."
     }
   }
 }

@@ -309,3 +309,24 @@ describe("planRestore", () => {
     expect(planRestore([])).toEqual([]);
   });
 });
+
+describe("planHandoff with PF2e Avoid Notice active", () => {
+  const companions = { treatWoundsImmunity: null, raiseShields: "PF2e Avoid Notice", avoidNoticeResults: "PF2e Avoid Notice", identify: null };
+
+  it("leaves Raise a Shield to PF2e Avoid Notice when its shield setting is on", () => {
+    const plan = planHandoff([member(actor(VALEROS, "Valeros", { items: [shield()] }), "pf2e.defend")], companions);
+    expect(plan.steps).toEqual([]);
+    expect(lineFor(plan, "Valeros")).toBe("PF2e Avoid Notice raises the shield at combat start");
+  });
+
+  it("still switches initiative to Stealth, which PF2e Avoid Notice does not do for characters, and says who compares the results", () => {
+    const plan = planHandoff([member(valeros, "pf2e.avoid-notice")], companions);
+    expect(plan.steps.map((s) => s.kind)).toEqual(["set-initiative-statistic"]);
+    expect(plan.gmDecisions.join(" ")).toContain("PF2e Avoid Notice compares the Stealth initiative results");
+  });
+
+  it("raises the shield itself when only the results comparison is in use", () => {
+    const plan = planHandoff([member(actor(VALEROS, "Valeros", { items: [shield()] }), "pf2e.defend")], { ...companions, raiseShields: null });
+    expect(plan.steps.map((s) => s.params)).toEqual([{ effectUuid: RAISE_A_SHIELD_EFFECT }]);
+  });
+});

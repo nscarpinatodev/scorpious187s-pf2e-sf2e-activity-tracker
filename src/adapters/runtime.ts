@@ -1,4 +1,5 @@
 import type { CheckRequest } from "../app/controller.ts";
+import { normalizeCompendiumUuid } from "../domain/validation.ts";
 import type { Degree } from "../domain/types.ts";
 import { isDegree } from "../domain/validation.ts";
 import type { ActorReading, CheckResult, DiceRequest, ItemReading } from "../rules/planners.ts";
@@ -107,7 +108,12 @@ export function readActor(uuid: string): ActorReading | null {
     items: actor.items.contents.filter((i) => PHYSICAL.has(i.type)).map((i) => readItem(i as unknown as ItemLike)),
     conModifier: abilities.con && typeof abilities.con.mod === "number" ? abilities.con.mod : null,
     traits: actor.traits ? [...actor.traits] : [],
-    effects: (actor.itemTypes?.effect ?? []).map((e) => e._stats?.compendiumSource).filter((s): s is string => typeof s === "string"),
+    // Effects still running: pf2e keeps an expired effect until it is removed (EffectPF2e#isExpired).
+    effects: (actor.itemTypes?.effect ?? [])
+      .filter((e) => (e as { isExpired?: boolean }).isExpired !== true)
+      .map((e) => e._stats?.compendiumSource)
+      .filter((s): s is string => typeof s === "string")
+      .map(normalizeCompendiumUuid),
     initiativeStatistic: typeof (system.initiative as AnyRecord | undefined)?.statistic === "string" ? ((system.initiative as AnyRecord).statistic as string) : null,
   };
 }

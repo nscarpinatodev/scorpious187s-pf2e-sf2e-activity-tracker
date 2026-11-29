@@ -62,6 +62,24 @@ export interface CheckResult {
   secret: boolean;
 }
 
+/**
+ * Other modules that already handle part of an activity. Each value is the module's title when it
+ * is active (and its feature is switched on), or null. Where one is set, the planners leave that
+ * part to it. Detected by src/adapters/companions.ts.
+ */
+export interface Companions {
+  /** PF2e Automations: applies the Treat Wounds immunity from the check's chat card. */
+  treatWoundsImmunity: string | null;
+  /** PF2e Avoid Notice with "Raise PC shields when Defending" on. */
+  raiseShields: string | null;
+  /** PF2e Avoid Notice: compares Stealth initiative with enemies' Perception at combat start. */
+  avoidNoticeResults: string | null;
+  /** PF2e Toolbelt with its Identify tool on. */
+  identify: string | null;
+}
+
+export const NO_COMPANIONS: Companions = Object.freeze({ treatWoundsImmunity: null, raiseShields: null, avoidNoticeResults: null, identify: null });
+
 export interface PlanInput {
   definition: ActivityDefinition;
   assignment: Assignment;
@@ -78,6 +96,13 @@ export interface PlanInput {
   dice: Record<string, number>;
   /** The custom project the assignment works on, with its pinned template. */
   project?: ProjectRecord | null;
+  /** Modules that handle part of this activity; the planner leaves that part to them. */
+  companions?: Companions;
+  /**
+   * Parts of this outcome another module already took care of during the roll (for example
+   * "treat-wounds-immunity" when PF2e Automations saw the targeted check).
+   */
+  handledElsewhere?: readonly string[];
 }
 
 export interface PlannedOutcome {

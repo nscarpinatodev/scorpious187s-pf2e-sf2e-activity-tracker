@@ -1,4 +1,5 @@
 import type { CustomRoster } from "../domain/types.ts";
+import { detectCompanions } from "./companions.ts";
 import { isUuid } from "../domain/validation.ts";
 import type { ActorSnapshot, NativeActivity, RosterSnapshot } from "../domain/visibility.ts";
 import type { Capability } from "../ui/manager/view-model.ts";
@@ -129,6 +130,20 @@ export function playersMaySeeClock(): boolean {
 }
 
 /** Feature detection for optional system integration. Reported in the Library tab. */
+/** One row per other module this module leaves part of an activity to. */
+function companionCapabilities(): Capability[] {
+  const c = detectCompanions();
+  const rows: [string, string | null][] = [
+    ["treatWoundsImmunity", c.treatWoundsImmunity],
+    ["raiseShields", c.raiseShields],
+    ["avoidNoticeResults", c.avoidNoticeResults],
+    ["identify", c.identify],
+  ];
+  return rows
+    .filter((row): row is [string, string] => row[1] !== null)
+    .map(([id, module]) => ({ id: `companion-${id}`, labelKey: `PF2EAM.Companion.${id}`, available: true, detailKey: `PF2EAM.Companion.${id}Detail`, detailData: { module } }));
+}
+
 export function detectCapabilities(): Capability[] {
   const hasParties = game.actors.filter((a) => a.type === "party").length > 0;
   const sampleCharacter = game.actors.find((a) => a.type === "character");
@@ -159,6 +174,7 @@ export function detectCapabilities(): Capability[] {
       available: true,
       detailKey: "PF2EAM.Capability.timeAdvanceYes",
     },
+    ...companionCapabilities(),
     {
       id: "gm-private-storage",
       labelKey: "PF2EAM.Capability.privateStorage",

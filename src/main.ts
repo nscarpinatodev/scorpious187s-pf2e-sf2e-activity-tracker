@@ -6,6 +6,7 @@ import { worldTime } from "./adapters/time.ts";
 import { executor } from "./adapters/executors.ts";
 import { checks, clock, dice, readings } from "./adapters/runtime.ts";
 import { registerSecretQueries, SecretStore } from "./adapters/secret-store.ts";
+import { detectCompanions } from "./adapters/companions.ts";
 import { PlannerRegistry } from "./rules/planners.ts";
 import { EXPLORATION_PLANNERS } from "./rules/exploration.ts";
 import { DOWNTIME_PLANNERS } from "./rules/downtime-planners.ts";
@@ -87,6 +88,7 @@ Hooks.once("init", () => {
     clock,
     executor,
     secrets,
+    companions: detectCompanions,
   });
 
   const created = createApi({

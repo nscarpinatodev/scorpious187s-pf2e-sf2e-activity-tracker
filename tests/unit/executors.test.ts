@@ -794,6 +794,16 @@ describe("apply-effect", () => {
     expect(actor.items.contents).toHaveLength(1);
   });
 
+  it("recognises the same effect written in the short compendium UUID form other modules use", async () => {
+    const actor = new FakeActor("KYRA000000000001");
+    const [other] = await actor.createEmbeddedDocuments("Item", [{ name: "Effect: Treat Wounds Immunity", type: "effect" }]);
+    (other as unknown as { _stats: { compendiumSource: string } })._stats = { compendiumSource: IMMUNITY.replace(".Item.", ".") };
+    actor.createEmbeddedDocuments.mockClear();
+    expect(await executor.execute(operation(), step("apply-effect", actor.uuid, { effectUuid: IMMUNITY, start: 7000 }), worldTime)).toEqual({ status: "done" });
+    expect(actor.createEmbeddedDocuments).not.toHaveBeenCalled();
+    expect(actor.items.contents).toHaveLength(1);
+  });
+
   it("leaves the start alone when the rule gives none", async () => {
     const actor = new FakeActor("KYRA000000000001");
     await executor.execute(operation(), step("apply-effect", actor.uuid, { effectUuid: IMMUNITY }), worldTime);

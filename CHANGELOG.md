@@ -15,6 +15,10 @@ currently says 0.1.0).
 
 ### Added
 
+- Works with PF2e Automations (Treat Wounds immunity), PF2e Avoid Notice (Raise a Shield for
+  Defend) and PF2e Toolbelt (identifying items): where one is active, the module leaves that part
+  to it and lists it in the Library tab. None is required.
+
 - Activity tracking per party actor or GM-defined roster; player proposals with GM review;
   history with export; the manager window; launchers (token controls, macro, party sheet button);
   a public API (`docs/EXTENSION-API.md`). Both systems.

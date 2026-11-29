@@ -26,6 +26,8 @@ interface FoundryUser {
   can(action: string): boolean;
   /** Point-to-point query relayed by the server to this user only (client/documents/user.mjs). */
   query(name: string, data: unknown, options?: { timeout?: number }): Promise<unknown>;
+  /** Tokens this user targets (client/documents/user.mjs). */
+  readonly targets: Set<unknown>;
 }
 
 interface FoundryDocumentStats {
@@ -82,6 +84,7 @@ interface FoundryModule {
   readonly id: string;
   readonly active: boolean;
   readonly version: string;
+  readonly title?: string;
   /** Conventional slot for a module's public API. Not declared by core; assigned by the module itself. */
   api?: unknown;
 }
@@ -102,6 +105,8 @@ interface FoundryGame {
     register(namespace: string, key: string, config: FoundrySettingConfig): void;
     get(namespace: string, key: string): unknown;
     set(namespace: string, key: string, value: unknown): Promise<unknown>;
+    /** Registered settings, keyed "namespace.key" (client/helpers/client-settings.mjs). */
+    readonly settings: Map<string, unknown>;
   };
   readonly time: {
     readonly worldTime: number;
@@ -274,6 +279,8 @@ declare const game: FoundryGame;
 declare const ui: { notifications: FoundryNotifications; controls?: { render(options?: object): unknown } };
 /** Only the members this module uses. `queries` holds handlers keyed by prefixed name (client/config.mjs). */
 declare const CONFIG: { queries: Record<string, unknown> };
+/** The canvas; null before it is ready. Only the token layer is read (client/canvas/layers/tokens.mjs). */
+declare const canvas: { tokens?: unknown } | null;
 declare const CONST: {
   DOCUMENT_OWNERSHIP_LEVELS: { NONE: number; LIMITED: number; OBSERVER: number; OWNER: number };
 };

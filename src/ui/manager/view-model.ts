@@ -42,6 +42,8 @@ export interface Capability {
   labelKey: string;
   available: boolean;
   detailKey: string;
+  /** Values for the detail text's {placeholders}. */
+  detailData?: Record<string, string>;
 }
 
 export interface ViewInput {
@@ -725,7 +727,7 @@ export function buildManagerView(input: ViewInput): ManagerView {
     capabilities: input.capabilities.map((c) => ({
       label: localize(c.labelKey),
       available: c.available,
-      detail: localize(c.detailKey),
+      detail: localize(c.detailKey, c.detailData),
     })),
     projects: projectViews(input.state, selected?.key ?? null, names, { isGM: viewer.isGM, canWrite: input.canWrite, localize }),
     templates: viewer.isGM ? templateRows(input.state.projectTemplates) : [],

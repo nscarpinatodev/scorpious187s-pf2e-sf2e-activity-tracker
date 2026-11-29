@@ -180,6 +180,32 @@ Run the whole checklist in an SF2e 1.7.2 world and record it separately, plus:
 | 2026-11-28 | Claude (GM session) | 14.371 | PF2e 8.7.2 | 0.1.0, not loaded | 18 active | Pre-load checks | Pass |
 | 2026-11-28 | Claude (GM and one player at once) | 14.371 | PF2e 8.7.2 | 0.1.0, working tree | 18 active | Run 1: A1–A4, B, F2 | Pass after fixes, with gaps |
 | 2026-11-28 | Claude (GM and one player at once) | 14.371 | PF2e 8.7.2 | 0.1.0, working tree | Others active (a BBMM prompt appeared) | Run 2: Phases 2–6 | Pass after fixes, with gaps |
+| 2026-11-28 | Claude (GM) | 14.371 | PF2e 8.7.2 | 0.1.0, working tree | PF2e Automations 1.4.13, PF2e Avoid Notice 14.0.2, PF2e Toolbelt 3.62.0 and socketlib enabled for the run, then disabled again | Run 3: working with other modules | Pass after fixes |
+
+## Run 3 — 2026-11-28, working with other modules
+
+The four modules were off in the world; they were switched on for this run and back off afterwards.
+An unlinked encounter (round 4) stays running in this world.
+
+| Check | Result |
+|---|---|
+| Detection | Pass. The Library listed Treat Wounds immunity → PF2e Automations, Raise a Shield → PF2e Avoid Notice (its `raiseShields` was on by default), Avoid Notice results → PF2e Avoid Notice. Toolbelt's `identify.enabled` was off by default, so Identify Magic stayed with this module, as intended |
+| Running immunity blocks a new Treat Wounds | Pass. During the encounter the old immunity had not expired (pf2e expires it at the patient's next turn start); the assign form said so, and an override with a reason worked |
+| Treat Wounds during the encounter, system roll | Pass. PF2e Automations does nothing during combat; no immunity appeared, so this module applied its own (with its receipt). The GM's targets were restored after the roll |
+| Treat Wounds outside an encounter, system roll | Pass after two fixes. To simulate no encounter without changing the world, `game.combat` was made to read as empty in the GM browser for that one roll (a client-side test shim; nothing saved). PF2e Automations applied its immunity; this module left the immunity step and the 1-hour wait out, and raised no "still immune" problem at apply |
+| Cleanup | The manual damage step was skipped, the temporary token deleted, and the four modules switched off again; the encounter was left at round 4 |
+
+Defects found in Run 3 and fixed:
+- The first build left the immunity to PF2e Automations whenever the patient was targeted. During
+  combat PF2e Automations does nothing, so the patient got no immunity at all. Now the immunity is
+  left out only if it actually appears on the patient after the roll.
+- PF2e Automations writes the short compendium UUID; this module did not recognise its effect and
+  added a second. UUIDs are now compared in full form, here and in the executor's effect refresh.
+- At apply, the immunity PF2e Automations had just given was reported as "still immune". An
+  immunity from this same check is no longer a problem.
+
+Not tested in Run 3: the Defend shield handoff with PF2e Avoid Notice (unit-tested), and PF2e
+Toolbelt with its Identify tool on (unit-tested).
 
 ## Run 2 — 2026-11-28, PF2e Bugtest World
 
