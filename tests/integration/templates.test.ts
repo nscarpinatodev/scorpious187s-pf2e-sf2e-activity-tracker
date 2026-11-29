@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { assignActivity } from "../../src/domain/operations.ts";
 import type { RosterSnapshot, Viewer } from "../../src/domain/visibility.ts";
 import { buildManagerView, type ManagerView, type SlotProposal, type ViewInput } from "../../src/ui/manager/view-model.ts";
+import { customProjectActivity } from "../../src/rules/project-planner.ts";
 import { actor, contextFactory, emptyState, GM_USER, KYRA, makeRegistry, PARTY_A, PLAYER_ONE, proposal, roster, VALEROS, currentIn } from "../fixtures/helpers.ts";
 
 /**
@@ -179,6 +180,23 @@ describe("templates render with the real view model", () => {
     expect(html).toContain('<option value="pf2e.earn-income">');
     expect(html).not.toContain('<option value="pf2e.scout">');
     expect(html).toContain("No activity chosen");
+  });
+
+  it("downtime tab: the calendar and projects only where the system has them (not sf2e)", () => {
+    const sf2e = build(GM, { registry: makeRegistry("sf2e"), calendarAvailable: false });
+    const html = template("manager/mode-tab.hbs")({ view: sf2e, tab: tab("downtime"), mode: sf2e.modes.downtime, partId: "x" });
+    expect(html).not.toContain('data-action="openCalendar"');
+    expect(html).not.toContain('data-action="startProject"');
+    expect(html).toContain('data-action="workDays"');
+    expect(template("manager/library.hbs")({ view: sf2e })).not.toContain('data-action="addExampleTemplates"');
+
+    const withRules = makeRegistry("pf2e");
+    withRules.register(customProjectActivity());
+    const pf2e = build(GM, { registry: withRules, calendarAvailable: true });
+    const full = template("manager/mode-tab.hbs")({ view: pf2e, tab: tab("downtime"), mode: pf2e.modes.downtime, partId: "x" });
+    expect(full).toContain('data-action="openCalendar"');
+    expect(full).toContain('data-action="startProject"');
+    expect(template("manager/library.hbs")({ view: pf2e })).toContain('data-action="addExampleTemplates"');
   });
 
   it("history tab: entries newest first, and an empty state", () => {

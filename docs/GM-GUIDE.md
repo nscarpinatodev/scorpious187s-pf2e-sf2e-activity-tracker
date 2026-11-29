@@ -144,7 +144,7 @@ The module uses the world clock the system shows (the PF2e world clock in PF2e w
 - **Finishing early:** you can resolve an Active task before it is due. The form asks for a reason,
   which is logged.
 - **Calendaria:** when the Calendaria module is active, the clock buttons move time with its
-  cinematic time skip (setting **Use Calendaria's time skip**), and downtime days end at **dawn of
+  cinematic time skip (setting **Use Calendaria's time skip**; not for moves of 10 minutes or less), and downtime days end at **dawn of
   the next day**: each day is its own skip to the next sunrise, so players see the days go by.
   Without Calendaria, downtime days move the clock by whole days at once.
 
@@ -289,7 +289,8 @@ players: what happened, and each change made (✓), skipped, or still waiting fo
 ## The downtime calendar
 
 For more than one activity over a stretch of days ("Earn Income for two days, rest for two days,
-then Craft for three"), use the **Downtime calendar** button on the Downtime tab.
+then Craft for three"), use the **Downtime calendar** button on the Downtime tab. PF2e only: in
+SF2e worlds the calendar, like custom projects, is not shown.
 
 1. **Plan downtime:** enter how many days the party has. Each character gets that many days, and
    the days are granted to them in the same step.

@@ -132,11 +132,13 @@ and, at these versions, the same commit as PF2e 8.7.2.
 |---|---|---|---|
 | System identity | `systems/sf2e/system.json` | `id` `sf2e`, 1.7.2, Foundry 14.371 | Startup gate, manifest |
 | Namespace | `sf2e.mjs` | Exposes `game.pf2e`; there is no `game.sf2e` | The adapter reads `game.pf2e` in both systems |
-| Party, exploration, world clock | `sf2e.mjs`; shared source | Same shapes as PF2e | Rosters, sheet comparison, clock. Not seen running |
+| Party, exploration, world clock | `sf2e.mjs`; shared source | Same shapes as PF2e | Rosters, sheet comparison, clock. Runtime (Run 11): the party listed, Scout on the sheet matched |
 | Action compendium | `system.sf2e.json`; installed `packs/actions` | Pack `sf2e.actions`, 263 items | `Compendium.sf2e.actions.Item.<id>` |
 | How the pack is assembled | `build/lib/compendium-pack.ts`, `build/duplicates.json` | SF2e's own files plus copied PF2e files with the same `_id` | Why IDs match across systems while text differs |
 | Missing in SF2e | Installed pack | No Sustain an Effect, Identify Alchemy or Long-Term Rest | Not registered for SF2e |
-| Item flags | `build/lib/compendium-pack.ts` | `flags.sf2e`, not `flags.pf2e` | The module reads no system flags |
+| Item flags | `build/lib/compendium-pack.ts` | `flags.sf2e`, not `flags.pf2e` | Not read |
+| Check chat message flags | Runtime, SF2e 1.7.2 (Run 11) | A roll's context is `flags.sf2e.context` (`type`, `options` with the request marker and `check:reroll:hero-points`, `dc.value`, `isReroll`); the roll is a `CheckRoll` with `degreeOfSuccess` | Player-rolled checks and rerolls, read by `checkContext` from `flags[game.system.id]`. Before 0.2.0 the module read only `flags.pf2e` and missed SF2e rolls |
+| `game.pf2e.Check.rerollFromMessage`, `actor.getResource("hero-points")`, `game.pf2e.worldClock`, `CONFIG.PF2E.worldClock` | Runtime, SF2e 1.7.2 (Run 11) | Present as in PF2e; the Hero Point reroll spent the point and tagged the card | Rerolls, dates without Calendaria |
 
 **Not audited for SF2e:** everything in "PF2e 8.7.2: Phases 2–6": rolls, HP and condition
 helpers, effects and their UUIDs, credits and currency items, initiative. None of it is used in an

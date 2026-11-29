@@ -77,6 +77,8 @@ export interface ViewInput {
   historyFilter?: HistoryCategory | null;
   /** True where the encounter handoff's effects exist (pf2e only for now). */
   handoffSupported?: boolean;
+  /** True when the downtime calendar can run at least one activity in this world (pf2e today). */
+  calendarAvailable?: boolean;
 }
 
 export interface ActivityOption {
@@ -288,6 +290,10 @@ export interface ManagerView {
   canAdvance: boolean;
   /** GM encounter handoff button. */
   canHandoff: boolean;
+  /** The downtime calendar has activities it can run in this world. */
+  calendarAvailable: boolean;
+  /** Custom projects exist in this world (pf2e today: they pay in coins). */
+  projectsAvailable: boolean;
   nextEventLabel: string | null;
   /** Operations a GM must look at (interrupted, failed, manual steps). GM only. */
   attention: OperationView[];
@@ -716,6 +722,8 @@ export function buildManagerView(input: ViewInput): ManagerView {
     showClock: input.showWorldClock,
     canAdvance: viewer.isGM && input.canWrite,
     canHandoff: viewer.isGM && input.canWrite && input.handoffSupported === true,
+    calendarAvailable: input.calendarAvailable === true,
+    projectsAvailable: input.registry.has(CUSTOM_PROJECT_ID),
     nextEventLabel: (() => {
       if (!viewer.isGM) return null;
       const next = nextClockEvent(input.state, input.worldTime);

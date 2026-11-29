@@ -55,9 +55,20 @@ export function secondsToNextDawn(): number | null {
   }
 }
 
-/** Advances the world clock, through Calendaria's cinematic time skip when it is active and enabled. */
+/** Moves of this many seconds or fewer never play the cinematic (the owner's rule: 10 minutes). */
+export const CINEMATIC_MIN_SECONDS = 600;
+
+/** True when a clock move is long enough for Calendaria's cinematic: more than 10 minutes. */
+export function longEnoughForCinematic(seconds: number): boolean {
+  return seconds > CINEMATIC_MIN_SECONDS;
+}
+
+/**
+ * Advances the world clock, through Calendaria's cinematic time skip when it is active, enabled and
+ * the move is longer than 10 minutes. Shorter moves just move the clock.
+ */
 export async function advanceWorldTime(seconds: number): Promise<void> {
-  const api = calendariaCinematicEnabled() ? calendaria() : null;
+  const api = calendariaCinematicEnabled() && longEnoughForCinematic(seconds) ? calendaria() : null;
   if (api) {
     await api.advanceTime(seconds, { cinematic: true });
     return;

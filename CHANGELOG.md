@@ -2,8 +2,16 @@
 
 All notable changes to this module.
 
-## Unreleased
+## 0.2.0 — 2026-11-29
 
+- **SF2e, tested in Foundry for the first time** (SF2e 1.7.2, track only). Fixed: a player's roll
+  from a check request was never picked up in SF2e (the system keeps a roll's check context under
+  `flags.sf2e`, not `flags.pf2e`), so the GM waited forever; Hero Point rerolls had the same
+  problem. The downtime calendar button, the Projects section and the project templates are no
+  longer shown in SF2e, where they could not run anything. Work sounds now play for SF2e downtime
+  activities. The Library no longer says checks cannot be rolled in SF2e: they roll with the
+  system and are recorded.
+- **Calendaria's cinematic** plays only for clock moves longer than 10 minutes.
 - **Calendar dates:** the downtime calendar shows each character's days as a month-style calendar
   with the world's real dates (Calendaria's calendar when it is active, otherwise the system's world
   clock), plus a whole-party view. Players who may not see the world clock see day numbers.

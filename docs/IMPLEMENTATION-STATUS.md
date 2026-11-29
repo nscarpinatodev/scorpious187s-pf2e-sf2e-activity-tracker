@@ -1,11 +1,11 @@
 # Implementation status
 
-Last updated: 2026-11-28. Current phase: **Phase 7 (audit, QA and release preparation).**
+Last updated: 2026-11-29 (version 0.2.0). Current phase: **Phase 7 (audit, QA and release preparation).**
 
 | System | State |
 |---|---|
 | `pf2e` | Phases 1–6 implemented. Two runtime QA runs in Foundry (`MANUAL-QA.md`, "Run 1" and "Run 2"). Several activities and situations are still not tested at runtime (listed below) |
-| `sf2e` | **Track only.** No planner, no custom projects, no encounter handoff. **Not run in Foundry at all.** The owner will test SF2e later. Nothing below about PF2e automation or PF2e runtime results applies to SF2e |
+| `sf2e` | **Track only.** No planner, no custom projects, no downtime calendar, no encounter handoff. Runtime-tested in Foundry once (`MANUAL-QA.md` Run 11, world "SF2e System Test", GM and one player). Nothing below about PF2e automation applies to SF2e |
 
 Later tasks should start here, then read `API-AUDIT.md`, `COMPATIBILITY.md`,
 `RULES-TRACEABILITY.md` and `MIGRATION-RECOVERY.md`.
@@ -52,7 +52,7 @@ and the secret query handlers. Planners and `pf2eam.custom-project` are register
 | Node.js | 24.15.0 |
 | TypeScript / Vite / Vitest / ESLint | 5.9.3 / 8.4.0 / 5.1.2 / 10.16.0 |
 | Runtime test inside Foundry, PF2e | Run 1 and Run 2, both 2026-11-28, Foundry 14.371 / PF2e 8.7.2, world "PF2e Bugtest World", other modules active |
-| Runtime test inside Foundry, SF2e | **None** |
+| Runtime test inside Foundry, SF2e | Run 11, 2026-11-29, Foundry 14.371 / SF2e 1.7.2 / Calendaria 1.4.11, world "SF2e System Test", GM and one player, other modules active |
 
 ## Commands and results (2026-11-28)
 
@@ -61,7 +61,7 @@ and the secret query handlers. Planners and `pf2eam.custom-project` are register
 | `npm install` | Installs dev dependencies. There are no runtime dependencies | OK when last run. Not re-run for this update |
 | `npm run lint` | ESLint over source, tests and tools | Pass, 0 problems (re-run for this update) |
 | `npm run typecheck` | `tsc --noEmit`, strict | Pass, 0 errors (re-run for this update) |
-| `npm run test` | Vitest, unit and integration | **28 files, 894 passed, 4 todo, 0 failed, 0 skipped** (re-run for this update) |
+| `npm run test` | Vitest, unit and integration | **30 files, 899 passed, 4 todo, 0 failed, 0 skipped** (re-run for this update) |
 | `npm run build` | Bundles to `dist/scripts/main.js`, copies manifest, templates, styles, lang | Pass when last run. Not re-run for this documentation update |
 | `npm run validate:manifest -- "<Foundry app dir>"` | Validates `module.json` with Foundry's real `BaseModule` schema | Pass against 14.371 when last run. Needs a local Foundry install (`FOUNDRY_APP_DIR` or an argument). Availability: `UNKNOWN` (expected: no `verified` field) |
 | `npm run package` | Builds and zips `dist/` to `package/pf2e-activity-manager.zip` | Pass when last run (18 files including the source map). Not re-run for this update |
@@ -208,7 +208,9 @@ Found in runtime QA Run 2 and fixed (each re-checked in Foundry unless noted):
   unit-tested only. Detection relies on those modules' current setting keys and behaviour, audited
   at the versions listed; a later version could change them.
 
-- **SF2e:** track only, and not run in Foundry at all. No SF2e result is claimed anywhere.
+- **SF2e:** track only. Run 11 covered the manager, sheet comparison, assignments, proposals,
+  rolled and player-rolled checks with a Hero Point reroll, the clock with Calendaria, Work days with
+  work sounds, and a result card. Not run: secret checks, a second player, other modules disabled.
 - **Runtime coverage on PF2e:** not tested in Foundry: Craft, Subsist, Treat Disease, Create
   Forgery, Learn a Spell, Long-Term Rest, Retraining, Refocus, Repair; a second GM; two players
   at once; concurrency; restart in the middle of an operation; template import and export through
@@ -237,14 +239,13 @@ Found in runtime QA Run 2 and fixed (each re-checked in Foundry unless noted):
 Made 2026-11-28 (`RELEASE-CHECKLIST.md`, section 1): MIT License; authors Scorpious187; GitHub
 release URLs on the project repository; Paizo Community Use Policy statement and ORC attribution
 (`NOTICES.md`); version 0.1.0; title "Scorpious187's PF2e & SF2e Activity Manager"; public
-release. Still open: SF2e runtime QA, which needs the owner to switch to an SF2e world, and listing
-the module on foundryvtt.com.
+release. Still open: listing the module on foundryvtt.com.
 
 ## Next steps
 
 1. Owner decisions above.
 2. Runtime QA for the items listed as not tested, with two player clients and a second GM, in a
    disposable world with other modules disabled (`MANUAL-QA.md`).
-3. SF2e runtime QA, recorded separately.
+3. SF2e: more runtime QA (secret checks, two players), and an SF2e audit before any SF2e automation.
 4. Fix the stale Library capability list and the manifest description.
 5. Then follow `RELEASE-CHECKLIST.md`. No push, publication or release without the owner's approval.

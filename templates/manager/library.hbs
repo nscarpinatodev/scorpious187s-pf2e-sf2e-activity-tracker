@@ -16,6 +16,7 @@
     <p class="pf2eam-hint">{{localize "PF2EAM.Library.settingsHint"}}</p>
   </div>
 
+  {{#if view.projectsAvailable}}
   <h3>{{localize "PF2EAM.Template.title"}}</h3>
   <p class="pf2eam-hint">{{localize "PF2EAM.Template.hint"}}</p>
   <div class="pf2eam-toolbar">
@@ -53,6 +54,7 @@
     </table>
   {{else}}
     <p class="pf2eam-empty">{{localize "PF2EAM.Template.empty"}}</p>
+  {{/if}}
   {{/if}}
 
   <h3>{{localize "PF2EAM.Library.activities"}}</h3>

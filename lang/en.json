@@ -276,7 +276,8 @@
       "privateStorage": "Private GM notes",
       "privateStorageDetail": "Kept in this browser only. Foundry shares all world data with every connected player, so nothing secret is stored in the world.",
       "nativeRollsYes": "Assisted activities roll with the system's own roller and show every change for approval first. Secret checks are rolled on the GM's browser and kept GM-only.",
-      "timeAdvanceYes": "GMs advance the world clock from the window; timed tasks become due, and nothing is resolved without a GM."
+      "timeAdvanceYes": "GMs advance the world clock from the window; timed tasks become due, and nothing is resolved without a GM.",
+      "nativeRollsRecordOnly": "Checks roll with the system's own roller and the result is recorded. No rules act on it yet in this system: track only."
     },
     "Settings": {
       "autoAccept": {

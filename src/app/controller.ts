@@ -80,7 +80,7 @@ import {
 } from "../domain/plans.ts";
 import { CALENDAR_PROPOSAL_SCHEMA, parseCalendarProposal, type CalendarProposal, type CalendarProposalParse } from "../domain/plan-proposals.ts";
 import { CALENDAR_BEHAVIORS, checksNeeded, firstDayNeedingCheck, runPlan, type CheckNeed, type RunnerInput } from "../rules/plan-runner.ts";
-import { workKindOf, type WorkKind } from "../rules/work-sounds.ts";
+import { soundsBySkill, workKindOf, type WorkKind } from "../rules/work-sounds.ts";
 import type { RosterSnapshot } from "../domain/visibility.ts";
 import {
   PlannerRegistry,
@@ -556,12 +556,12 @@ export class ActivityController {
   /** What a piece of work sounds like (see src/rules/work-sounds.ts). */
   async #workKind(activityId: string, targetUuids: readonly string[], statistic: string | null): Promise<WorkKind | null> {
     let item: { type?: string; traits?: string[] } | null = null;
-    if (activityId === "pf2e.craft" && targetUuids[0]) {
+    if ((activityId === "pf2e.craft" || activityId === "sf2e.craft") && targetUuids[0]) {
       const [reading] = await this.#targets([targetUuids[0]]);
       item = reading && "hardness" in reading ? { type: reading.type, traits: (reading as { traits?: string[] }).traits ?? [] } : null;
     }
     // Earn Income with no known skill is taken as ordinary work.
-    if (activityId === "pf2e.earn-income" && !statistic) return "workshop";
+    if (soundsBySkill(activityId) && !statistic) return "workshop";
     return workKindOf({ activityId, statistic, item });
   }
 

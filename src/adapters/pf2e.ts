@@ -164,9 +164,10 @@ export function detectCapabilities(): Capability[] {
     {
       id: "native-rolls",
       labelKey: "PF2EAM.Capability.nativeRolls",
-      // Assisted rules (and their rolls) are registered for pf2e only; sf2e is not yet audited for them.
-      available: game.system.id === "pf2e",
-      detailKey: game.system.id === "pf2e" ? "PF2EAM.Capability.nativeRollsYes" : "PF2EAM.Capability.notImplemented",
+      // Checks roll with the system in both systems (sf2e runtime-tested, Run 11). Assisted rules that act
+      // on the result are registered for pf2e only; in sf2e a result is recorded and nothing is applied.
+      available: true,
+      detailKey: game.system.id === "pf2e" ? "PF2EAM.Capability.nativeRollsYes" : "PF2EAM.Capability.nativeRollsRecordOnly",
     },
     {
       id: "time-advance",

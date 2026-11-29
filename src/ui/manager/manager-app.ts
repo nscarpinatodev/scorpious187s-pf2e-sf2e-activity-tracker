@@ -184,6 +184,8 @@ export class ManagerApp extends HandlebarsApplicationMixin(ApplicationV2) {
       historyFilter: this.#historyFilter,
       // The handoff applies pf2e compendium effects; sf2e has not been audited for it.
       handoffSupported: game.system.id === "pf2e",
+      // Calendar activities and custom projects are registered for pf2e only (src/main.ts).
+      calendarAvailable: this.#controller.calendarActivities().length > 0,
       viewer: { userId: game.user.id, isGM: game.user.isGM },
       policy: playerVisibility(),
       registry: this.#controller.registry,

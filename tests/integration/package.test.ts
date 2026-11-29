@@ -55,10 +55,11 @@ describe("module.json (A1, F1)", () => {
   });
 
   it("claims verification only where runtime QA was recorded, and uses the owner's chosen URLs", () => {
-    // Verified only for what docs/MANUAL-QA.md records: Foundry 14.371 with pf2e 8.7.2. Never sf2e.
+    // Verified only for what docs/MANUAL-QA.md records: Foundry 14.371 with pf2e 8.7.2 (Runs 1–10)
+    // and sf2e 1.7.2 (Run 11, track only).
     expect(manifest.compatibility.verified).toBe("14.371");
     const verified = Object.fromEntries(manifest.relationships.systems.map((s) => [s.id, s.compatibility?.verified]));
-    expect(verified).toEqual({ pf2e: "8.7.2", sf2e: undefined });
+    expect(verified).toEqual({ pf2e: "8.7.2", sf2e: "1.7.2" });
     // Owner decisions (docs/RELEASE-CHECKLIST.md): GitHub releases on the project repository.
     const repo = "https://github.com/nscarpinatodev/scorpious187s-pf2e-sf2e-activity-tracker";
     expect(manifest.url).toBe(repo);

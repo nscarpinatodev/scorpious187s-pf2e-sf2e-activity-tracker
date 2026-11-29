@@ -16,8 +16,18 @@ type MessageLike = {
   actor?: { uuid?: string } | null;
   author?: UserLike | null;
   rolls?: RollLike[];
-  flags?: { pf2e?: { context?: { type?: unknown; options?: unknown; domains?: unknown; dc?: { value?: unknown } | null } } };
+  /** The system's own flag scope: `pf2e` in pf2e worlds, `sf2e` in sf2e worlds (runtime-checked, sf2e 1.7.2). */
+  flags?: Record<string, { context?: CheckContext } | undefined>;
 };
+type CheckContext = { type?: unknown; options?: unknown; domains?: unknown; dc?: { value?: unknown } | null };
+
+/**
+ * The check context the system stores on a roll's chat message. Each system uses its own flag scope:
+ * pf2e writes `flags.pf2e.context`, sf2e 1.7.2 writes `flags.sf2e.context` (observed at runtime, Run 11).
+ */
+export function checkContext(message: { flags?: Record<string, { context?: CheckContext } | undefined> } | null | undefined, systemId: string = game.system.id): CheckContext | undefined {
+  return message?.flags?.[systemId]?.context;
+}
 type ChatMessageClass = {
   create(data: Record<string, unknown>): Promise<unknown>;
   getSpeaker(options: { actor: unknown }): Record<string, unknown>;
@@ -64,7 +74,7 @@ export async function postCheckRequest(input: Omit<CheckRequestSpec, "requestId"
 }
 
 function read(message: MessageLike, actorUuid: string): CheckMessageReading {
-  const context = message.flags?.pf2e?.context;
+  const context = checkContext(message);
   const roll = message.rolls?.[0];
   const author = message.author ?? null;
   const actor = actorOf(actorUuid);
@@ -175,7 +185,7 @@ export function findCheckCard(requestId: string): CardLike | null {
   const marker = requestOption(requestId);
   const messages = (game as unknown as { messages: { contents: CardLike[] } }).messages.contents;
   for (let i = messages.length - 1; i >= 0; i--) {
-    const options = messages[i]!.flags?.pf2e?.context?.options;
+    const options = checkContext(messages[i])?.options;
     if (Array.isArray(options) && options.includes(marker)) return messages[i]!;
   }
   return null;

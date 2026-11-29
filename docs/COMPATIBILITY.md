@@ -7,7 +7,7 @@ Last updated: 2026-11-28 (Phase 7).
 | Foundry VTT | System | Module | Source audit | Automated tests (mocks) | Runtime test in Foundry |
 |---|---|---|---|---|---|
 | 14.371 | PF2e 8.7.2 | 0.1.0 (working tree) | Done (`API-AUDIT.md`) | 24 files, 826 passed, 4 todo | Runs 1–3, 2026-11-28, with gaps: other modules active, one player client, no second GM, several activities not run (`MANUAL-QA.md`) |
-| 14.371 | SF2e 1.7.2 | 0.1.0 (working tree) | Done for what the module reads at the track-only level | Included in the same suite | **Not run** |
+| 14.371 | SF2e 1.7.2 | 0.2.0 | Done for what the module reads at the track-only level | Included in the same suite | Run 11, 2026-11-29, track only, GM and one player, Calendaria active (`MANUAL-QA.md`) |
 
 Automated tests run against in-memory fakes. They never establish compatibility.
 
@@ -21,6 +21,15 @@ What follows from the gaps:
 No other version has been audited or tested. Compatibility with other modules is claimed only for
 the three listed under "Working with other modules", and only as tested there. All runs had other
 modules active; a BBMM module prompt appeared in Run 2, unrelated to this module.
+
+## SF2e
+
+SF2e runs at the track-only level: activities are recorded, checks roll with the system's own
+roller (or a player rolls from a check request) and the result is recorded; no rules act on it.
+The downtime calendar, custom projects and the encounter handoff are PF2e only and are hidden in
+SF2e. A roll's check context is read from the world's own system flag scope: SF2e 1.7.2 writes
+`flags.sf2e.context`, PF2e `flags.pf2e.context`. SF2e exposes `game.pf2e` (its `Check`,
+`worldClock`) as PF2e does. Tested at runtime in Run 11.
 
 ## Player-rolled checks
 
@@ -82,6 +91,9 @@ dates come from `game.time.calendar`, which Calendaria replaces with its own cal
 is missing, the module uses `game.time.advance` and whole days. Nothing depends on Calendaria.
 
 ## Work sounds
+
+Calendaria's cinematic plays only for clock moves longer than 10 minutes (600 s); shorter moves
+use `game.time.advance`.
 
 Clips play on each client, not over a socket: a GM writes a cue (clip paths) to the hidden world
 setting `workSoundCue`; every client's `onChange` plays it at that user's own client-scope volume

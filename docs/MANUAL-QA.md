@@ -188,6 +188,31 @@ Run the whole checklist in an SF2e 1.7.2 world and record it separately, plus:
 | 2026-11-29 | Claude (GM) | 14.371 | PF2e 8.7.2 | working tree after 0.1.0 | Others active | Run 8: projects (work-days, stockpile, requirements, editor) | Pass after a fix |
 | 2026-11-29 | Claude (GM + QA Player 2) | 14.371 | PF2e 8.7.2 | working tree after 0.1.0 | Others active | Run 9: player view of downtime, requests that replace work, Craft item drop | Pass after fixes |
 | 2026-11-29 | Claude (GM + QA Player 2) | 14.371 | PF2e 8.7.2, Calendaria 1.4.11 | working tree after 0.1.0 | Others active | Run 10: calendar dates, checks as the days come, Calendaria dawn skips, work sounds | Pass after fixes |
+| 2026-11-29 | Claude (GM + QA Player) | 14.371 | **SF2e 1.7.2**, Calendaria 1.4.11 | 0.2.0 (working tree) | Others active | Run 11: first SF2e run, track only | Pass after fixes |
+
+## Run 11 — 2026-11-29, SF2e (first run)
+
+World "SF2e System Test" (sf2e 1.7.2), GM (localhost) and a new player "QA Player" (127.0.0.1),
+created with the owner's approval and given ownership of Blee. The module was enabled in the world.
+
+| Check | Result |
+|---|---|
+| Load and manager | Pass. No errors from the module; 29 SF2e activities, all track only; the party "The Party" (Blee, Navasi) listed; the clock read from SF2e's own world clock |
+| Sheet comparison | Pass. Scout assigned to Blee; after putting the system's Scout action on Blee's sheet the row read "Matches the character sheet: Scout" |
+| Downtime tab | Fail, then pass after a fix: the Downtime calendar button, the Projects section and the Library's project templates showed although SF2e has no calendar activities or projects. Now hidden in SF2e |
+| Clock with Calendaria | Pass after a change: +10 min moved the clock with no cinematic (the owner's rule: none for 10 minutes or less); +1 hour played it |
+| Work days with the clock | Fail, then pass: Earn Income (track only) for Blee, Work 2 days: two dawn skips (to 07:49) and, after the fix (SF2e activity IDs), a workshop clip each day at 0.5 with 300 ms fades |
+| Proposal | Pass. The player proposed Search for Blee ("Requested by QA Player"); the GM accepted; the player's view showed no clock (hidden from players) and no Library |
+| Rolled check | Pass. GM rolled Perception DC 15 with the system (8, failure) and applied it; the Library's "Rolling checks: not available" was wrong for SF2e and was corrected |
+| Player-rolled check | **Fail, then pass after a fix.** The request was posted and the player rolled, but the GM waited forever: SF2e stores the check context in `flags.sf2e`, the module read `flags.pf2e`. After the fix: the player's 9 (failure) arrived; a Hero Point reroll from the card (1 → 0 Hero Points) updated the preview to 11, "rerolled with a Hero Point" |
+| Result card | Pass. Earn Income entered as a success: a card "Success." whispered to the GM and QA Player |
+
+Not run in SF2e: secret checks, a second player, other modules disabled, dates without Calendaria
+(the data it uses was confirmed present).
+
+Left in the SF2e test world: the module enabled; user "QA Player" (no password) owning Blee; a
+Scout action on Blee's sheet set as its exploration activity; Blee's Hero Point spent; Blee on
+Search and Earn Income (2 days granted and worked); the clock moved about two days.
 
 ## Run 10 — 2026-11-29, calendar dates, checks as the days come, Calendaria, work sounds
 

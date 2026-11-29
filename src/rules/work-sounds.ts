@@ -43,31 +43,55 @@ function bySkill(statistic: string | null | undefined): WorkKind | null {
   return null;
 }
 
+type Sounding = "craft" | "earn-income" | "project" | WorkKind;
+
+/**
+ * How each downtime activity sounds, per system. Both systems' activities are listed by their own
+ * IDs (the same activity names exist in both, but each is registered separately).
+ */
+const SOUNDING: Readonly<Record<string, Sounding>> = {
+  "pf2e.craft": "craft",
+  "pf2e.earn-income": "earn-income",
+  "pf2e.treat-disease": "alchemy",
+  "pf2e.retraining": "study",
+  "pf2e.learn-a-spell": "study",
+  "pf2e.create-forgery": "study",
+  "sf2e.craft": "craft",
+  "sf2e.earn-income": "earn-income",
+  "sf2e.treat-disease": "alchemy",
+  "sf2e.retraining": "study",
+  "sf2e.learn-a-spell": "study",
+  "sf2e.create-forgery": "study",
+  "pf2eam.custom-project": "project",
+};
+
+/** True for the activities whose sound depends on the skill used (Earn Income). */
+export function soundsBySkill(activityId: string): boolean {
+  return SOUNDING[activityId] === "earn-income";
+}
+
 /**
  * What the work sounds like, or null for work with no sound of its own (resting, living off the
  * land, performing). Craft goes by the item: alchemical items bubble, weapons and armor ring on the
  * anvil, everything else is sawing and hammering.
  */
 export function workKindOf(work: WorkContext): WorkKind | null {
-  switch (work.activityId) {
-    case "pf2e.craft": {
+  const sounding = SOUNDING[work.activityId];
+  switch (sounding) {
+    case undefined:
+      return null;
+    case "craft": {
       const traits = work.item?.traits ?? [];
       if (traits.includes("alchemical")) return "alchemy";
       if (FORGE_TYPES.has(work.item?.type ?? "")) return "forge";
       return "workshop";
     }
-    case "pf2e.earn-income":
+    case "earn-income":
       return bySkill(work.statistic);
-    case "pf2e.treat-disease":
-      return "alchemy";
-    case "pf2e.retraining":
-    case "pf2e.learn-a-spell":
-    case "pf2e.create-forgery":
-      return "study";
-    case "pf2eam.custom-project":
+    case "project":
       return bySkill(work.statistic) ?? "workshop";
     default:
-      return null;
+      return sounding;
   }
 }
 

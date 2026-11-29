@@ -26,6 +26,15 @@ describe("workKindOf", () => {
     expect(workKindOf({ activityId: "pf2e.treat-disease" })).toBe("alchemy");
     expect(workKindOf({ activityId: "pf2e.long-term-rest" })).toBeNull();
   });
+
+  it("hears SF2e downtime by its own activity IDs", () => {
+    expect(workKindOf({ activityId: "sf2e.craft", item: { type: "weapon" } })).toBe("forge");
+    expect(workKindOf({ activityId: "sf2e.earn-income", statistic: "computers" })).toBeNull();
+    expect(workKindOf({ activityId: "sf2e.earn-income", statistic: "crafting" })).toBe("workshop");
+    expect(workKindOf({ activityId: "sf2e.retraining" })).toBe("study");
+    expect(workKindOf({ activityId: "sf2e.treat-disease" })).toBe("alchemy");
+    expect(workKindOf({ activityId: "sf2e.subsist" })).toBeNull();
+  });
 });
 
 describe("pickClips", () => {

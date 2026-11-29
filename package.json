@@ -1,6 +1,6 @@
 {
   "name": "pf2e-activity-manager",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Foundry VTT v14 module for the pf2e and sf2e systems: exploration and downtime activity management.",
   "private": true,
   "type": "module",
