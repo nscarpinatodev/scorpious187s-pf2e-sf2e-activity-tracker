@@ -317,13 +317,35 @@ describe("Earn Income", () => {
   });
 
   it("finishes a running job, paying only what is still owed", () => {
-    const plan = earnIncome.plan(earnInput({ job: job({ accruedCopper: 500, paidCopper: 200 }) }));
+    const plan = earnIncome.plan(earnInput({ job: job({ accruedCopper: 500, paidCopper: 200 }), assignment: assignment({ activityId: "pf2e.earn-income", inputs: { taskLevel: 5 }, job: job({ accruedCopper: 500, paidCopper: 200 }), daysWorked: 5 }) }));
     expectInvariants(plan);
-    expect(plan.outcome).toEqual({ resolution: "manual", degree: null, secret: false, summary: "Job finished. 5 gp earned in total." });
+    expect(plan.outcome).toEqual({ resolution: "no-check", degree: null, secret: false, summary: "Job finished: 5 gp earned in total (5 days worked at 1 gp a day); 3 gp paid now." });
+    expect(plan.gmDecisions).toEqual([]);
     expect(plan.steps).toHaveLength(1);
     expect(plan.steps[0]).toMatchObject({ kind: "add-coins", params: { copper: 300 } });
     expect(plan.job).toMatchObject({ ended: true, paidCopper: 500 });
     expect(plan.keepOpen).toBe(false);
+  });
+
+  it("asks for a check only until the job has started", () => {
+    expect(earnIncome.resolveNeedsCheck!(assignment({ activityId: "pf2e.earn-income", job: {} }))).toBe(true);
+    expect(earnIncome.resolveNeedsCheck!(assignment({ activityId: "pf2e.earn-income", job: job() }))).toBe(false);
+  });
+
+  it("explains a finished job that earned nothing", () => {
+    const plan = earnIncome.plan(earnInput({ job: job() }));
+    expect(plan.outcome.summary).toBe("Job finished: 0 cp earned in total (0 days worked at 1 gp a day); nothing left to pay.");
+    expect(plan.gmDecisions).toEqual(["No downtime days were worked on this job, so it earned nothing. Use Grant days and Work days before finishing it."]);
+  });
+
+  it("counts downtime days worked before the check at the new rate", () => {
+    const plan = earnIncome.plan(earnInput({ degree: 3, assignment: assignment({ activityId: "pf2e.earn-income", inputs: { taskLevel: 5 }, job: {}, daysWorked: 4 }) }));
+    const started = plan.job as unknown as EarnIncomeJob;
+    expect(started.accruedCopper).toBe(started.dailyCopper * 4);
+    expect(plan.outcome.summary).toContain("4 days already worked");
+    // A critical failure loses the job: earlier days earn nothing.
+    const lost = earnIncome.plan(earnInput({ degree: 0, assignment: assignment({ activityId: "pf2e.earn-income", inputs: { taskLevel: 5 }, job: {}, daysWorked: 4 }) }));
+    expect((lost.job as unknown as EarnIncomeJob).accruedCopper).toBe(0);
   });
 
   it("finishes a fully paid job without paying again", () => {

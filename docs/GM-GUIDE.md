@@ -173,6 +173,23 @@ treatment", "Add 6 cp". It also shows warnings and **Your call** notes for the t
 does not decide for you. If requirements stopped being met since you assigned it (the toolkit was
 dropped, the patient is now dying), the preview says so and asks for a reason before applying.
 
+### Hero Points and other rerolls
+
+A rolled check can be rerolled before you apply it, once, the way the system allows:
+
+- **From the check's chat card:** the player (for a check they rolled) or you right-click the card
+  and pick **Reroll using a Hero Point**, a Mythic Point, or keep new, lower or higher. The system
+  rerolls and spends the point. The open preview closes and reopens with the kept roll; it notes
+  "rerolled with a Hero Point".
+- **From the preview:** click **Reroll** and pick the same choices. For a check with a chat card,
+  this runs the system's own reroll on that card. For a secret check with no card, the module rolls
+  again with the system's roller, spends the Hero Point (with the system's helper, as the system's
+  reroll does) and keeps both rolls in GM-only storage; Mythic Points are not offered there.
+
+The Hero Point is spent when you reroll, not when you apply, exactly as with the system's own
+reroll. Closing the preview afterwards does not give it back. Any healing dice already rolled are
+kept when the reroll doesn't change them.
+
 Click **Apply**. The changes are made one at a time, in the order shown. If the world clock moved
 while the preview was open, Apply refuses; open it again.
 
@@ -211,6 +228,8 @@ Foundry's and PF2e's own secret, blind and whispered rolls hide the result on sc
   roll**. The player sees "only the GM sees the result" and question marks; you see the result in
   the preview. The module then keeps the details GM-only, as for your own rolls. As with every
   Foundry blind roll, the numbers are still in that player's browser data.
+- A player can still spend a Hero Point on a secret check: they reroll their blind card, or, for
+  a check you rolled without a card, ask you and you use **Reroll** in the preview.
 
 If you prefer the system's blind chat card as well, turn on the setting **Post the system's chat
 card for secret checks**. The card is hidden in chat, but its numbers do reach players' browsers.
@@ -263,7 +282,7 @@ them toward its next check.
 
 | Activity | How it runs |
 |---|---|
-| **Earn Income** | Assign with the **task level** you choose (not the character's level). **Roll check** makes the job's check with a trained skill; it sets the daily rate (critical success reads the next level's row; a critical failure ends the job). **Work days** add earnings. **Pay out** adds what is owed as coins, once; it is offered only while something is owed. **Resolve** ends the job and pays the rest. The check cannot be secret: the rate shows the result |
+| **Earn Income** | Assign with the **task level** you choose (not the character's level). **Roll check** makes the job's check with a trained skill; it sets the daily rate (critical success reads the next level's row; a critical failure ends the job). **Work days** add earnings. **Pay out** adds what is owed as coins, once; it is offered only while something is owed. Days already worked before the check count at the rate it sets. **Resolve** ends the job and pays the rest, without another roll; its preview shows the days worked and the total, and says so if the job earned nothing because no days were worked. The check cannot be secret: the rate shows the result |
 | **Craft** | Assign with the item (its UUID, from the item sheet's Copy UUID button), the quantity, whether the crafter has the formula (1 day of setup instead of 2) and, for uncommon or rarer items, your approval. Then follow the steps: **Start: pay materials** (half the price), work the setup days, **Craft check** (once), then either work extra days (each reduces the remaining cost) or **Pay the rest**, then **Deliver item**. A failure lets the materials be salvaged; a critical failure ruins some. Each charge and the delivery happen once |
 | **Subsist** | One check (Survival or Society; you set the DC for the place). On a failure you decide on fatigue; on a critical failure the system's adverse Subsist effect is applied after you approve it |
 | **Treat Disease** | Choose the patient; needs Medicine and a healer's toolkit, and the disease's DC. The result's modifier to the patient's next save against the disease is applied as an effect after you approve it |
@@ -373,7 +392,7 @@ Library says so:
 | "Saved activity data couldn't be read" | Everything is read-only and untouched. A GM can use **Back up and start fresh**, which saves the unreadable data in the world first. See `MIGRATION-RECOVERY.md` |
 | "Saved activity data comes from a newer version" | Update the module; nothing can be changed until then |
 | A warning that this Foundry or system version wasn't checked | The module still runs; report anything odd |
-| A player rerolled a requested check (for example with a Hero Point) | The first roll is the one taken. Close the preview, then resolve again with **Enter the result** and the reroll's degree |
+| The preview didn't change after a reroll | Only the system's reroll of the check's own chat card counts (its card menu, or **Reroll**). Rolling the check again from the request link is ignored. A reroll that claims a Hero Point is ignored if the character's Hero Points didn't go down |
 | No **Ask … to roll** option | No player who owns the character is connected. Roll it yourself or enter the result |
 
 ## A sample session

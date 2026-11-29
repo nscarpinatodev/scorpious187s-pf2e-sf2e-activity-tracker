@@ -60,6 +60,11 @@ export interface CheckResult {
   /** The system's degree of success, including its own adjustments; null when no DC was set. */
   degree: Degree | null;
   secret: boolean;
+  /**
+   * Set when this is the result of a reroll (a Hero Point, a Mythic Point, or another reroll the
+   * system offers). `resource` is what was spent, or null. A check is rerolled at most once.
+   */
+  reroll?: { resource: string | null };
 }
 
 /**
@@ -186,6 +191,11 @@ export interface ActivityPlanner {
   plan(input: PlanInput): PlannedOutcome;
   /** For downtime work: new job data after `days` more days worked (for example accrued income). Pure. */
   accrue?(assignment: Assignment, days: number): Record<string, unknown> | undefined;
+  /**
+   * False when Resolve settles the activity without a check (for example finishing an Earn Income
+   * job whose check was already made). The resolve form then asks for no roll. Defaults to true.
+   */
+  resolveNeedsCheck?(assignment: Assignment): boolean;
 }
 
 export const DEGREE_LABELS: Readonly<Record<Degree, string>> = {

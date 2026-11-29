@@ -4,6 +4,14 @@ All notable changes to this module.
 
 ## Unreleased
 
+- **Earn Income fixes:** downtime days worked before the job's check now earn at the rate the check
+  sets (they were dropped, so a job could finish with 0 cp). **Resolve** on a running job no longer
+  asks for a roll it then ignored; it finishes the job and its preview shows the days worked, the
+  rate and the total.
+- **Hero Point rerolls:** a rolled check can be rerolled before it is applied, with a Hero Point,
+  a Mythic Point, or keep new/lower/higher. Reroll from the check's chat card (the player or the
+  GM) or with the preview's new **Reroll** button; the system rerolls and spends the point, and the
+  preview updates to the kept roll. Secret checks with no chat card can be rerolled from the preview.
 - **Ask the player to roll:** the resolve form can post the system's own check request to the
   character's players and take their roll into the preview. Secret checks use the system's secret
   roll, so the player's roll is blind. Only the requested roll is accepted.

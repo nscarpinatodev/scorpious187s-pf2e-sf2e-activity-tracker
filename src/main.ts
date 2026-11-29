@@ -7,6 +7,7 @@ import { executor } from "./adapters/executors.ts";
 import { checks, clock, dice, readings } from "./adapters/runtime.ts";
 import { registerSecretQueries, SecretStore } from "./adapters/secret-store.ts";
 import { detectCompanions } from "./adapters/companions.ts";
+import { resourceValue, spendResource } from "./adapters/check-requests.ts";
 import { PlannerRegistry } from "./rules/planners.ts";
 import { EXPLORATION_PLANNERS } from "./rules/exploration.ts";
 import { DOWNTIME_PLANNERS } from "./rules/downtime-planners.ts";
@@ -84,6 +85,7 @@ Hooks.once("init", () => {
     planners,
     readings,
     checks,
+    resources: { value: resourceValue, spend: spendResource },
     dice,
     clock,
     executor,

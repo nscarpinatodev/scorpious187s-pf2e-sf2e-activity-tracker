@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkRequestText, matchCheckResult, requestOption, type CheckMessageReading } from "../../src/rules/check-request.ts";
+import { checkRequestText, keepRoll, matchCheckResult, matchReroll, requestOption, rerollOf, type CheckMessageReading } from "../../src/rules/check-request.ts";
 
 /*
  * Player-rolled checks: the request text the system's inline check reads, and which rolls are
@@ -83,3 +83,64 @@ describe("matchCheckResult", () => {
     expect(matchCheckResult(message({ dc: null }), { ...expected, dc: null })).toMatchObject({ ok: true, check: { dc: null, degree: null } });
   });
 });
+
+describe("rerolls", () => {
+  const expected = { requestId: ID, actorUuid: KYRA, statistic: "medicine", dc: 20, secret: false };
+  const rerolled = (extra: string[], overrides: Partial<CheckMessageReading> = {}): CheckMessageReading => ({
+    actorUuid: KYRA,
+    authorMayRoll: true,
+    authorName: "Sam",
+    contextType: "skill-check",
+    options: ["action:treat-wounds", requestOption(ID), "check:reroll", ...extra],
+    domains: ["medicine", "skill-check"],
+    dc: 20,
+    total: 9,
+    natural: 3,
+    degree: 0,
+    isCheckRoll: true,
+    ...overrides,
+  });
+  const spentAll = () => true;
+
+  it("reads which reroll the system made from its roll options", () => {
+    expect(rerollOf(["check:reroll"])).toEqual({ resource: null });
+    expect(rerollOf(["check:reroll", "check:reroll:hero-points"])).toEqual({ resource: "hero-points" });
+    expect(rerollOf(["action:treat-wounds"])).toBeNull();
+  });
+
+  it("accepts the system's reroll of the check, with the kept roll and what paid for it", () => {
+    expect(matchReroll(rerolled(["check:reroll:hero-points"]), expected, spentAll)).toEqual({
+      ok: true,
+      rolledBy: "Sam",
+      check: { statistic: "medicine", dc: 20, total: 9, natural: 3, degree: 0, secret: false, reroll: { resource: "hero-points" } },
+    });
+  });
+
+  it("ignores other checks, and refuses a marked roll that is not a reroll", () => {
+    expect(matchReroll(rerolled([], { options: ["check:reroll"] }), expected, spentAll)).toBeNull();
+    expect(matchReroll(rerolled([], { options: [requestOption(ID)] }), expected, spentAll)).toEqual({ ok: false, reason: "not-a-reroll" });
+  });
+
+  it("refuses a Hero Point reroll when the character's Hero Points did not go down", () => {
+    expect(matchReroll(rerolled(["check:reroll:hero-points"]), expected, () => false)).toEqual({ ok: false, reason: "resource-not-spent" });
+    // A plain reroll spends nothing.
+    expect(matchReroll(rerolled([]), expected, () => false)).toMatchObject({ ok: true });
+  });
+
+  it("still checks the actor, the roller's permission, the statistic and the DC", () => {
+    expect(matchReroll(rerolled([], { actorUuid: "Actor.OTHER00000000001" }), expected, spentAll)).toEqual({ ok: false, reason: "wrong-actor" });
+    expect(matchReroll(rerolled([], { authorMayRoll: false }), expected, spentAll)).toEqual({ ok: false, reason: "not-permitted" });
+    expect(matchReroll(rerolled([], { dc: 10 }), expected, spentAll)).toEqual({ ok: false, reason: "wrong-dc" });
+  });
+
+  it("keeps rolls by the system's rule: new, higher or lower, a tie keeps the new roll", () => {
+    const a = { statistic: "arcana", dc: 20, total: 18, natural: 8, degree: 1 as const, secret: true };
+    const b = { statistic: "arcana", dc: 20, total: 22, natural: 12, degree: 2 as const, secret: true };
+    expect(keepRoll(a, b, "new", null)).toMatchObject({ total: 22, reroll: { resource: null } });
+    expect(keepRoll(b, a, "new", "hero-points")).toMatchObject({ total: 18, reroll: { resource: "hero-points" } });
+    expect(keepRoll(b, a, "higher", null)).toMatchObject({ total: 22 });
+    expect(keepRoll(a, b, "lower", null)).toMatchObject({ total: 18 });
+    expect(keepRoll(a, { ...b, total: 18, natural: 9 }, "higher", null)).toMatchObject({ natural: 9 });
+  });
+});
+

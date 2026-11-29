@@ -105,6 +105,8 @@ export const earnIncome: ActivityPlanner = {
     const job = assignment.job;
     return isEarnIncomeJob(job) && !job.ended ? (accrueDays(job, days) as unknown as Record<string, unknown>) : undefined;
   },
+  // Once the job's check is made, Resolve only finishes the job: no second check is asked for.
+  resolveNeedsCheck: (assignment) => !isEarnIncomeJob(assignment.job),
   planAction(input, actionId) {
     const job = input.assignment.job;
     if (actionId !== "payout" || !isEarnIncomeJob(job)) return base(input, "Nothing to do.", [], { keepOpen: true });
@@ -114,15 +116,22 @@ export const earnIncome: ActivityPlanner = {
   plan(input) {
     const existing = input.assignment.job;
     if (isEarnIncomeJob(existing)) {
-      // Resolving an Earn Income assignment that already has its job ends the job and pays what is owed.
+      // Resolving an Earn Income assignment that already has its job ends the job and pays what is
+      // owed. The job's one check was made when it started; nothing is rolled again.
       const ended = endJob(existing);
       const { steps, amountCopper } = payoutSteps(ended, input.assignment.actorUuid, "Earn Income");
+      const days = input.assignment.daysWorked;
+      const earned = `${formatCopper(ended.accruedCopper)} earned in total (${days} day${days === 1 ? "" : "s"} worked at ${formatCopper(ended.dailyCopper)} a day)`;
+      const paid = amountCopper > 0 ? `${formatCopper(amountCopper)} paid now` : "nothing left to pay";
       return {
-        outcome: { resolution: "manual", degree: null, secret: false, summary: `Job finished. ${formatCopper(ended.accruedCopper)} earned in total.` },
+        outcome: { resolution: "no-check", degree: null, secret: false, summary: `Job finished: ${earned}; ${paid}.` },
         steps,
         cooldowns: [],
         warnings: [],
-        gmDecisions: [],
+        gmDecisions:
+          ended.accruedCopper === 0
+            ? [ended.degree === 0 ? "The job was lost on a critical failure, so it earned nothing." : "No downtime days were worked on this job, so it earned nothing. Use Grant days and Work days before finishing it."]
+            : [],
         keepOpen: false,
         job: markPaid(ended, amountCopper) as unknown as Record<string, unknown>,
       };
@@ -137,10 +146,14 @@ export const earnIncome: ActivityPlanner = {
       return base(input, "Not trained in that skill.", [], { keepOpen: true, gmDecisions: ["Earn Income needs a skill the character is trained in."] });
     }
     const jobInput = { taskLevel, rank, degree: input.degree, hasExperiencedProfessional: input.actor?.feats.includes("experienced-professional") ?? false };
-    const job = newJob(jobInput);
+    // Downtime days already worked on this assignment before its check count at the new rate.
+    const priorDays = input.assignment.daysWorked;
+    const fresh = newJob(jobInput);
+    const job = priorDays > 0 && !fresh.ended ? accrueDays(fresh, priorDays) : fresh;
     const rateNotes = earnIncomeRate(jobInput).gmDecisions;
+    const sofar = priorDays > 0 && !job.ended ? ` ${priorDays} day${priorDays === 1 ? "" : "s"} already worked: ${formatCopper(job.accruedCopper)} earned so far.` : "";
     const summary =
-      input.degree === 0 ? "Critical failure: no income; the job is lost." : `${DEGREE_LABELS[input.degree]}: ${formatCopper(job.dailyCopper)} per day of work.`;
+      input.degree === 0 ? "Critical failure: no income; the job is lost." : `${DEGREE_LABELS[input.degree]}: ${formatCopper(job.dailyCopper)} per day of work.${sofar}`;
     return base(input, summary, [], {
       keepOpen: input.degree !== 0,
       job: job as unknown as Record<string, unknown>,

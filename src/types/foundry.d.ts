@@ -273,7 +273,14 @@ declare namespace foundry {
         /** Resolves to the pressed button's action, or null when dismissed (client/applications/api/dialog.mjs). */
         static wait(
           config?: DialogConfig & {
-            buttons?: { action: string; label: string; default?: boolean }[];
+            buttons?: {
+              action: string;
+              label: string;
+              default?: boolean;
+              /** "submit" (the default) validates the form first; "button" does not. */
+              type?: string;
+              callback?: (event: Event, button: HTMLButtonElement & { form: HTMLFormElement }, dialog: unknown) => unknown;
+            }[];
             render?: (event: unknown, dialog: { close(): Promise<unknown> }) => void;
           },
         ): Promise<unknown>;

@@ -672,6 +672,22 @@
       "waitingHint": "They roll with the system as usual. You'll see the result in the next step before anything changes.",
       "waitingSecret": "It's a secret check: the system makes it a blind roll, so they don't see the result. You'll see it in the next step before anything changes.",
       "cancel": "Stop waiting"
+    },
+    "Reroll": {
+      "button": "Reroll",
+      "title": "Reroll the check",
+      "prompt": "How should the check be rerolled? A Hero Point or Mythic Point is spent now, the way the system spends it.",
+      "heroPoint": "Reroll with a Hero Point (keep the new roll)",
+      "mythicPoint": "Reroll with a Mythic Point (keep the new roll)",
+      "keepNew": "Reroll and keep the new roll",
+      "keepLower": "Reroll and keep the lower roll",
+      "keepHigher": "Reroll and keep the higher roll",
+      "hint": "Rerolling with a Hero Point? Use Reroll, or reroll the check from its chat card; this preview updates to the kept roll.",
+      "none": "This check cannot be rerolled now.",
+      "note": "rerolled",
+      "noteHeroPoint": "rerolled with a Hero Point",
+      "noteMythicPoint": "rerolled with a Mythic Point",
+      "hintNoCard": "Rerolling with a Hero Point? Use Reroll; this preview updates to the kept roll."
     }
   }
 }

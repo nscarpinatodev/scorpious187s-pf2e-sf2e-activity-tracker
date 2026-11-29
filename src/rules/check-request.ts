@@ -104,3 +104,54 @@ export function matchCheckResult(
     },
   };
 }
+
+/* ---------------------------------------- Rerolls ---------------------------------------- */
+
+/**
+ * The system's reroll (pf2e 8.7.2, CheckPF2e.rerollFromMessage) deletes the check's chat card and
+ * posts a new one with the same context, plus the roll options `check:reroll` and, when a resource
+ * was spent, `check:reroll:<resource>` (`hero-points`, `mythic-points`). The new card's roll is the
+ * one kept (new, higher or lower), with the system's degree of success. The marker added to the
+ * first roll's options is carried over, so the reroll of a check the module took can be found.
+ */
+export const REROLL_OPTION = "check:reroll";
+
+export type RerollKeep = "new" | "higher" | "lower";
+
+/** Which reroll a roll's options describe, or null when it is not a reroll. */
+export function rerollOf(options: readonly string[]): { resource: string | null } | null {
+  if (!options.includes(REROLL_OPTION)) return null;
+  const spent = options.find((o) => o.startsWith(`${REROLL_OPTION}:`));
+  return { resource: spent ? spent.slice(REROLL_OPTION.length + 1) : null };
+}
+
+/**
+ * Whether a chat message is the system's reroll of a check the module already took. Null when it
+ * is not about that check. A marked roll that is not a reroll (the request clicked again) is
+ * refused, and so is a reroll that claims a Hero Point or Mythic Point the character did not
+ * actually lose (`spent` reads the sheet). Otherwise the same checks as the first roll apply.
+ */
+export function matchReroll(
+  message: CheckMessageReading,
+  expected: { requestId: string; actorUuid: string; statistic: string; dc: number | null; secret: boolean },
+  spent: (resource: string) => boolean,
+): CheckMatch {
+  if (!message.options.includes(requestOption(expected.requestId))) return null;
+  const reroll = rerollOf(message.options);
+  if (!reroll) return { ok: false, reason: "not-a-reroll" };
+  if (reroll.resource !== null && !spent(reroll.resource)) return { ok: false, reason: "resource-not-spent" };
+  const match = matchCheckResult(message, expected);
+  if (!match?.ok) return match;
+  return { ...match, check: { ...match.check, reroll } };
+}
+
+/**
+ * The result to keep after a reroll the module rolled itself (a secret check with no chat card),
+ * with the system's rule: keep the new roll, or the higher or lower total (a tie keeps the new one).
+ */
+export function keepRoll(first: CheckResult, second: CheckResult, keep: RerollKeep, resource: string | null): CheckResult {
+  const old = first.total;
+  const fresh = second.total;
+  const keepOld = old !== null && fresh !== null && ((keep === "higher" && old > fresh) || (keep === "lower" && old < fresh));
+  return { ...(keepOld ? first : second), reroll: { resource } };
+}

@@ -122,8 +122,10 @@ module rolls no initiative.
 suggested DC is the level-based DC for it. One check starts the job: critical success pays the
 next row up, success the task level's row, failure the failure column with a GM note that the
 employer may shorten the job, critical failure nothing and ends the job. The daily rate is stored
-on the job; each downtime day worked accrues it with no new roll; a payout step adds the unpaid
-balance to the character's coins once. Never secret (the stored rate would reveal the degree).
+on the job; each downtime day worked accrues it with no new roll, including days worked on the
+assignment before the check was made (they count at the rate the check sets, unless it is a
+critical failure); a payout step adds the unpaid balance to the character's coins once. Finishing
+the job (Resolve) makes no new check. Never secret (the stored rate would reveal the degree).
 Untrained skills are refused. Experienced Professional: never applied automatically; a GM decision
 explains when it would change the result.
 
@@ -188,6 +190,20 @@ Recorded in the planners' header comments (`downtime-planners.ts`, `earn-income.
 | Learning a Spell table, ranks 1–10 | Table in the Learn a Spell document | Implemented. Rank 10 is DC 41 as the table says; the system's `calculateSpellDC` gives 39 and is not used |
 | Degree of success for hand-entered totals | Player Core, "Degrees of Success", page not verified | Implemented: ±10 thresholds, natural 20 and 1 shift one step, clamped. When the system rolls, its own degree is used instead |
 | Craft cost and outcome | Craft document | Implemented: materials rounded up, critical failure loss rounded up (the system rounds both down) |
+
+## Rerolls (PF2e, `src/rules/check-request.ts`, `src/adapters/check-requests.ts`)
+
+| Field | Value |
+|---|---|
+| System | PF2e (verified against pf2e 8.7.2). SF2e: not audited; the system's reroll is used only where `game.pf2e.Check.rerollFromMessage` exists |
+| Rule | Hero Points: spend one to reroll a check and use the second result (a fortune effect). Player Core, "Hero Points"; page not verified |
+| System source | `CheckPF2e.rerollFromMessage` and the chat card menu (Hero Point, Mythic Point, keep new, keep lower, keep higher) in `pf2e.mjs` 8.7.2 |
+| Status | Assisted. A check with a chat card is rerolled by the system only, from the card's menu or the preview's **Reroll** button; the module takes the kept roll. A secret check with no card is rerolled by the module with the system's roller and the system's reroll options (`check:reroll`, `check:reroll:hero-points`), and the Hero Point is spent with the system's `updateResource`, as the system's reroll does |
+| Not supported | A Mythic Point reroll of a secret check with no card (the system changes the proficiency modifier on the card; enable the setting for secret chat cards, or reroll by hand). More than one reroll of a check, as the system's menu also refuses |
+
+Keep rules match the system's: a Hero Point or Mythic Point keeps the new roll; "keep higher" and
+"keep lower" compare totals, and a tie keeps the new roll. A reroll that claims a Hero Point or
+Mythic Point is accepted only if the character's count went down.
 
 ## Custom projects (`pf2eam.custom-project`)
 

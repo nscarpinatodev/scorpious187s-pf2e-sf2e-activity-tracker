@@ -182,6 +182,33 @@ Run the whole checklist in an SF2e 1.7.2 world and record it separately, plus:
 | 2026-11-28 | Claude (GM and one player at once) | 14.371 | PF2e 8.7.2 | 0.1.0, working tree | Others active (a BBMM prompt appeared) | Run 2: Phases 2–6 | Pass after fixes, with gaps |
 | 2026-11-28 | Claude (GM) | 14.371 | PF2e 8.7.2 | 0.1.0, working tree | PF2e Automations 1.4.13, PF2e Avoid Notice 14.0.2, PF2e Toolbelt 3.62.0 and socketlib enabled for the run, then disabled again | Run 3: working with other modules | Pass after fixes |
 | 2026-11-28 | Claude (GM and QA Player 2 at once) | 14.371 | PF2e 8.7.2 | working tree after 0.1.0 | Others active | Run 4: player-rolled checks | Pass |
+| 2026-11-28 | Claude (GM and QA Player 2 at once) | 14.371 | PF2e 8.7.2 | working tree after 0.1.0 | Others active | Run 5: rerolls | Pass |
+| 2026-11-28 | Claude (GM) | 14.371 | PF2e 8.7.2 | working tree after 0.1.0 | Others active | Run 6: Earn Income fixes | Pass |
+
+## Run 6 — 2026-11-28, Earn Income fixes
+
+GM client only.
+
+| Check | Result |
+|---|---|
+| Resolve on a running job | Pass. QA Healer (job at 2 cp a day, 5 days, 1 sp earned, 6 cp paid): Resolve went straight to the preview with no roll: "Job finished: 1 sp earned in total (5 days worked at 2 cp a day); 4 cp paid now." Applied: job ended, 4 cp added (10 cp on the sheet), operation applied |
+| Days worked before the check | Pass. yeet (5 days worked, no job yet): Roll check, total 24 vs DC 14, "Critical success: 2 sp per day of work. 5 days already worked: 1 gp earned so far." with a Reroll button. Applied; the row read "Earning 2 sp a day · 1 gp earned · 0 cp paid". Resolve then previewed "Job finished: 1 gp earned in total (5 days worked at 2 sp a day); 1 gp paid now." (closed, not applied) |
+
+Not run: Craft's check with **Reroll** at runtime (same resolve path as the checks in Run 5).
+
+## Run 5 — 2026-11-28, rerolls
+
+GM client and QA Player 2 (owner of "QA C2") in separate browsers. Hero Points set back to 1
+afterwards; no preview was applied.
+
+| Check | Result |
+|---|---|
+| GM-rolled public check, **Reroll** with a Hero Point | Pass. yeet's Treat Wounds: the preview showed Total 20 and a Reroll button; Reroll offered Hero Point, keep new, keep lower and keep higher (no Mythic Points on the sheet). The system replaced the card (the new card has `check:reroll` and `check:reroll:hero-points`), Hero Points went 1 → 0, and the preview reopened with Total 21 "· rerolled with a Hero Point" and no Reroll button |
+| Secret check, no card, **Reroll** with a Hero Point | Pass. No chat message was posted; Hero Points went 1 → 0; the GM-only store held both rolls (23, then 24); the preview showed Total 24, Critical success, under "Only GMs see this" |
+| Player rerolls a requested check from its card menu while the GM preview is open | Pass. QA C2's project check (Athletics DC 16), rolled 18 by QA Player 2. The player right-clicked the card and chose "Reroll using a Hero Point"; the GM's preview closed and reopened with Total 11, Failure, "· QA Player 2 · rerolled with a Hero Point" |
+
+Not run: Mythic Point rerolls, keep higher/lower at runtime (unit-tested), a player reroll of a
+blind (secret) card, a forged reroll card (unit-tested: refused when Hero Points did not go down).
 
 ## Run 4 — 2026-11-28, player-rolled checks
 
@@ -194,7 +221,7 @@ GM client and QA Player 2 (owner of "QA C2") in separate browsers.
 | Secret request | Pass. Identify Magic (secret by default) posted the request with `traits:…,secret` and `showDC:gm`. The player's link showed only "Arcana"; their roll was a blind roll ("only the GM sees the result", "???"). The GM preview showed the total and DC under "Only GMs see this"; after applying, the GM-only record held total 5, DC 18, critical failure, and the public record had no degree or numbers |
 | Requirements still enforced | Pass. Applying for an untrained character was refused until a reason was given |
 
-Not run: **Stop waiting**, a player reroll (Hero Point), two owners connected at once.
+Not run: **Stop waiting**, two owners connected at once. (A player's Hero Point reroll: Run 5.)
 
 ## Run 3 — 2026-11-28, working with other modules
 

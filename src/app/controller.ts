@@ -47,6 +47,7 @@ import { EXAMPLE_PROJECT_TEMPLATES } from "../rules/project-templates.ts";
 import { CUSTOM_PROJECT_ID } from "../rules/project-planner.ts";
 import { NO_COMPANIONS, type Companions } from "../rules/planners.ts";
 import { isDegree } from "../domain/validation.ts";
+import { keepRoll, REROLL_OPTION, type RerollKeep } from "../rules/check-request.ts";
 import type { RosterSnapshot } from "../domain/visibility.ts";
 import {
   PlannerRegistry,
@@ -124,6 +125,8 @@ export interface ControllerPorts {
   };
   /** The system's check roller, on this (GM) client. */
   checks?: { roll(request: CheckRequest): Promise<CheckResult> };
+  /** A character's Hero Points and similar, read and spent with the system's own helpers. */
+  resources?: { value(actorUuid: string, resource: string): number | null; spend(actorUuid: string, resource: string): Promise<void> };
   /** The system's dice roller for healing and damage. Returns the total. */
   dice?: { roll(request: DiceRequest, options: { secret: boolean; actorUuid: string | null }): Promise<number> };
   /** The core world clock. */
@@ -184,6 +187,8 @@ export interface Preview {
   check: CheckResult | null;
   /** World time the plan was worked out at. Applying at a different time is refused. */
   worldTime: number;
+  /** The formula behind each rolled die total, so a rebuilt preview can keep dice that did not change. */
+  diceFormulas: Record<string, string>;
 }
 
 export class ActivityController {
@@ -512,6 +517,38 @@ export class ActivityController {
     return result;
   }
 
+  /**
+   * Rerolls a check that has no chat card (a secret check rolled on this GM's client), with the
+   * system's roller and its reroll options, then keeps a result by the system's rule. A Hero Point
+   * is spent with the system's helper once the new roll is in, as the system's own reroll does; it
+   * is spent then, not when the outcome is applied. A check is rerolled at most once.
+   * Checks with a chat card are rerolled with the system's reroll on that card instead.
+   */
+  async rerollCheck(
+    rosterKey: string,
+    assignmentId: string,
+    first: CheckResult,
+    request: { label: string; rollOptions?: string[]; resource: string | null; keep: RerollKeep },
+  ): Promise<CheckResult> {
+    this.#requireGM();
+    if (first.reroll) throw new DomainError("already-rerolled", "That check was already rerolled.");
+    const assignment = this.#assignment(this.#ports.store.load().state, rosterKey, assignmentId);
+    if (request.resource !== null) {
+      if (request.resource !== "hero-points") throw new DomainError("unsupported", "Only a Hero Point can pay for this reroll.");
+      if ((this.#port("resources").value(assignment.actorUuid, request.resource) ?? 0) < 1) throw new DomainError("no-resource", "The character has no Hero Points left.");
+    }
+    const resourceOptions = request.resource ? [`${REROLL_OPTION}:${request.resource}`] : [];
+    const second = await this.rollCheck(rosterKey, assignmentId, {
+      statistic: first.statistic,
+      dc: first.dc,
+      secret: first.secret,
+      label: request.label,
+      rollOptions: [...(request.rollOptions ?? []), REROLL_OPTION, ...resourceOptions],
+    });
+    if (request.resource !== null) await this.#port("resources").spend(assignment.actorUuid, request.resource);
+    return keepRoll(first, second, request.resource !== null ? "new" : request.keep, request.resource);
+  }
+
   async #saveSecret(rosterKey: string, assignment: Assignment, check: CheckResult | null, note: string, degree: Degree | null = null): Promise<void> {
     const secrets = this.#ports.secrets;
     if (!secrets) throw new DomainError("unsupported", "Secret checks need the GM-only store.");
@@ -560,6 +597,12 @@ export class ActivityController {
     );
   }
 
+  /** Whether resolving this assignment needs a check (see ActivityPlanner.resolveNeedsCheck). */
+  resolveNeedsCheck(rosterKey: string, assignmentId: string): boolean {
+    const assignment = this.#assignment(this.#ports.store.load().state, rosterKey, assignmentId);
+    return this.#planners.for(assignment.activityId).resolveNeedsCheck?.(assignment) ?? true;
+  }
+
   /** Ongoing-work steps the activity offers right now. */
   async actions(rosterKey: string, assignmentId: string): Promise<PlannerAction[]> {
     const state = this.#ports.store.load().state;
@@ -573,7 +616,7 @@ export class ActivityController {
    * Works out what an outcome would change, without changing anything. Rolls any dice the
    * activity's rules need (healing, damage) with the system's roller.
    */
-  async preview(rosterKey: string, assignmentId: string, decision: Decision): Promise<Preview> {
+  async preview(rosterKey: string, assignmentId: string, decision: Decision, previous?: Preview): Promise<Preview> {
     this.#requireGM();
     const state = this.#ports.store.load().state;
     const assignment = this.#assignment(state, rosterKey, assignmentId);
@@ -612,8 +655,13 @@ export class ActivityController {
       handledElsewhere: decision.handledElsewhere ?? [],
     };
     const dice: Record<string, number> = {};
+    const diceFormulas: Record<string, string> = {};
     for (const request of planner.dice?.(base) ?? []) {
-      dice[request.key] = await this.#port("dice").roll(request, { secret: decision.secret, actorUuid: assignment.actorUuid });
+      // Rebuilding a preview for the same assignment (after a reroll) keeps dice already rolled for
+      // the same purpose and formula, so they are not rolled, or posted, twice.
+      const kept = previous && previous.rosterKey === rosterKey && previous.assignmentId === assignmentId && previous.diceFormulas[request.key] === request.formula ? previous.dice[request.key] : undefined;
+      dice[request.key] = kept ?? (await this.#port("dice").roll(request, { secret: decision.secret, actorUuid: assignment.actorUuid }));
+      diceFormulas[request.key] = request.formula;
     }
     const plan = decision.actionId ? planner.planAction!({ ...base, dice }, decision.actionId) : planner.plan({ ...base, dice });
     // A check a player rolled is recorded as theirs (their name is not secret).
@@ -621,7 +669,7 @@ export class ActivityController {
     // Re-check eligibility right before resolving: tools can be dropped and patients can die.
     const problems = !decision.actionId && planner.eligibility ? planner.eligibility(base).problems : [];
     if (plan.outcome.secret && !decision.secret) decision = { ...decision, secret: true };
-    return { rosterKey, assignmentId, expectedRevision: assignment.revision, decision, plan, dice, problems, check, worldTime: base.worldTime };
+    return { rosterKey, assignmentId, expectedRevision: assignment.revision, decision, plan, dice, diceFormulas, problems, check, worldTime: base.worldTime };
   }
 
   /** Records the previewed outcome and applies its steps. `earlyReason` is needed for a task not yet due. */

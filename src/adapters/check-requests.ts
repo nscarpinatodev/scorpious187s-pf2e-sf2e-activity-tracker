@@ -1,4 +1,4 @@
-import { checkRequestText, matchCheckResult, type CheckMessageReading, type CheckRequestSpec } from "../rules/check-request.ts";
+import { checkRequestText, matchCheckResult, matchReroll, requestOption, type CheckMessageReading, type CheckRequestSpec, type RerollKeep } from "../rules/check-request.ts";
 import type { CheckResult } from "../rules/planners.ts";
 import { logError } from "./foundry.ts";
 
@@ -40,9 +40,11 @@ export function rollersFor(actorUuid: string): { id: string; name: string }[] {
     .map((u) => ({ id: u.id, name: u.name }));
 }
 
-function newRequestId(): string {
+/** A new marker for a check, added to its roll options so its card and any reroll can be found. */
+export function newCheckMarker(): string {
   return foundry.utils.randomID(16).toLowerCase().replace(/[^a-z0-9]/g, "0");
 }
+const newRequestId = newCheckMarker;
 
 /** Posts the request, spoken by the character and whispered to its owners and the GMs. */
 export async function postCheckRequest(input: Omit<CheckRequestSpec, "requestId"> & { actorUuid: string; label: string }): Promise<string> {
@@ -122,5 +124,132 @@ export function waitForCheck(expected: { requestId: string; actorUuid: string; s
       stop();
       settle(null);
     },
+  };
+}
+
+/* ---------------------------------------- Rerolls ---------------------------------------- */
+
+type ResourceActor = {
+  isOfType?(type: string): boolean;
+  master?: ResourceActor | null;
+  getResource?(slug: string): { slug: string; value: number } | null;
+  updateResource?(slug: string, value: number): Promise<unknown>;
+};
+type CardLike = MessageLike & { isRerollable?: boolean };
+type CheckClass = { rerollFromMessage?(message: unknown, options: { resource?: string; keep?: RerollKeep }): Promise<unknown> };
+
+/** Resources the system's reroll can spend (pf2e 8.7.2, CheckPF2e.rerollFromMessage). */
+export const REROLL_RESOURCES = ["hero-points", "mythic-points"] as const;
+
+/** The character whose resources pay for a reroll: a familiar's rerolls use its master's (as the system does). */
+function payer(actorUuid: string): ResourceActor | null {
+  const actor = actorOf(actorUuid) as unknown as ResourceActor | null;
+  if (!actor) return null;
+  return actor.isOfType?.("familiar") ? (actor.master ?? null) : actor;
+}
+
+/** How many of a resource the character has, or null when the sheet has none. */
+export function resourceValue(actorUuid: string, resource: string): number | null {
+  const value = payer(actorUuid)?.getResource?.(resource)?.value;
+  return typeof value === "number" ? value : null;
+}
+
+/** Spends one of a resource with the system's own helper, as its reroll does. */
+export async function spendResource(actorUuid: string, resource: string): Promise<void> {
+  const actor = payer(actorUuid);
+  const value = resourceValue(actorUuid, resource);
+  if (!actor?.updateResource || value === null || value < 1) throw new Error("no-resource");
+  await actor.updateResource(resource, value - 1);
+}
+
+/** The latest chat card of a check the module took, found by its marker; null when none is posted. */
+export function findCheckCard(requestId: string): CardLike | null {
+  const marker = requestOption(requestId);
+  const messages = (game as unknown as { messages: { contents: CardLike[] } }).messages.contents;
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const options = messages[i]!.flags?.pf2e?.context?.options;
+    if (Array.isArray(options) && options.includes(marker)) return messages[i]!;
+  }
+  return null;
+}
+
+export interface RerollChoice {
+  resource: string | null;
+  keep: RerollKeep;
+}
+
+function systemCheck(): CheckClass | null {
+  const check = (game as unknown as { pf2e?: { Check?: CheckClass } }).pf2e?.Check;
+  return typeof check?.rerollFromMessage === "function" ? check : null;
+}
+
+/**
+ * The rerolls the system offers for a check: on its chat card when there is one (the system's own
+ * menu: a Hero Point or Mythic Point keeps the new roll; otherwise keep new, higher or lower), or,
+ * for a secret check with no card, a Hero Point and the plain rerolls. None once rerolled.
+ */
+export function rerollChoices(actorUuid: string, card: CardLike | null): RerollChoice[] {
+  if (card && (card.isRerollable !== true || !systemCheck())) return [];
+  // A Mythic Point reroll changes the proficiency modifier (the system does that on the card), so
+  // without a card only a Hero Point is offered.
+  const resources = REROLL_RESOURCES.filter((r) => (card !== null || r === "hero-points") && (resourceValue(actorUuid, r) ?? 0) > 0);
+  return [...resources.map((resource) => ({ resource, keep: "new" as const })), ...(["new", "lower", "higher"] as const).map((keep) => ({ resource: null, keep }))];
+}
+
+/** Rerolls a check's card with the system's reroll; the new card is caught by watchRerolls. */
+export async function rerollCard(card: CardLike, choice: RerollChoice): Promise<void> {
+  const check = systemCheck();
+  if (!check) throw new Error("unsupported");
+  await check.rerollFromMessage!(card, choice.resource ? { resource: choice.resource } : { keep: choice.keep });
+}
+
+export interface RerollWatch {
+  /** The accepted reroll, once one has arrived. */
+  latest(): { check: CheckResult; rolledBy: string } | null;
+  /** Called once when a reroll is accepted. */
+  onReroll(listener: () => void): void;
+  stop(): void;
+}
+
+/**
+ * Listens for the system's reroll of a check the module took, made from the card's chat menu by
+ * the player or a GM. Accepts one reroll, after the checks in matchReroll; a resource it claims to
+ * have spent must really have gone down since the check was taken.
+ */
+export function watchRerolls(expected: { requestId: string; actorUuid: string; statistic: string; dc: number | null; secret: boolean }): RerollWatch {
+  const before = new Map(REROLL_RESOURCES.map((r) => [r, resourceValue(expected.actorUuid, r)]));
+  const spent = (resource: string) => {
+    const was = before.get(resource as (typeof REROLL_RESOURCES)[number]);
+    const now = resourceValue(expected.actorUuid, resource);
+    return typeof was === "number" && typeof now === "number" && now < was;
+  };
+  let accepted: { check: CheckResult; rolledBy: string } | null = null;
+  const listeners: (() => void)[] = [];
+  let hookId: number | null = Hooks.on("createChatMessage", ((message: MessageLike) => {
+    try {
+      const match = matchReroll(read(message, expected.actorUuid), expected, spent);
+      if (match === null) return;
+      if (!match.ok) {
+        logError(`Ignored a roll for check ${expected.requestId}: ${match.reason}.`);
+        return;
+      }
+      stop();
+      accepted = { check: match.check, rolledBy: match.rolledBy };
+      for (const listener of listeners.splice(0)) listener();
+    } catch (error) {
+      logError("Could not read a rerolled check.", error);
+    }
+  }) as never);
+  function stop() {
+    if (hookId !== null) Hooks.off("createChatMessage", hookId);
+    hookId = null;
+  }
+  return {
+    latest: () => accepted,
+    onReroll: (listener) => {
+      if (accepted) listener();
+      else listeners.push(listener);
+    },
+    stop,
   };
 }

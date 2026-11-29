@@ -40,6 +40,24 @@ stored GM-only and the public record has no degree. A blind roll's numbers do re
 player's own browser; that is the system's secret roll, and the reason the GM-rolled path remains
 the default for secret checks.
 
+## Rerolls
+
+Every check the module takes carries a marker in its roll options (`pf2eam:request:<id>`), the GM's
+own rolls as well as requested ones. pf2e 8.7.2's reroll (`CheckPF2e.rerollFromMessage`, behind the
+chat card's Hero Point, Mythic Point and keep new/lower/higher menu) deletes the card and posts a new
+one with the same context plus `check:reroll` and `check:reroll:<resource>`, so the marker carries
+over. While the preview is open, the GM's client listens for that card and accepts one reroll after
+the same checks as the first roll, plus one more: a reroll that claims a Hero Point or Mythic Point
+is accepted only if the character's count went down. The preview's **Reroll** button calls the same
+system function on the card (`game.pf2e.Check.rerollFromMessage`); where it is missing, the button
+offers nothing for carded checks and the card's own menu still works.
+
+A secret check rolled with no card has nothing for the system to reroll. There the module rolls
+again with `Statistic#roll` (adding `check:reroll` and `check:reroll:hero-points`, so the system's
+predicates see a reroll), then spends the Hero Point with `actor.updateResource`, which is what the
+system's reroll does after rolling. Runtime-tested for all three paths in pf2e 8.7.2
+(docs/MANUAL-QA.md, Run 5).
+
 ## Working with other modules
 
 Where a maintained module already does part of an activity better, this module leaves that part to

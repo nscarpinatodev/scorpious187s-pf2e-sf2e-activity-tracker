@@ -265,6 +265,21 @@ describe("preview", () => {
     expect(rig.executor.execute).not.toHaveBeenCalled();
   });
 
+  it("keeps dice already rolled when rebuilt after a reroll, unless the formula changed", async () => {
+    const rig = makeRig();
+    const id = await dueTreatment(rig);
+    const first = await rig.gm().preview(PARTY_A, id, manual(2));
+    expect(first.diceFormulas).toEqual({ heal: "2d8" });
+    const again = await rig.gm().preview(PARTY_A, id, manual(3), first);
+    expect(rig.dice.roll).toHaveBeenCalledTimes(1);
+    expect(again.dice).toEqual({ heal: 17 });
+    // A failure needs no dice; a later success rolls them afresh.
+    const failed = await rig.gm().preview(PARTY_A, id, manual(1), again);
+    expect(failed.dice).toEqual({});
+    await rig.gm().preview(PARTY_A, id, manual(2), failed);
+    expect(rig.dice.roll).toHaveBeenCalledTimes(2);
+  });
+
   it("re-checks eligibility and reports problems found since the assignment started", async () => {
     const rig = makeRig();
     const id = await dueTreatment(rig);
@@ -581,6 +596,46 @@ describe("secret checks", () => {
     expect(rig.raw()).toBe(before);
     expect(rig.secrets).toHaveLength(1);
     expect(rig.secrets[0]).toMatchObject({ assignmentId, actorUuid: KYRA, activityId: "pf2e.identify-magic", dc: 23, total: 31, natural: 15, degree: 2 });
+  });
+
+  it("rerollCheck rerolls a cardless secret check with the system roller, spends the Hero Point, and keeps the new roll", async () => {
+    let heroPoints = 1;
+    const resources = { value: vi.fn(() => heroPoints), spend: vi.fn(async () => void (heroPoints -= 1)) };
+    const rig = makeRig();
+    const gm = rig.client(GM_USER, { resources });
+    const { assignmentId } = await gm.assign(PARTY_A, KYRA, "pf2e.identify-magic", NONE);
+    const first = await gm.rollCheck(PARTY_A, assignmentId!, { statistic: "arcana", dc: 23, secret: true, label: "Identify Magic" });
+    rig.setNextCheck({ statistic: "arcana", dc: 23, total: 12, natural: 2, degree: 0, secret: true });
+    const kept = await gm.rerollCheck(PARTY_A, assignmentId!, first, { label: "Identify Magic", rollOptions: ["action:identify-magic"], resource: "hero-points", keep: "higher" });
+    // A Hero Point always keeps the new roll, even a worse one.
+    expect(kept).toMatchObject({ total: 12, degree: 0, reroll: { resource: "hero-points" } });
+    expect(rig.checks.roll).toHaveBeenLastCalledWith(expect.objectContaining({ secret: true, rollOptions: ["action:identify-magic", "check:reroll", "check:reroll:hero-points"] }));
+    expect(resources.spend).toHaveBeenCalledWith(KYRA, "hero-points");
+    expect(heroPoints).toBe(0);
+    // Both rolls are kept in the GM-only store.
+    expect(rig.secrets.map((s) => s.total)).toEqual([31, 12]);
+    await expect(gm.rerollCheck(PARTY_A, assignmentId!, kept, { label: "x", resource: null, keep: "new" })).rejects.toMatchObject({ code: "already-rerolled" });
+  });
+
+  it("rerollCheck refuses a Hero Point the character does not have, before rolling", async () => {
+    const resources = { value: vi.fn(() => 0), spend: vi.fn(async () => undefined) };
+    const rig = makeRig();
+    const gm = rig.client(GM_USER, { resources });
+    const { assignmentId } = await gm.assign(PARTY_A, KYRA, "pf2e.identify-magic", NONE);
+    const first = await gm.rollCheck(PARTY_A, assignmentId!, { statistic: "arcana", dc: 23, secret: true, label: "x" });
+    await expect(gm.rerollCheck(PARTY_A, assignmentId!, first, { label: "x", resource: "hero-points", keep: "new" })).rejects.toMatchObject({ code: "no-resource" });
+    await expect(gm.rerollCheck(PARTY_A, assignmentId!, first, { label: "x", resource: "mythic-points", keep: "new" })).rejects.toMatchObject({ code: "unsupported" });
+    expect(rig.checks.roll).toHaveBeenCalledTimes(1);
+    expect(resources.spend).not.toHaveBeenCalled();
+  });
+
+  it("rerollCheck without a resource keeps the higher roll when asked", async () => {
+    const rig = makeRig();
+    const { assignmentId } = await rig.gm().assign(PARTY_A, KYRA, "pf2e.identify-magic", NONE);
+    const first = await rig.gm().rollCheck(PARTY_A, assignmentId!, { statistic: "arcana", dc: 23, secret: true, label: "x" });
+    rig.setNextCheck({ statistic: "arcana", dc: 23, total: 12, natural: 2, degree: 0, secret: true });
+    const kept = await rig.gm().rerollCheck(PARTY_A, assignmentId!, first, { label: "x", resource: null, keep: "higher" });
+    expect(kept).toMatchObject({ total: 31, degree: 2, reroll: { resource: null } });
   });
 
   it("rollCheck refuses malformed statistics and DCs", async () => {

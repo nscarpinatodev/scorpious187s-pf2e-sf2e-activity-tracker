@@ -11,7 +11,8 @@ import { DEGREE_LABELS, type FieldSpec } from "../../rules/planners.ts";
 import { validateTemplate } from "../../domain/projects.ts";
 import { MAX_IMPORT_BYTES } from "../../domain/project-io.ts";
 import { targetForRoll } from "../../adapters/companions.ts";
-import { postCheckRequest, rollersFor, waitForCheck } from "../../adapters/check-requests.ts";
+import { findCheckCard, newCheckMarker, postCheckRequest, rerollCard, rerollChoices, rollersFor, waitForCheck, watchRerolls, type RerollChoice, type RerollWatch } from "../../adapters/check-requests.ts";
+import { requestOption } from "../../rules/check-request.ts";
 import type { CheckResult } from "../../rules/planners.ts";
 import { TREAT_WOUNDS_IMMUNITY } from "../../rules/exploration.ts";
 
@@ -211,7 +212,10 @@ export async function resolveFlow(controller: ActivityController, ctx: ResolveCo
 
   let decision: Decision;
   let earlyReason: string | undefined;
-  const noCheckAction = ctx.actionId !== undefined && ctx.needsCheck === false;
+  let rerolls: Rerolls | null = null;
+  // A step that needs no check, or a Resolve that only settles work already checked (an Earn Income
+  // job), goes straight to the preview without asking for a roll.
+  const noCheckAction = ctx.actionId !== undefined ? ctx.needsCheck === false : !controller.resolveNeedsCheck(ctx.rosterKey, ctx.assignmentId);
   if (noCheckAction) {
     decision = { method: "no-check", secret: false, actionId: ctx.actionId };
   } else {
@@ -258,18 +262,23 @@ export async function resolveFlow(controller: ActivityController, ctx: ResolveCo
       const restoreTargets = tryDefer && method === "rolled" ? targetForRoll(patient) : null;
       let check: CheckResult;
       let rolledBy: string | undefined;
+      // Every check the module takes carries a marker in its roll options, so its chat card, and
+      // the system's reroll of that card, can be found.
+      let marker = newCheckMarker();
       try {
         if (method === "request") {
           const answer = await requestPlayerRoll({ actorUuid: assignment.actorUuid, actorName: ctx.actorName, statistic, dc, secret, label: activityLabel, actionSlug: systemActionSlug(definition.id) });
           if (!answer) return;
           check = answer.check;
           rolledBy = answer.rolledBy;
+          marker = answer.requestId;
         } else {
-          check = await controller.rollCheck(ctx.rosterKey, ctx.assignmentId, { statistic, dc, secret, label: activityLabel, rollOptions: [`action:${definition.id.split(".")[1]}`] });
+          check = await controller.rollCheck(ctx.rosterKey, ctx.assignmentId, { statistic, dc, secret, label: activityLabel, rollOptions: [`action:${definition.id.split(".")[1]}`, requestOption(marker)] });
         }
       } finally {
         restoreTargets?.();
       }
+      rerolls = { marker, actorUuid: assignment.actorUuid, watch: watchRerolls({ requestId: marker, actorUuid: assignment.actorUuid, statistic, dc, secret }), label: activityLabel, rollOptions: [`action:${definition.id.split(".")[1]}`] };
       const deferred = tryDefer && patient !== undefined && (restoreTargets !== null || method === "request") && (await appears(() => hasImmunity(patient)));
       decision = { method: "rolled", check, secret, actionId: ctx.actionId, handledElsewhere: deferred ? ["treat-wounds-immunity"] : [], rolledBy };
     } else if (method === "manual") {
@@ -279,14 +288,111 @@ export async function resolveFlow(controller: ActivityController, ctx: ResolveCo
     }
   }
 
-  const preview = await controller.preview(ctx.rosterKey, ctx.assignmentId, decision);
-  const confirmed = await previewDialog(preview, activityLabel);
-  if (!confirmed) return;
-  if (confirmed.reason) preview.plan.outcome.summary = `${preview.plan.outcome.summary} · ${localize("PF2EAM.Preview.overrideNote", { reason: confirmed.reason })}`;
-  await controller.apply(preview, { earlyReason, overrideReason: confirmed.reason || undefined });
+  try {
+    await previewAndApply(controller, ctx, { decision, earlyReason, rerolls, activityLabel });
+  } finally {
+    rerolls?.watch.stop();
+  }
 }
 
-async function previewDialog(preview: Preview, activityLabel: string): Promise<{ reason: string } | null> {
+/** A check the module took: its marker, and the watcher for the system's reroll of it. */
+interface Rerolls {
+  marker: string;
+  actorUuid: string;
+  watch: RerollWatch;
+  label: string;
+  rollOptions: string[];
+}
+
+/**
+ * Shows the preview until the GM applies or closes it. A reroll (from the Reroll button, or made
+ * from the check's chat card by the player or a GM) replaces the check, and the preview is worked
+ * out again from the kept roll.
+ */
+async function previewAndApply(
+  controller: ActivityController,
+  ctx: ResolveContext,
+  input: { decision: Decision; earlyReason: string | undefined; rerolls: Rerolls | null; activityLabel: string },
+): Promise<void> {
+  const { earlyReason, rerolls, activityLabel } = input;
+  let preview = await controller.preview(ctx.rosterKey, ctx.assignmentId, input.decision);
+  for (;;) {
+    const check = preview.decision.check;
+    if (check?.reroll) preview.plan.outcome.summary = `${preview.plan.outcome.summary} · ${rerollNote(check.reroll.resource)}`;
+    const offer = rerolls !== null && !!check && !check.reroll ? rerolls : null;
+    const answer = await previewDialog(preview, activityLabel, offer, offer !== null && rerollChoicesFor(preview, offer).length > 0);
+    if (!answer) return;
+    if (answer === "reroll" || "rerolled" in answer) {
+      const kept = answer === "reroll" ? await reroll(controller, ctx, preview, rerolls!) : answer.rerolled;
+      if (kept) preview = await controller.preview(ctx.rosterKey, ctx.assignmentId, { ...preview.decision, check: kept }, preview);
+      continue;
+    }
+    if (answer.reason) preview.plan.outcome.summary = `${preview.plan.outcome.summary} · ${localize("PF2EAM.Preview.overrideNote", { reason: answer.reason })}`;
+    await controller.apply(preview, { earlyReason, overrideReason: answer.reason || undefined });
+    return;
+  }
+}
+
+function rerollNote(resource: string | null): string {
+  return localize(resource === "hero-points" ? "PF2EAM.Reroll.noteHeroPoint" : resource === "mythic-points" ? "PF2EAM.Reroll.noteMythicPoint" : "PF2EAM.Reroll.note");
+}
+
+/** The rerolls on offer: the system's, on the check's chat card; or, with no card (a secret check), the module's. */
+function rerollChoicesFor(preview: Preview, rerolls: Rerolls): RerollChoice[] {
+  const card = findCheckCard(rerolls.marker);
+  if (!card && !preview.decision.secret) return [];
+  return rerollChoices(rerolls.actorUuid, card);
+}
+
+/** Rerolls the check the way the GM picks; returns the kept result, or null when nothing changed. */
+async function reroll(controller: ActivityController, ctx: ResolveContext, preview: Preview, rerolls: Rerolls): Promise<CheckResult | null> {
+  const check = preview.decision.check;
+  if (!check || check.reroll) return null;
+  const card = findCheckCard(rerolls.marker);
+  const choice = await pickReroll(rerollChoicesFor(preview, rerolls));
+  if (!choice) return null;
+  if (card) {
+    // The system rerolls its own card and spends the Hero Point; the watcher takes the new card.
+    await rerollCard(card, choice);
+    await appears(() => rerolls.watch.latest() !== null, 5000);
+    return rerolls.watch.latest()?.check ?? null;
+  }
+  return controller.rerollCheck(ctx.rosterKey, ctx.assignmentId, check, {
+    label: rerolls.label,
+    rollOptions: [...rerolls.rollOptions, requestOption(rerolls.marker)],
+    resource: choice.resource,
+    keep: choice.keep,
+  });
+}
+
+/** Asks which reroll to make, with the system's choices. Null when dismissed. */
+async function pickReroll(choices: RerollChoice[]): Promise<RerollChoice | null> {
+  if (choices.length === 0) {
+    ui.notifications.warn(localize("PF2EAM.Reroll.none"));
+    return null;
+  }
+  const label = (c: RerollChoice) =>
+    localize(c.resource === "hero-points" ? "PF2EAM.Reroll.heroPoint" : c.resource === "mythic-points" ? "PF2EAM.Reroll.mythicPoint" : `PF2EAM.Reroll.keep${c.keep[0]!.toUpperCase()}${c.keep.slice(1)}`);
+  const picked = await DialogV2.wait({
+    window: { title: localize("PF2EAM.Reroll.title") },
+    content: `<div class="pf2e-activity-manager pf2eam-dialog"><p>${esc(localize("PF2EAM.Reroll.prompt"))}</p></div>`,
+    rejectClose: false,
+    buttons: choices.map((c, i) => ({ action: `choice-${i}`, label: label(c), default: i === 0 })),
+  });
+  const index = typeof picked === "string" && picked.startsWith("choice-") ? Number(picked.slice(7)) : NaN;
+  return Number.isInteger(index) ? (choices[index] ?? null) : null;
+}
+
+/**
+ * The preview. Resolves with the reason (if one was needed) when applied, "reroll" when the GM asks
+ * to reroll, the kept result when a reroll arrives from the chat card while it is open, or null.
+ */
+async function previewDialog(
+  preview: Preview,
+  activityLabel: string,
+  rerolls: Rerolls | null,
+  showRerollButton: boolean,
+): Promise<{ reason: string } | "reroll" | { rerolled: CheckResult } | null> {
   const { plan, decision } = preview;
   const check = decision.check;
   const degreeText = check?.degree !== null && check?.degree !== undefined ? DEGREE_LABELS[check.degree] : decision.degree !== undefined && decision.degree !== null ? DEGREE_LABELS[decision.degree] : "";
@@ -302,13 +408,38 @@ async function previewDialog(preview: Preview, activityLabel: string): Promise<{
     manualLabel: localize("PF2EAM.Preview.manualStep"),
     cooldowns: plan.cooldowns.map((c) => localize("PF2EAM.Preview.cooldown", { until: formatWorldClock(c.expires) })),
     gmDecisions: plan.gmDecisions,
+    rerollHint: rerolls ? localize(findCheckCard(rerolls.marker) ? "PF2EAM.Reroll.hint" : "PF2EAM.Reroll.hintNoCard") : "",
   });
   const withReason =
     preview.problems.length > 0
       ? `${content}<div class="pf2e-activity-manager pf2eam-dialog"><label><span>${foundry.utils.escapeHTML(localize("PF2EAM.Assign.reason"))}</span><input type="text" name="reason" maxlength="280" required></label></div>`
       : content;
-  const values = await formDialog(localize("PF2EAM.Preview.title", { activity: activityLabel }), withReason, localize("PF2EAM.Preview.apply"));
-  if (!values) return null;
+  // A reroll made from the chat card while the preview is open closes it, so it is rebuilt.
+  let rerolled: CheckResult | null = null;
+  let dialog: { close(): Promise<unknown> } | null = null;
+  rerolls?.watch.onReroll(() => {
+    rerolled = rerolls.watch.latest()?.check ?? null;
+    void dialog?.close();
+  });
+  const result = await DialogV2.wait({
+    window: { title: localize("PF2EAM.Preview.title", { activity: activityLabel }) },
+    content: withReason,
+    rejectClose: false,
+    position: { width: 480 },
+    buttons: [
+      { action: "apply", label: localize("PF2EAM.Preview.apply"), default: true, callback: (_event, button) => readForm(button.form) },
+      // type "button": rerolling does not need the reason field filled in.
+      ...(showRerollButton ? [{ action: "reroll", label: localize("PF2EAM.Reroll.button"), type: "button" }] : []),
+    ],
+    render: (_event, instance) => {
+      dialog = instance;
+      if (rerolled) void instance.close();
+    },
+  });
+  if (rerolled) return { rerolled };
+  if (result === "reroll") return "reroll";
+  if (typeof result !== "object" || result === null) return null;
+  const values = result as FormValues;
   const reason = typeof values.reason === "string" ? values.reason.trim() : "";
   if (preview.problems.length > 0 && !reason) throw new DomainError("not-eligible");
   return { reason };
@@ -559,7 +690,7 @@ async function requestPlayerRoll(input: {
   secret: boolean;
   label: string;
   actionSlug: string | null;
-}): Promise<{ check: CheckResult; rolledBy: string } | null> {
+}): Promise<{ check: CheckResult; rolledBy: string; requestId: string } | null> {
   const requestId = await postCheckRequest({ actorUuid: input.actorUuid, statistic: input.statistic, dc: input.dc, secret: input.secret, actionSlug: input.actionSlug, label: input.label });
   const wait = waitForCheck({ requestId, actorUuid: input.actorUuid, statistic: input.statistic, dc: input.dc, secret: input.secret });
   let dialog: { close(): Promise<unknown> } | null = null;
@@ -585,5 +716,6 @@ async function requestPlayerRoll(input: {
     wait.cancel();
     return null;
   }
-  return wait.result;
+  const answer = await wait.result;
+  return answer ? { ...answer, requestId } : null;
 }
