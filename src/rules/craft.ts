@@ -409,7 +409,7 @@ export function deliverySteps(job: CraftJob, actorUuid: string): StepPlan[] {
       kind: "create-item",
       targetUuid: actorUuid,
       label: `Give the crafter the finished item (quantity ${job.quantity}).`,
-      params: { itemUuid: job.itemUuid, quantity: job.quantity },
+      params: { itemUuid: job.itemUuid, quantity: job.quantity, crafted: true },
     },
   ];
 }

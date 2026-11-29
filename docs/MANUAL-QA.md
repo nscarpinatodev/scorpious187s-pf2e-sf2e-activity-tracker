@@ -198,10 +198,12 @@ GM client (localhost) and QA Player 2 (127.0.0.1). The module was installed by c
 | Player proposes Earn Income for QA C2, who is on a project | Fail, then pass after a fix: the row showed the raw key "PF2EAM.Rejection.lane-busy" and the GM had no Accept. Now both clients read "Accepting this replaces the character's current work."; the GM's Accept asked for a reason, the project assignment was cancelled and the reason shown as "GM override" on the new Earn Income row |
 | Check pushed to the player | Pass. Grant 3 days, Roll check, "Ask QA Player 2 to roll" (the default), Crafting DC 14. The request was whispered to QA Player 2 and the GM; the player rolled from it (9, failure), and the GM's wait turned into the preview with Reroll |
 | Result card | Pass after a change: the card reached the player but said only "Not trained in that skill."; it now starts with "Check: 9 against DC 14, failure." (verified by unit test; not re-run in Foundry) |
+| Craft delivers and stacks | Pass after a fix. Before: Run 7's 10 torches were a new stack (QA Healer had none), so stacking was never tried, and the code always made a new stack. After the fix, QA Healer (8 torches, 104 cp) crafted 5 torches: Torch dragged in from the compendium, formula, replacing the project with a reason; Start: pay materials (3 cp), 1 day of setup, Craft check entered by hand as a success, Pay the rest (2 cp). The torch stack went 8 → 13 (no second stack), coins 104 → 99, the receipt is on the stack and the actor, and the card listed both steps done |
 | Craft item drop | Pass. In the Assign dialog for Craft, a dropped feat (Magical Crafting) was refused with a message; a dropped Healing Potion (Minor) from the equipment compendium filled the field and showed its name. Drop events were dispatched from script; the dialog was closed without assigning |
 
-Left in the test world: QA C2 is on Earn Income (Crafting failure recorded, 3 downtime days left);
-the QA Watchtower assignment for QA C2 was cancelled with a logged reason.
+Left in the test world: QA C2 is on Earn Income (Crafting failure recorded; 1 day worked, 2 left);
+the QA Watchtower assignment for QA C2 was cancelled with a logged reason. QA Healer's project
+assignment was replaced by the finished Craft (13 torches, 99 cp, 0 days left).
 
 ## Run 8 — 2026-11-29, projects: work-days, stockpile, requirements, template editor
 

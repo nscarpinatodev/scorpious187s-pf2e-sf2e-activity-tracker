@@ -248,7 +248,7 @@ describe("Craft job lifecycle", () => {
     job = markRemainderPaid(job, 400);
     expect(payRemainderSteps(job, ACTOR)).toEqual([]);
     const deliver = deliverySteps(job, ACTOR);
-    expect(deliver).toEqual([expect.objectContaining({ kind: "create-item", targetUuid: ACTOR, params: { itemUuid: ITEM, quantity: 1 } })]);
+    expect(deliver).toEqual([expect.objectContaining({ kind: "create-item", targetUuid: ACTOR, params: { itemUuid: ITEM, quantity: 1, crafted: true } })]);
     job = markDelivered(job, 86400);
     expect(job).toMatchObject({ stage: "delivered", deliveredAt: 86400 });
     expect(deliverySteps(job, ACTOR)).toEqual([]);
@@ -262,7 +262,7 @@ describe("Craft job lifecycle", () => {
     job = markMaterialsPaid(job, 100);
     job = recordCraftCheck(job, { degree: 3, crafterLevel: 1, craftingRank: 1 });
     expect(job.stage).toBe("ready-to-deliver");
-    expect(deliverySteps(job, ACTOR)[0]!.params).toEqual({ itemUuid: ITEM, quantity: 4 });
+    expect(deliverySteps(job, ACTOR)[0]!.params).toEqual({ itemUuid: ITEM, quantity: 4, crafted: true });
   });
 
   it("models salvage as a manual GM step, never a refund", () => {

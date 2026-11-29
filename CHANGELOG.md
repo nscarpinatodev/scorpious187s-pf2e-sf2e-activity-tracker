@@ -9,6 +9,10 @@ All notable changes to this module.
   accepting replaces the current work, and **Accept** asks the GM for a reason, which is logged.
 - **Craft:** the item to craft is dragged onto the dialog (from a sheet, the Items directory or a
   compendium) instead of pasting its UUID. Feats, spells and other non-items are refused.
+- **Crafted items stack:** delivery now adds to a matching stack the character already has, as the
+  system's own crafting does, and makes the item identified and sized for the crafter. An item
+  dragged in from a sheet no longer brings its container or carrying state with it. Still exactly
+  once: the receipt is on the stack and on the character.
 - **Result cards** for a rolled, non-secret downtime check now show the total, the DC and the
   degree.
 - **Projects, reworked:** phases now need a number of work-days; everyone working on a phase adds

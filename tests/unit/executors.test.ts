@@ -787,6 +787,74 @@ describe("create-item", () => {
     expect(await executor.execute(operation(), s, worldTime)).toEqual({ status: "done" });
     expect(actor.items.contents).toHaveLength(1);
   });
+
+  /** A fake of PF2e's ActorInventory#findStackableItem: same name and type, not in a container. */
+  function withInventory(actor: FakeActor): FakeActor & { size?: string } {
+    Object.assign(actor, {
+      inventory: {
+        findStackableItem: (source: Data) =>
+          actor.items.contents.find((i) => i.name === source.name && i.type === source.type && !i.system.containerId) ?? null,
+      },
+    });
+    return actor;
+  }
+
+  it("stacks onto a matching stack with the receipt in the same update, once, and leaves the receipt on the actor", async () => {
+    const actor = withInventory(new FakeActor("KYRA000000000001"));
+    const stack = actor.addItem({ name: "Healing Potion", type: "consumable", system: { quantity: 2 } });
+    const s = step("create-item", actor.uuid, { itemUuid: POTION, quantity: 3 });
+    expect(await executor.execute(operation(), s, worldTime)).toEqual({ status: "done" });
+    expect(await executor.execute(operation(), s, worldTime)).toEqual({ status: "done" });
+    expect(actor.items.contents).toHaveLength(1);
+    expect(stack.system.quantity).toBe(5);
+    expect(stack.update).toHaveBeenCalledTimes(1);
+    expect(Object.keys(receiptsOn(stack))).toEqual(["OPERATION0000001-step-1"]);
+    expect(Object.keys(receiptsOn(actor))).toEqual(["OPERATION0000001-step-1"]);
+    expect(actor.createEmbeddedDocuments).not.toHaveBeenCalled();
+  });
+
+  it("is not given twice when the player merged the new stack away before a replay", async () => {
+    const actor = withInventory(new FakeActor("KYRA000000000001"));
+    const s = step("create-item", actor.uuid, { itemUuid: POTION, quantity: 3 });
+    await executor.execute(operation(), s, worldTime);
+    // The created stack (and its receipt) is gone, e.g. merged into another stack by the player.
+    await actor.deleteEmbeddedDocuments("Item", [actor.items.contents[0]!.id]);
+    expect(await executor.execute(operation(), s, worldTime)).toEqual({ status: "done" });
+    expect(actor.createEmbeddedDocuments).toHaveBeenCalledTimes(1);
+  });
+
+  it("makes a fresh copy of an item from someone's sheet, and a crafted item identified and sized for the crafter", async () => {
+    const SHEET_ITEM = "Actor.OTHER00000000001.Item.SHEETPOTION00001";
+    compendium.set(SHEET_ITEM, {
+      name: "Elixir",
+      type: "consumable",
+      system: {
+        quantity: 7,
+        containerId: "BACKPACK00000001",
+        equipped: { carryType: "held", handsHeld: 1, invested: true },
+        size: "lg",
+        identification: { status: "unidentified" },
+      },
+      flags: { [MODULE_ID]: { receipt: "OLD-step", receipts: { "OLD-x": 1 } }, other: { kept: true } },
+    });
+    const actor = withInventory(new FakeActor("KYRA000000000001"));
+    actor.size = "tiny";
+    await executor.execute(operation(), step("create-item", actor.uuid, { itemUuid: SHEET_ITEM, quantity: 2, crafted: true }), worldTime);
+    const made = actor.items.contents[0]!;
+    expect(made.system).toMatchObject({
+      quantity: 2,
+      containerId: null,
+      equipped: { carryType: "worn", handsHeld: 0, invested: false },
+      size: "tiny",
+      identification: { status: "identified" },
+    });
+    expect(made.flags).toEqual({ [MODULE_ID]: { receipt: "OPERATION0000001-step-1" }, other: { kept: true } });
+
+    // Not crafted (a project reward): the size and identification are left as they are.
+    const other = withInventory(new FakeActor("VALEROS000000001"));
+    await executor.execute(operation(), step("create-item", other.uuid, { itemUuid: SHEET_ITEM, quantity: 1 }), worldTime);
+    expect(other.items.contents[0]!.system).toMatchObject({ size: "lg", identification: { status: "unidentified" }, containerId: null });
+  });
 });
 
 describe("apply-effect", () => {

@@ -511,7 +511,7 @@ describe("Craft", () => {
     expectInvariants(paid);
     expect(paid.steps).toEqual([
       { id: "craft-remainder", kind: "remove-coins", targetUuid: KYRA, label: "Remove 10 gp from the crafter to finish the item now.", params: { copper: 1000, reason: "craft-remainder" } },
-      { id: "craft-deliver", kind: "create-item", targetUuid: KYRA, label: "Give the crafter the finished item (quantity 2).", params: { itemUuid: CRAFT_ITEM, quantity: 2 } },
+      { id: "craft-deliver", kind: "create-item", targetUuid: KYRA, label: "Give the crafter the finished item (quantity 2).", params: { itemUuid: CRAFT_ITEM, quantity: 2, crafted: true } },
     ]);
     expect(paid.keepOpen).toBe(false);
     expect(paid.job).toMatchObject({ stage: "delivered", remainderPaidCopper: 1000, deliveredAt: 123_456 });

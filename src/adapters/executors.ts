@@ -253,20 +253,74 @@ function findCreated(actor: ActorDoc, key: string): ItemDoc | undefined {
   return actor.items.contents.find((item) => item.flags?.[MODULE_ID]?.receipt === key);
 }
 
-async function createItem(actor: ActorDoc, operation: Operation, step: OperationStep): Promise<StepOutcome> {
+/** PF2e 8.7.2: ActorPF2e#size and ActorInventory#findStackableItem (the stack inventory.add would use). */
+type InventoryActor = ActorDoc & {
+  size?: unknown;
+  inventory?: { findStackableItem?(source: Record<string, unknown>): ItemDoc | null };
+};
+
+/**
+ * Makes a copy of an item fit for a new owner. An item dragged in from someone's sheet must not
+ * bring its container, how it was carried or this module's receipts with it. A crafted item is also
+ * made the way the system's own crafting makes it (craftItem, PF2e 8.7.2): identified, and sized for
+ * the crafter (tiny for a tiny crafter, medium for everyone else).
+ */
+function freshCopy(source: Record<string, unknown>, actor: InventoryActor, crafted: boolean): void {
+  const flags = source.flags as Record<string, unknown> | undefined;
+  if (flags) delete flags[MODULE_ID];
+  const system = source.system as Record<string, unknown> | undefined;
+  if (!system || typeof system !== "object") return;
+  if ("containerId" in system) system.containerId = null;
+  if (typeof system.equipped === "object" && system.equipped !== null) {
+    const invested = (system.equipped as { invested?: unknown }).invested;
+    system.equipped = { carryType: "worn", handsHeld: 0, invested: typeof invested === "boolean" ? false : null };
+  }
+  if (!crafted) return;
+  if ("size" in system) system.size = actor.size === "tiny" ? "tiny" : "med";
+  if (typeof system.identification === "object" && system.identification !== null) {
+    (system.identification as Record<string, unknown>).status = "identified";
+  }
+}
+
+/**
+ * Gives an actor an item, stacking it onto a matching stack the way the system's inventory does.
+ * Exactly once: a new item carries the receipt; a stack it was added to gets the quantity and the
+ * receipt in one update. Either way the receipt is then copied onto the actor, so it survives the
+ * player later merging or splitting the stack.
+ */
+async function createItem(actor: InventoryActor, operation: Operation, step: OperationStep, at: number): Promise<StepOutcome> {
   const key = keyOf(operation, step);
-  if (findCreated(actor, key)) return { status: "done" };
+  const actorReceipt = () => actor.update(receiptUpdate(key, { at }));
+  if (hasReceipt(actor, key)) return { status: "done" };
+  if (findCreated(actor, key) || actor.items.contents.some((item) => hasReceipt(item, key))) {
+    await actorReceipt();
+    return { status: "done" };
+  }
   const itemUuid = step.params.itemUuid;
   if (typeof itemUuid !== "string") return { status: "failed", error: "missing-item" };
   const source = await sourceFromUuid(itemUuid);
   if (!source) return { status: "failed", error: "missing-item" };
+  freshCopy(source, actor, step.params.crafted === true);
   const qty = step.params.quantity;
   if (qty !== undefined) setDeep(source, ["system", "quantity"], typeof qty === "number" && Number.isSafeInteger(qty) && qty > 0 ? qty : 1);
-  setDeep(source, ["flags", MODULE_ID, "receipt"], key);
-  // createEmbeddedDocuments, not inventory.add: stacking onto an existing item would lose the receipt.
-  const created = await actor.createEmbeddedDocuments("Item", [source]);
-  // A hook can veto the creation; then nothing was given.
-  if (!Array.isArray(created) || created.length === 0) return { status: "failed", error: "creation-blocked" };
+  const amount = quantity({ system: (source.system ?? {}) as Record<string, unknown> } as ItemDoc) || 1;
+
+  // Without a stack match (or if the lookup throws) the item is simply created on its own.
+  let stack: ItemDoc | null;
+  try {
+    stack = actor.inventory?.findStackableItem?.(source) ?? null;
+  } catch {
+    stack = null;
+  }
+  if (stack) {
+    await stack.update({ "system.quantity": quantity(stack) + amount, ...receiptUpdate(key, { at, added: amount }) });
+  } else {
+    setDeep(source, ["flags", MODULE_ID, "receipt"], key);
+    const created = await actor.createEmbeddedDocuments("Item", [source]);
+    // A hook can veto the creation; then nothing was given.
+    if (!Array.isArray(created) || created.length === 0) return { status: "failed", error: "creation-blocked" };
+  }
+  await actorReceipt();
   return { status: "done" };
 }
 
@@ -459,7 +513,7 @@ export const executor = {
           case "remove-coins":
             return removeCoins(actor, operation, step, worldTime);
           case "create-item":
-            return createItem(actor, operation, step);
+            return createItem(actor, operation, step, worldTime);
           case "remove-item":
             return removeItem(actor, operation, step, worldTime);
           case "apply-effect":

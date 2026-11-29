@@ -137,6 +137,9 @@ is made, materials salvaged (manual step). Critical failure: 10% of the material
 up, the rest salvaged (manual step). Requirements checked: item level, Crafting rank (master at
 item level 9+, legendary at 17+), Alchemical or Magical Crafting for those items, GM-granted access
 for uncommon or rarer items. Tools, workshop and item-specific prerequisites are a GM decision.
+Delivery follows the system's `craftItem` (PF2e 8.7.2): the item is identified, sized for the
+crafter, and stacked onto a matching stack. Not supported: spell consumables (scrolls, wands), which
+the system makes from a spell; the GM handles those by hand.
 The batch-size calculator (`batchSize`, batches of 4 for consumables, from system code; book
 source not confirmed) exists but is not used by the planner: the GM enters the quantity.
 

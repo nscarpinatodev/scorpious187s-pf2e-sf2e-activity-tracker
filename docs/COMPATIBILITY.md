@@ -72,6 +72,18 @@ state as newer and leaves it read-only rather than drop the calendars.
 Result cards are core chat messages whispered to the GMs and the character's owners, with escaped
 text only.
 
+## Items given to characters
+
+Crafted items and project rewards use a `create-item` step. Like the system's own crafting, the item
+is stacked onto a matching stack (`ActorInventory#findStackableItem`) and a crafted item is sized for
+the crafter (tiny or medium). Exactly once: a new item carries the receipt; a stack gets the added
+quantity and the receipt in one update. The receipt is then also written on the actor, so a player
+merging or splitting the stack afterwards cannot make a replay give the item again. An item dragged in
+from someone's sheet is copied without its container, how it was carried, or this module's flags.
+
+Not supported: scrolls, wands and other items made from a chosen spell. The system makes those from
+the spell; the module can only copy an item, so dragging a spell in is refused.
+
 ## Project materials
 
 Putting items into a project's stockpile uses a `remove-item` step: it takes the quantity from the
