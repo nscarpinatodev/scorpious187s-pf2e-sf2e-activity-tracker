@@ -1,13 +1,24 @@
 import type { PrivateNotesIO, StateIO } from "./adapters/storage.ts";
 import { MODULE_ID, SETTINGS } from "./constants.ts";
 import { PLAYER_VISIBILITY, type PlayerVisibility } from "./domain/visibility.ts";
+import { SOUND_MODES, type SoundMode, type WorkKind } from "./rules/work-sounds.ts";
+
+export const CHECK_TIMINGS = ["upfront", "as-needed"] as const;
+export type CheckTiming = (typeof CHECK_TIMINGS)[number];
+
+const FOLDER_SETTINGS: Readonly<Record<WorkKind, string>> = {
+  workshop: SETTINGS.workSoundFolderWorkshop,
+  forge: SETTINGS.workSoundFolderForge,
+  alchemy: SETTINGS.workSoundFolderAlchemy,
+  study: SETTINGS.workSoundFolderStudy,
+};
 
 /**
  * Setting registration. Verified against Foundry 14.371 `ClientSettings#register`
  * (client/helpers/client-settings.mjs): `type` must be a DataField, DataModel or callable;
  * `scope` is "world", "client" or "user"; `onChange` runs on every client that receives the change.
  */
-export function registerSettings(onStateChange: () => void): void {
+export function registerSettings(onStateChange: () => void, onSoundCue: (cue: unknown) => void = () => undefined): void {
   // Authoritative state. Platform-restricted writes, unrestricted reads: public data only.
   game.settings.register(MODULE_ID, SETTINGS.state, {
     scope: "world",
@@ -66,6 +77,73 @@ export function registerSettings(onStateChange: () => void): void {
     default: false,
   });
 
+  game.settings.register(MODULE_ID, SETTINGS.calendarChecks, {
+    name: "PF2EAM.Settings.calendarChecks.name",
+    hint: "PF2EAM.Settings.calendarChecks.hint",
+    scope: "world",
+    config: true,
+    type: String,
+    default: "upfront",
+    choices: {
+      upfront: "PF2EAM.Settings.calendarChecks.upfront",
+      "as-needed": "PF2EAM.Settings.calendarChecks.asNeeded",
+    },
+    onChange: onStateChange,
+  });
+
+  game.settings.register(MODULE_ID, SETTINGS.calendariaCinematic, {
+    name: "PF2EAM.Settings.calendariaCinematic.name",
+    hint: "PF2EAM.Settings.calendariaCinematic.hint",
+    scope: "world",
+    config: true,
+    type: Boolean,
+    default: true,
+  });
+
+  game.settings.register(MODULE_ID, SETTINGS.workSounds, {
+    name: "PF2EAM.Settings.workSounds.name",
+    hint: "PF2EAM.Settings.workSounds.hint",
+    scope: "world",
+    config: true,
+    type: String,
+    default: "by-work",
+    choices: {
+      "by-work": "PF2EAM.Settings.workSounds.byWork",
+      random: "PF2EAM.Settings.workSounds.random",
+      off: "PF2EAM.Settings.workSounds.off",
+    },
+  });
+
+  game.settings.register(MODULE_ID, SETTINGS.workSoundVolume, {
+    name: "PF2EAM.Settings.workSoundVolume.name",
+    hint: "PF2EAM.Settings.workSoundVolume.hint",
+    scope: "client",
+    config: true,
+    type: Number,
+    range: { min: 0, max: 1, step: 0.05 },
+    default: 0.5,
+  });
+
+  for (const [kind, key] of Object.entries(FOLDER_SETTINGS)) {
+    game.settings.register(MODULE_ID, key, {
+      name: `PF2EAM.Settings.workSoundFolder.${kind}`,
+      hint: "PF2EAM.Settings.workSoundFolder.hint",
+      scope: "world",
+      config: true,
+      type: String,
+      default: "",
+      filePicker: "folder",
+    });
+  }
+
+  game.settings.register(MODULE_ID, SETTINGS.workSoundCue, {
+    scope: "world",
+    config: false,
+    type: Object,
+    default: {},
+    onChange: onSoundCue,
+  });
+
   // GM-only notes: client scope, so they never leave this browser.
   game.settings.register(MODULE_ID, SETTINGS.privateNotes, {
     scope: "client",
@@ -102,6 +180,36 @@ export function secretChatCards(): boolean {
 
 export function autoAcceptTrackOnly(): boolean {
   return game.settings.get(MODULE_ID, SETTINGS.autoAcceptTrackOnly) === true;
+}
+
+export function calendarCheckTiming(): CheckTiming {
+  const value = game.settings.get(MODULE_ID, SETTINGS.calendarChecks);
+  return (CHECK_TIMINGS as readonly unknown[]).includes(value) ? (value as CheckTiming) : "upfront";
+}
+
+export function calendariaCinematicEnabled(): boolean {
+  return game.settings.get(MODULE_ID, SETTINGS.calendariaCinematic) !== false;
+}
+
+export function workSoundMode(): SoundMode {
+  const value = game.settings.get(MODULE_ID, SETTINGS.workSounds);
+  return (SOUND_MODES as readonly unknown[]).includes(value) ? (value as SoundMode) : "by-work";
+}
+
+/** This user's work-sound volume, 0 to 1. */
+export function workSoundVolume(): number {
+  const value = Number(game.settings.get(MODULE_ID, SETTINGS.workSoundVolume));
+  return Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0.5;
+}
+
+/** The GM's own sound folder for a kind of work, or "" for the bundled clips. */
+export function workSoundFolder(kind: WorkKind): string {
+  const value = game.settings.get(MODULE_ID, FOLDER_SETTINGS[kind]);
+  return typeof value === "string" ? value.trim() : "";
+}
+
+export async function writeSoundCue(cue: { id: string; srcs: string[] }): Promise<void> {
+  await game.settings.set(MODULE_ID, SETTINGS.workSoundCue, cue);
 }
 
 export function playerVisibility(): PlayerVisibility {

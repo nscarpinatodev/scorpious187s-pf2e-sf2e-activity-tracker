@@ -3,6 +3,7 @@ import { STATE_SCHEMA_VERSION } from "../../src/constants.ts";
 import { loadState } from "../../src/domain/migrations.ts";
 import { parseCalendarProposal } from "../../src/domain/plan-proposals.ts";
 import {
+  addPlanChecks,
   addPlanTask,
   beginPlanChecks,
   cancelPlan,
@@ -19,7 +20,7 @@ import {
 import type { WorldState } from "../../src/domain/types.ts";
 import { parseWorldState } from "../../src/domain/validation.ts";
 import { DOWNTIME_PLANNERS } from "../../src/rules/downtime-planners.ts";
-import { CALENDAR_BEHAVIORS, checksNeeded, runPlan, type RunnerInput } from "../../src/rules/plan-runner.ts";
+import { CALENDAR_BEHAVIORS, checksNeeded, firstDayNeedingCheck, runPlan, type RunnerInput } from "../../src/rules/plan-runner.ts";
 import { PlannerRegistry, type ActorReading, type ItemReading } from "../../src/rules/planners.ts";
 import { contextFactory, emptyState, KYRA, makeRegistry, PARTY_A, VALEROS } from "../fixtures/helpers.ts";
 
@@ -110,6 +111,19 @@ describe("calendar state", () => {
     expect(() => createPlan(w.get(), { rosterKey: PARTY_A, memberUuids: [KYRA], days: 3 }, w.ctx.next())).toThrow(/Finish or cancel/);
   });
 
+  it("upgrades a schema 4 world: a finished calendar ran all its days, an open one none", () => {
+    const w = world();
+    w.run((s) => createPlan(s, { rosterKey: PARTY_A, memberUuids: [KYRA], days: 5 }, w.ctx.next()));
+    const raw = JSON.parse(JSON.stringify(w.get())) as { schemaVersion: number; plans: Record<string, Record<string, unknown>> };
+    raw.schemaVersion = 4;
+    delete raw.plans[PARTY_A]!.ranDays;
+    const open = loadState(structuredClone(raw));
+    expect(open).toMatchObject({ status: "migrated", writable: true });
+    expect(open.state.plans[PARTY_A]).toMatchObject({ status: "planning", ranDays: 0 });
+    raw.plans[PARTY_A]!.status = "done";
+    expect(loadState(raw).state.plans[PARTY_A]).toMatchObject({ status: "done", ranDays: 5 });
+  });
+
   it("adds tasks, fills days (one or all) and frees them again", () => {
     const w = world();
     w.run((s) => createPlan(s, { rosterKey: PARTY_A, memberUuids: [KYRA], days: 4 }, w.ctx.next()));
@@ -185,8 +199,9 @@ describe("running a calendar", () => {
     const { w, earn, make, targets } = weekOfDowntime();
     const checks = checksNeeded(runnerInput(w.plan(), targets));
     expect(checks).toEqual([
-      { actorUuid: KYRA, taskId: earn, day: null, statistic: "crafting", dc: 18 },
-      { actorUuid: KYRA, taskId: make, day: null, statistic: "crafting", dc: 15 },
+      { actorUuid: KYRA, taskId: earn, day: null, statistic: "crafting", dc: 18, neededOn: 0 },
+      // The Craft check comes on the day its setup ends (day 5; one setup day with the formula).
+      { actorUuid: KYRA, taskId: make, day: null, statistic: "crafting", dc: 15, neededOn: 4 },
     ]);
   });
 
@@ -232,6 +247,70 @@ describe("running a calendar", () => {
     const next = runPlan(runnerInput(w.plan(), targets)).actors.find((a) => a.actorUuid === KYRA)!;
     expect(next.steps.map((s) => s.kind)).toEqual(["create-item"]);
     expect(next.tasks[make]).toMatchObject({ finished: true, job: { stage: "delivered" } });
+  });
+
+  it("runs in parts when checks are made as their days come", () => {
+    const { w, earn, rest, make, targets } = weekOfDowntime();
+    // Only the check the first day needs.
+    const first = checksNeeded(runnerInput(w.plan(), targets), 0).filter((n) => n.neededOn === 0);
+    w.run((s) => beginPlanChecks(s, { rosterKey: PARTY_A, checks: first }, w.ctx.next()));
+    expect(Object.values(w.plan().checks).map((c) => c.taskId)).toEqual([earn]);
+    expect(Object.values(w.plan().checks)[0]).not.toHaveProperty("neededOn");
+    for (const check of Object.values(w.plan().checks)) w.run((s) => recordPlanCheck(s, { rosterKey: PARTY_A, checkId: check.id, result: rolled(2) }, w.ctx.next()));
+
+    // Days 1–4 need nothing more; day 5 needs the Craft check.
+    const stop = firstDayNeedingCheck(checksNeeded(runnerInput(w.plan(), targets), 0), Object.values(w.plan().checks));
+    expect(stop).toBe(4);
+    const part1 = runPlan(runnerInput(w.plan(), targets), { fromDay: 0, toDay: 4 }).actors;
+    const kyra1 = part1.find((a) => a.actorUuid === KYRA)!;
+    expect(kyra1).toMatchObject({ days: 4 });
+    expect(kyra1.tasks[earn]).toMatchObject({ daysWorked: 2, finished: true });
+    expect(kyra1.tasks[rest]).toMatchObject({ daysWorked: 2, finished: true });
+    // Craft has no days in this part, so it is untouched.
+    expect(kyra1.tasks[make]).toBeUndefined();
+    expect(part1.find((a) => a.actorUuid === VALEROS)!.lines).toEqual(["Days 1–4: 4 free days."]);
+    w.run((s) => completePlanRun(s, { rosterKey: PARTY_A, planId: w.plan().id, actors: part1, fromDay: 0, toDay: 4 }, w.ctx.next()));
+    expect(w.plan()).toMatchObject({ status: "checks", ranDays: 4 });
+    expect(w.get().rosterStates[PARTY_A]!.downtime[KYRA]).toEqual({ granted: 7, spent: 4 });
+    expect(() => parseWorldState(JSON.parse(JSON.stringify(w.get())), STATE_SCHEMA_VERSION)).not.toThrow();
+    // Once days have run, the plan cannot go back to planning, and a part cannot run twice.
+    expect(() => reopenPlan(w.get(), { rosterKey: PARTY_A }, w.ctx.next())).toThrow(/already run/);
+    expect(() => completePlanRun(w.get(), { rosterKey: PARTY_A, planId: w.plan().id, actors: part1, fromDay: 0, toDay: 4 }, w.ctx.next())).toThrow();
+
+    // Day 5's check is added, rolled, and the rest runs.
+    const due = checksNeeded(runnerInput(w.plan(), targets), 4);
+    expect(due.map((n) => [n.taskId, n.neededOn])).toEqual([[make, 4]]);
+    w.run((s) => addPlanChecks(s, { rosterKey: PARTY_A, checks: due }, w.ctx.next()));
+    // Adding the same check again changes nothing.
+    expect(addPlanChecks(w.get(), { rosterKey: PARTY_A, checks: due }, w.ctx.next()).changed).toBe(false);
+    const craftCheck = Object.values(w.plan().checks).find((c) => c.taskId === make)!;
+    w.run((s) => recordPlanCheck(s, { rosterKey: PARTY_A, checkId: craftCheck.id, result: rolled(2) }, w.ctx.next()));
+    expect(firstDayNeedingCheck(checksNeeded(runnerInput(w.plan(), targets), 4), Object.values(w.plan().checks))).toBeNull();
+    const part2 = runPlan(runnerInput(w.plan(), targets), { fromDay: 4 }).actors;
+    const kyra2 = part2.find((a) => a.actorUuid === KYRA)!;
+    expect(kyra2.tasks[make]).toMatchObject({ daysWorked: 3, job: { stage: "working" } });
+    expect(kyra2.lines.join(" ")).toContain("continues on the next calendar");
+    w.run((s) => completePlanRun(s, { rosterKey: PARTY_A, planId: w.plan().id, actors: part2, fromDay: 4, toDay: 7 }, w.ctx.next()));
+    expect(w.plan()).toMatchObject({ status: "done", ranDays: 7 });
+    expect(w.get().rosterStates[PARTY_A]!.downtime[KYRA]).toEqual({ granted: 7, spent: 7 });
+    // Results from both parts are kept.
+    expect(w.plan().results[KYRA]!.length).toBe(kyra1.lines.length + kyra2.lines.length);
+  });
+
+  it("pays Earn Income for each part and ends the job only after its last day", () => {
+    const w = world();
+    w.run((s) => createPlan(s, { rosterKey: PARTY_A, memberUuids: [KYRA, VALEROS], days: 4 }, w.ctx.next()));
+    const earn = w.run((s) => addPlanTask(s, { rosterKey: PARTY_A, actorUuid: KYRA, activityId: "pf2e.earn-income", inputs: { taskLevel: 1 }, targetUuids: [], days: [0, 1, 2, 3], allowed: ALLOWED }, w.ctx.next())).taskId!;
+    w.run((s) => addPlanTask(s, { rosterKey: PARTY_A, actorUuid: VALEROS, activityId: "pf2e.subsist", inputs: {}, targetUuids: [], days: [2], allowed: ALLOWED }, w.ctx.next()));
+    const needs = checksNeeded(runnerInput(w.plan()), 0);
+    w.run((s) => beginPlanChecks(s, { rosterKey: PARTY_A, checks: needs.filter((n) => n.neededOn === 0) }, w.ctx.next()));
+    for (const check of Object.values(w.plan().checks)) w.run((s) => recordPlanCheck(s, { rosterKey: PARTY_A, checkId: check.id, result: rolled(2) }, w.ctx.next()));
+    expect(firstDayNeedingCheck(checksNeeded(runnerInput(w.plan()), 0), Object.values(w.plan().checks))).toBe(2);
+    const part1 = runPlan(runnerInput(w.plan()), { fromDay: 0, toDay: 2 }).actors.find((a) => a.actorUuid === KYRA)!;
+    const daily = (part1.tasks[earn]!.job as { dailyCopper: number }).dailyCopper;
+    expect(part1.steps.find((s) => s.kind === "add-coins")!.params.copper).toBe(2 * daily);
+    expect(part1.tasks[earn]).toMatchObject({ daysWorked: 2, finished: false });
+    expect(part1.lines.join(" ")).not.toContain("continues");
   });
 
   it("runs a check every day for Subsist, and a critical failure at Earn Income earns nothing", () => {

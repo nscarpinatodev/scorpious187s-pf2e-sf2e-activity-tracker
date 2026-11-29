@@ -187,6 +187,29 @@ Run the whole checklist in an SF2e 1.7.2 world and record it separately, plus:
 | 2026-11-28 | Claude (GM and QA Player 2 at once) | 14.371 | PF2e 8.7.2 | working tree after 0.1.0 | Others active | Run 7: downtime calendar, automatic income and delivery, result cards | Pass after fixes |
 | 2026-11-29 | Claude (GM) | 14.371 | PF2e 8.7.2 | working tree after 0.1.0 | Others active | Run 8: projects (work-days, stockpile, requirements, editor) | Pass after a fix |
 | 2026-11-29 | Claude (GM + QA Player 2) | 14.371 | PF2e 8.7.2 | working tree after 0.1.0 | Others active | Run 9: player view of downtime, requests that replace work, Craft item drop | Pass after fixes |
+| 2026-11-29 | Claude (GM + QA Player 2) | 14.371 | PF2e 8.7.2, Calendaria 1.4.11 | working tree after 0.1.0 | Others active | Run 10: calendar dates, checks as the days come, Calendaria dawn skips, work sounds | Pass after fixes |
+
+## Run 10 — 2026-11-29, calendar dates, checks as the days come, Calendaria, work sounds
+
+GM (localhost) and QA Player 2 (127.0.0.1). Calendaria 1.4.11 enabled by the owner during the run.
+
+| Check | Result |
+|---|---|
+| Dates without Calendaria | Pass. GM: "Starday 4 Erastus to Fireday 10 Erastus" (4726), matching the PF2e clock's "Starday, 4th of Erastus, 4726 AR"; the first day sat in the Starday column. The player saw Earth names, which turned out to follow the world's date theme (by then "CE") |
+| Dates with Calendaria | Pass. Both clients: "Saturday 4 July to Friday 10 July", weeks Sunday to Saturday, matching Calendaria's "4 July, 2026" and its mini calendar |
+| Checks as the days come | Pass. Yeet: Retrain all 7 days; QA Healer: Long-Term Rest days 1–2, Earn Income days 3–7. Get checks listed none; the run covered Saturday and Sunday ("stops before Monday 6 July, which needs a check"), then listed QA Healer's Earn Income check (2 of 7 days run). Rolled (14 vs 15, failure); the second run covered Monday to Friday; the calendar finished |
+| Calendaria dawn skips | Pass. 7 skips: 04:44 → next dawn (83,934 s), then about 86,430 s each; a `calendaria.cinematicStart` and `cinematicEnd` per day (about 5–9 s each). Ended at 11 July, 04:06 |
+| Work sounds | Pass. On the player's client (`game.audio.play` spied): days 1–2 one study clip each (Retrain; resting has none), days 3–7 a workshop clip (Earn Income, Crafting) and 1.2 s later a study clip; all at the player's volume 0.5, fade 300 ms, environment channel |
+| Settings | Pass. The player's settings show only Work sound volume, a 0–1 slider |
+| Fixes during the run | Long activity names were cut off in the day pickers (the full name is now shown above); "None of the planned days needs a check" was reworded; lines from a calendar run in parts now start with their days |
+
+Not run at runtime: Work days with the clock moving (unit-tested), a GM sound folder, random sounds,
+a player who may not see the clock (day numbers instead of dates), the cinematic setting off.
+
+Left in the test world: Calendaria enabled; the party's 7-day calendar ran (QA Healer +1 sp, the
+rest steps wait for the GM because QA Healer is at 0 HP; yeet's feat retraining checklist is open);
+a 10-day calendar was created and cancelled; the clock is at 11 July 2026, dawn; the check-timing
+setting was set back to All before the run.
 
 ## Run 9 — 2026-11-29, player view of downtime, requests that replace work, Craft item drop
 

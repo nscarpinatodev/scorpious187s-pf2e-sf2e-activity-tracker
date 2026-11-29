@@ -4,6 +4,17 @@ All notable changes to this module.
 
 ## Unreleased
 
+- **Calendar dates:** the downtime calendar shows each character's days as a month-style calendar
+  with the world's real dates (Calendaria's calendar when it is active, otherwise the system's world
+  clock), plus a whole-party view. Players who may not see the world clock see day numbers.
+- **Checks as the days come** (setting): a calendar can run until a day needs a check, stop, ask for
+  it, and carry on. Earn Income is paid for each part.
+- **Calendaria:** when active, the clock moves with its cinematic time skip, and downtime days end at
+  dawn of the next day, one skip per day.
+- **Work sounds:** short CC0 sounds of work (sawing, hammering, the anvil, bubbling, pages) play for
+  everyone as downtime days pass, chosen by the day's work or at random, with 0.3 s fades and a
+  volume setting for each user. GMs can use folders of their own sounds.
+- World state schema 5.
 - **Requests that replace work:** a player's request for a character whose current work it cannot
   queue behind used to be stuck, labelled with an untranslated "lane-busy" key. The row now says
   accepting replaces the current work, and **Accept** asks the GM for a reason, which is logged.

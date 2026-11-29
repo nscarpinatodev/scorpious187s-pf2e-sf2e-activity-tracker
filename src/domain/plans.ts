@@ -100,6 +100,11 @@ export interface DowntimePlan {
   checks: Record<string, PlanCheck>;
   createdWorldTime: number;
   ranWorldTime: number | null;
+  /**
+   * Days already run, from the start. A calendar can run in parts (when its checks are made as the
+   * days come); it is done when every day has run.
+   */
+  ranDays: number;
   /** What happened, per actor, once the plan ran. Public text. */
   results: Record<string, string[]>;
 }
@@ -231,6 +236,10 @@ function parsePlan(raw: unknown, key: string, path: string): DowntimePlan {
   )
     fail(path, "expected whole seconds");
   const days = raw.days;
+  if (!isCount(raw.ranDays) || raw.ranDays > days)
+    fail(`${path}.ranDays`, "expected the days already run");
+  if (raw.status !== "done" && raw.ranDays === days)
+    fail(`${path}.ranDays`, "every day ran but the calendar is not done");
   const rows: Record<string, PlanRow> = {};
   for (const [actorUuid, value] of Object.entries(raw.rows)) {
     if (!isUuid(actorUuid) || !isPlainObject(value))
@@ -278,6 +287,7 @@ function parsePlan(raw: unknown, key: string, path: string): DowntimePlan {
     checks,
     createdWorldTime: raw.createdWorldTime,
     ranWorldTime: raw.ranWorldTime,
+    ranDays: raw.ranDays,
     results,
   };
 }
@@ -395,6 +405,7 @@ export function createPlan(
     checks: {},
     createdWorldTime: ctx.worldTime,
     ranWorldTime: null,
+    ranDays: 0,
     results: {},
   };
   roster.revision += 1;
@@ -406,8 +417,9 @@ export function createPlan(
 }
 
 /**
- * Cancels a calendar that has not run. The days it granted are taken back (never below what was
- * already spent on other downtime). Unfinished work it carried over is kept for the next calendar.
+ * Cancels a calendar that has not finished. The days it granted and did not run are taken back
+ * (never below what was already spent). Unfinished work that has days on it is kept for the next
+ * calendar, and what the days already run did stays recorded.
  */
 export function cancelPlan(
   state: WorldState,
@@ -423,7 +435,7 @@ export function cancelPlan(
   for (const actorUuid of Object.keys(plan.rows)) {
     const budget = roster.downtime[actorUuid];
     if (budget)
-      budget.granted = Math.max(budget.spent, budget.granted - plan.days);
+      budget.granted = Math.max(budget.spent, budget.granted - (plan.days - plan.ranDays));
   }
   // Keep carried, unfinished work for the next calendar: the cancelled plan becomes a finished one
   // with no days worked and only those tasks.
@@ -444,8 +456,9 @@ export function cancelPlan(
     status: "done",
     rows: kept,
     checks: {},
-    ranWorldTime: null,
-    results: {},
+    ranDays: plan.days,
+    ranWorldTime: plan.ranDays > 0 ? plan.ranWorldTime : null,
+    results: plan.ranDays > 0 ? plan.results : {},
   };
   roster.revision += 1;
   appendHistory(draft, ctx, ctx.operationId, "plan-cancelled", {
@@ -676,7 +689,7 @@ export function replacePlanRow(
 /** What a check the plan needs looks like before it has an ID. */
 export type CheckSpec = Omit<PlanCheck, "id" | "result">;
 
-/** Moves to gathering checks: the planned days are fixed and every check they need is listed. */
+/** Moves to gathering checks: the planned days are fixed and the checks given are listed. */
 export function beginPlanChecks(
   state: WorldState,
   command: { rosterKey: string; checks: readonly CheckSpec[] },
@@ -687,7 +700,39 @@ export function beginPlanChecks(
   const plan = planFor(draft, command.rosterKey);
   requireStatus(plan, "planning");
   plan.checks = {};
-  for (const spec of command.checks) {
+  addChecks(plan, command.checks, ctx);
+  plan.status = "checks";
+  rosterStateFor(draft, command.rosterKey).revision += 1;
+  return finish(draft);
+}
+
+/**
+ * Adds checks that have come due while the calendar runs (checks made as the days come). A check
+ * already listed for the same character, task and day is not added twice.
+ */
+export function addPlanChecks(
+  state: WorldState,
+  command: { rosterKey: string; checks: readonly CheckSpec[] },
+  ctx: OperationContext,
+): OperationResult {
+  const { draft, duplicate } = begin(state, ctx);
+  if (duplicate) return unchanged(state);
+  const plan = planFor(draft, command.rosterKey);
+  requireStatus(plan, "checks");
+  const fresh = command.checks.filter(
+    (spec) =>
+      !Object.values(plan.checks).some(
+        (c) => c.actorUuid === spec.actorUuid && c.taskId === spec.taskId && c.day === spec.day,
+      ),
+  );
+  if (fresh.length === 0) return unchanged(state);
+  addChecks(plan, fresh, ctx);
+  rosterStateFor(draft, command.rosterKey).revision += 1;
+  return finish(draft);
+}
+
+function addChecks(plan: DowntimePlan, specs: readonly CheckSpec[], ctx: OperationContext): void {
+  for (const spec of specs) {
     const row = rowFor(plan, spec.actorUuid);
     if (!row.tasks[spec.taskId])
       throw new DomainError(
@@ -712,14 +757,12 @@ export function beginPlanChecks(
       .replace(/[^a-z0-9]/g, "0")
       .slice(0, 16)
       .padEnd(16, "0");
-    plan.checks[id] = { ...spec, id, result: null };
+    // Only the stored fields: a caller's extra data (the day a check is needed on) is not kept.
+    plan.checks[id] = { id, actorUuid: spec.actorUuid, taskId: spec.taskId, day: spec.day, statistic: spec.statistic, dc: spec.dc, result: null };
   }
-  plan.status = "checks";
-  rosterStateFor(draft, command.rosterKey).revision += 1;
-  return finish(draft);
 }
 
-/** Back to planning; the checks gathered so far are discarded. */
+/** Back to planning; the checks gathered so far are discarded. Not once days have run. */
 export function reopenPlan(
   state: WorldState,
   command: { rosterKey: string },
@@ -729,6 +772,8 @@ export function reopenPlan(
   if (duplicate) return unchanged(state);
   const plan = planFor(draft, command.rosterKey);
   requireStatus(plan, "checks");
+  if (plan.ranDays > 0)
+    throw new DomainError("plan-status", "Some days have already run, so the calendar can no longer be changed.");
   plan.status = "planning";
   plan.checks = {};
   rosterStateFor(draft, command.rosterKey).revision += 1;
@@ -846,9 +891,10 @@ export interface PlanRunActor {
 }
 
 /**
- * Records a run of the whole calendar: tasks move on, days are spent, and the changes to documents
- * are opened as operations (one per character, split when long) to be applied step by step.
- * Returns each character's operation IDs, in order.
+ * Records a run of the calendar's days from `fromDay` (the days already run) up to `toDay`
+ * (default: the end): tasks move on, days are spent, and the changes to documents are opened as
+ * operations (one per task, split when long) to be applied step by step. The calendar is done when
+ * its last day has run. Returns each character's operation IDs, in order.
  */
 export function completePlanRun(
   state: WorldState,
@@ -856,6 +902,8 @@ export function completePlanRun(
     rosterKey: string;
     planId: string;
     actors: readonly PlanRunActor[];
+    fromDay?: number;
+    toDay?: number;
   },
   ctx: OperationContext,
 ): OperationResult & { operationIds: Record<string, string[]> } {
@@ -870,6 +918,12 @@ export function completePlanRun(
   requireStatus(plan, "checks");
   if (Object.values(plan.checks).some((c) => c.result === null))
     throw new DomainError("checks-missing", "Some checks have no result yet.");
+  const fromDay = command.fromDay ?? plan.ranDays;
+  const toDay = command.toDay ?? plan.days;
+  if (fromDay !== plan.ranDays)
+    throw new DomainError("stale-revision", "The calendar changed since this run was worked out.");
+  if (!isCount(toDay) || toDay <= fromDay || toDay > plan.days)
+    throw new DomainError("invalid-days", "Those days are not on this calendar.");
   const roster = rosterStateFor(draft, command.rosterKey);
   const operationIds: Record<string, string[]> = {};
   for (const actor of command.actors) {
@@ -906,9 +960,7 @@ export function completePlanRun(
         note: "calendar",
       });
     }
-    plan.results[actor.actorUuid] = actor.lines
-      .slice(0, 60)
-      .map((l) => sanitizeNote(l, 300));
+    plan.results[actor.actorUuid] = [...(plan.results[actor.actorUuid] ?? []), ...actor.lines.map((l) => sanitizeNote(l, 300))].slice(-60);
     const groups =
       actor.groups ??
       (actor.steps.length > 0
@@ -935,12 +987,13 @@ export function completePlanRun(
         ids.push(id);
       }
   }
-  plan.status = "done";
+  plan.ranDays = toDay;
+  if (toDay === plan.days) plan.status = "done";
   plan.ranWorldTime = ctx.worldTime;
   roster.revision += 1;
   appendHistory(draft, ctx, ctx.operationId, "plan-run", {
     rosterKey: command.rosterKey,
-    reasonCode: String(plan.days),
+    reasonCode: String(toDay - fromDay),
   });
   return { ...finish(draft), operationIds };
 }

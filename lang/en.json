@@ -292,6 +292,34 @@
       "secretChatCards": {
         "name": "Post the system's chat card for secret checks",
         "hint": "Off: secret checks are rolled on the GM's browser and nothing is sent to players. On: the system's blind chat card is also posted. Players cannot see it in chat, but its total, DC and result are still sent to their browsers."
+      },
+      "calendarChecks": {
+        "name": "Downtime calendar: when checks are made",
+        "hint": "All before the run: every check the planned days need is gathered first, then all days run at once. As the days come: the days run until one needs a check, which is asked for then, and the calendar carries on once it is in.",
+        "upfront": "All before the run",
+        "asNeeded": "As the days come"
+      },
+      "calendariaCinematic": {
+        "name": "Use Calendaria's time skip",
+        "hint": "When Calendaria is active, moving the clock plays its cinematic time skip for everyone, and downtime days end at dawn of the next day."
+      },
+      "workSounds": {
+        "name": "Work sounds",
+        "hint": "Short sounds of work (sawing, hammering, the anvil, bubbling potions, pages) play for everyone while downtime days pass.",
+        "byWork": "By the work done each day",
+        "random": "Random",
+        "off": "Off"
+      },
+      "workSoundVolume": {
+        "name": "Work sound volume",
+        "hint": "How loud work sounds are for you. Each user sets their own; 0 turns them off."
+      },
+      "workSoundFolder": {
+        "workshop": "Your own sounds: workshop",
+        "forge": "Your own sounds: forge",
+        "alchemy": "Your own sounds: alchemy",
+        "study": "Your own sounds: study",
+        "hint": "Optional. A folder of your own sound files for this kind of work, used instead of the module's. Leave empty for the bundled sounds."
       }
     },
     "Gate": {
@@ -811,7 +839,7 @@
       "reopen": "Back to planning",
       "reopenConfirm": "Go back to planning? Every check result gathered so far is discarded.",
       "run": "Run the days",
-      "runTitle": "Run {days} days of downtime",
+      "runTitle": "Run downtime: {range}",
       "advanceClock": "Also move the world clock on by {days} days",
       "character": "Character",
       "day": "Day {day}",
@@ -846,20 +874,27 @@
       "requested": "The check request was posted to the player.",
       "requestedAll": "{count} check requests were posted to players.",
       "waitingForRoll": "Waiting for the roll",
-      "noChecks": "None of the planned days needs a check. Run the days when you are ready.",
+      "noChecks": "No check is needed before the next days. Run the days when you are ready.",
       "none": "This party has no downtime calendar yet.",
       "noRoster": "No party to plan for.",
       "hintNone": "Plan downtime sets how many days the party has; then each character's days are filled with activities.",
       "hintNonePlayer": "Your GM has not started a downtime calendar for this party yet.",
       "hintPlanningGM": "Choose what each character does on each day. Pick New: … to add an activity, or Fill all days to use one activity for every day. Then get the checks the days need.",
       "hintPlanningPlayer": "Choose what your character does on each day, then send your plan to the GM.",
-      "hintChecks": "Every check the plan needs is listed here. Ask the players to roll, roll yourself, or enter a result. When all are in, run the days.",
+      "hintChecks": "The checks listed here are needed before the next days can run. Ask the players to roll, roll yourself, or enter a result. When all are in, run the days.",
       "hintDone": "These days were run; the results were posted in chat. Plan downtime starts the next calendar; unfinished work carries over.",
       "status": {
         "planning": "Planning",
         "checks": "Gathering checks",
         "done": "Done"
-      }
+      },
+      "party": "Whole party",
+      "dateLabel": "{weekday} {day} {month}",
+      "range": "{from} to {to}",
+      "progress": "{ran} of {days} days run",
+      "advanceClockDawn": "Also move the world clock on, day by day to each dawn (Calendaria)",
+      "stopsAt": "The run stops before {day}, which needs a check. It is asked for after these days.",
+      "checksDue": "{day} needs {count} check(s). They are listed under Checks; run on once they are in."
     }
   }
 }

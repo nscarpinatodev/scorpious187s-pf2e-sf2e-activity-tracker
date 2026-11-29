@@ -1,0 +1,76 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { BUNDLED_SOUNDS, MAX_CLIPS_PER_DAY, WORK_KINDS, inFolder, pickClips, readCue, workKindOf } from "../../src/rules/work-sounds.ts";
+
+/** Pure rules for work sounds. Playing them on clients is covered by manual QA (docs/MANUAL-QA.md). */
+
+const always = () => 0;
+
+describe("workKindOf", () => {
+  it("hears Craft by the item: alchemy bubbles, weapons and armor on the anvil, the rest in the workshop", () => {
+    expect(workKindOf({ activityId: "pf2e.craft", item: { type: "consumable", traits: ["alchemical", "consumable"] } })).toBe("alchemy");
+    expect(workKindOf({ activityId: "pf2e.craft", item: { type: "weapon", traits: [] } })).toBe("forge");
+    expect(workKindOf({ activityId: "pf2e.craft", item: { type: "armor" } })).toBe("forge");
+    expect(workKindOf({ activityId: "pf2e.craft", item: { type: "equipment", traits: [] } })).toBe("workshop");
+    expect(workKindOf({ activityId: "pf2e.craft", item: null })).toBe("workshop");
+  });
+
+  it("hears Earn Income and projects by the skill, and study activities as study", () => {
+    expect(workKindOf({ activityId: "pf2e.earn-income", statistic: "crafting" })).toBe("workshop");
+    expect(workKindOf({ activityId: "pf2e.earn-income", statistic: "medicine" })).toBe("alchemy");
+    expect(workKindOf({ activityId: "pf2e.earn-income", statistic: "sailing-lore" })).toBe("study");
+    expect(workKindOf({ activityId: "pf2e.earn-income", statistic: "performance" })).toBeNull();
+    expect(workKindOf({ activityId: "pf2eam.custom-project", statistic: "athletics" })).toBe("workshop");
+    expect(workKindOf({ activityId: "pf2e.retraining" })).toBe("study");
+    expect(workKindOf({ activityId: "pf2e.treat-disease" })).toBe("alchemy");
+    expect(workKindOf({ activityId: "pf2e.long-term-rest" })).toBeNull();
+  });
+});
+
+describe("pickClips", () => {
+  it("plays nothing when sounds are off or nobody works", () => {
+    expect(pickClips(["workshop"], "off", BUNDLED_SOUNDS, always)).toEqual([]);
+    expect(pickClips([null, null], "by-work", BUNDLED_SOUNDS, always)).toEqual([]);
+    expect(pickClips([], "random", BUNDLED_SOUNDS, always)).toEqual([]);
+  });
+
+  it("by work: one clip per kind of work, the commonest first (ties in a fixed order), at most two", () => {
+    expect(pickClips(["study", "workshop", "workshop", "alchemy"], "by-work", BUNDLED_SOUNDS, always)).toEqual([BUNDLED_SOUNDS.workshop[0], BUNDLED_SOUNDS.alchemy[0]]);
+    expect(pickClips(["forge"], "by-work", BUNDLED_SOUNDS, always)).toEqual([BUNDLED_SOUNDS.forge[0]]);
+  });
+
+  it("random: different clips from any kind, no more than the people working or the limit", () => {
+    const clips = pickClips(["workshop", "workshop", "workshop"], "random", BUNDLED_SOUNDS, Math.random);
+    expect(clips).toHaveLength(MAX_CLIPS_PER_DAY);
+    expect(new Set(clips).size).toBe(clips.length);
+    expect(pickClips([null, "study"], "random", BUNDLED_SOUNDS, Math.random)).toHaveLength(1);
+  });
+
+  it("ships every bundled clip", () => {
+    for (const kind of WORK_KINDS) for (const clip of BUNDLED_SOUNDS[kind]) expect(existsSync(join(process.cwd(), clip)), clip).toBe(true);
+  });
+});
+
+describe("readCue (what a client will play)", () => {
+  const allowed = (src: string) => src.startsWith("modules/pf2e-activity-manager/sounds/") || inFolder(src, "sounds/gm");
+
+  it("plays an allowed cue", () => {
+    expect(readCue({ id: "abc", srcs: ["modules/pf2e-activity-manager/sounds/workshop-saw-1.ogg", "sounds/gm/anvil.mp3"] }, allowed)).toEqual({
+      id: "abc",
+      srcs: ["modules/pf2e-activity-manager/sounds/workshop-saw-1.ogg", "sounds/gm/anvil.mp3"],
+    });
+  });
+
+  it("ignores anything else", () => {
+    expect(readCue(null, allowed)).toBeNull();
+    expect(readCue({}, allowed)).toBeNull();
+    expect(readCue({ id: "abc", srcs: [] }, allowed)).toBeNull();
+    expect(readCue({ id: "abc", srcs: ["https://example.com/loud.ogg"] }, allowed)).toBeNull();
+    expect(readCue({ id: "abc", srcs: ["sounds/gm/../../secret.ogg"] }, allowed)).toBeNull();
+    expect(readCue({ id: "abc", srcs: ["sounds/gm/notes.txt"] }, allowed)).toBeNull();
+    expect(readCue({ id: "abc", srcs: ["sounds/gm/a.ogg", "sounds/gm/b.ogg", "sounds/gm/c.ogg"] }, allowed)).toBeNull();
+    expect(inFolder("sounds/gmx/a.ogg", "sounds/gm")).toBe(false);
+    expect(inFolder("sounds/gm/a.ogg", "")).toBe(false);
+  });
+});

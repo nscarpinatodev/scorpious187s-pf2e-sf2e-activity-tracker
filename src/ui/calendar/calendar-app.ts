@@ -1,6 +1,9 @@
 import { localize, logError, notify, userName } from "../../adapters/foundry.ts";
 import { readActor } from "../../adapters/runtime.ts";
 import { rollersFor } from "../../adapters/check-requests.ts";
+import { dateSource, type DateSource, type DayDate } from "../../adapters/dates.ts";
+import { mayShowClock, worldTime } from "../../adapters/time.ts";
+import { calendaria } from "../../adapters/time-skip.ts";
 import type { ActivityController, CalendarProposalView } from "../../app/controller.ts";
 import { MODULE_ID, TEMPLATES } from "../../constants.ts";
 import type { DowntimePlan, PlanCheck, PlanTask } from "../../domain/plans.ts";
@@ -19,7 +22,8 @@ import {
 const { ApplicationV2, HandlebarsApplicationMixin, DialogV2 } = foundry.applications.api;
 
 /**
- * The downtime calendar: one row per party member, one column per downtime day.
+ * The downtime calendar: a month-style calendar of each character's days (weekday columns, the
+ * world's real dates), and a party view with one row per character.
  *
  * GM: starts a calendar (which grants its days), fills each character's days, gathers the checks
  * the days need (players roll their own from the system's check request), then runs every day at
@@ -73,6 +77,7 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
       sendProposal: CalendarApp.#onSendProposal,
       withdrawProposal: CalendarApp.#onWithdrawProposal,
       resetDraft: CalendarApp.#onResetDraft,
+      viewTab: CalendarApp.#onViewTab,
     },
   };
 
@@ -84,6 +89,8 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
   #rosterKey: string | null = null;
   #drafts = new Map<string, Draft>();
   #busy = false;
+  /** The tab shown: a character's UUID, or "party" for everyone at once. */
+  #view: string | null = null;
 
   constructor(controller: ActivityController) {
     super();
@@ -148,7 +155,30 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
     return draft;
   }
 
-  #checkView(plan: DowntimePlan, check: PlanCheck, names: Map<string, string>) {
+  /**
+   * The date of each of the calendar's days. Days not yet run start today (the world's current
+   * date) and follow one a day; days already run are counted back from today.
+   */
+  #dates(plan: DowntimePlan, source: DateSource): DayDate[] {
+    const now = worldTime();
+    return Array.from({ length: plan.days }, (_, day) => source.dateOf(now, day - plan.ranDays));
+  }
+
+  /**
+   * The calendar to show dates from, or null when this user may not see the date: a player, when the
+   * system hides its world clock from players and Calendaria (which shows players its own calendar)
+   * is not active.
+   */
+  #source(): DateSource | null {
+    return calendaria() !== null || mayShowClock() ? dateSource() : null;
+  }
+
+  #dateLabel(date: DayDate | undefined, source: DateSource | null, day: number): string {
+    if (!date || !source) return localize("PF2EAM.Calendar.day", { day: day + 1 });
+    return localize("PF2EAM.Calendar.dateLabel", { weekday: source.weekdays[date.weekday] ?? "", day: date.day, month: date.monthName, year: date.year }).trim();
+  }
+
+  #checkView(plan: DowntimePlan, check: PlanCheck, names: Map<string, string>, dayLabel: (day: number) => string) {
     const task = plan.rows[check.actorUuid]?.tasks[check.taskId];
     const actor = readActor(check.actorUuid);
     const statistics = Object.entries(actor?.skills ?? {})
@@ -169,7 +199,7 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
       id: check.id,
       actorName: names.get(check.actorUuid) ?? "",
       taskLabel: task ? this.#taskLabel(task) : "",
-      dayLabel: check.day === null ? "" : localize("PF2EAM.Calendar.day", { day: check.day + 1 }),
+      dayLabel: check.day === null ? "" : dayLabel(check.day),
       statistics,
       dc: check.dc ?? "",
       done: result !== null,
@@ -198,6 +228,9 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
     const proposals = this.#controller.planProposals(roster.key);
     const planning = plan.status === "planning";
+    const source = this.#source();
+    const dates = source ? this.#dates(plan, source) : [];
+    const dayLabel = (day: number) => this.#dateLabel(dates[day], source, day);
     const newOptions = this.#newOptions();
     const rows = roster.members
       .filter((m) => plan.rows[m.uuid])
@@ -222,9 +255,10 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
           editable,
           cells: days.map((entry, day) => ({
             day,
-            dayLabel: localize("PF2EAM.Calendar.day", { day: day + 1 }),
+            dayLabel: dayLabel(day),
             label: label(entry),
             free: entry === null,
+            done: day < plan.ranDays,
             options: options.map((o) => ({ ...o, selected: o.value === valueOf(entry) })),
           })),
           fillOptions: options,
@@ -244,7 +278,7 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
                   problem: proposal.ok ? "" : localize(`PF2EAM.Calendar.proposalProblem.${proposal.problem}`),
                   days: proposal.ok
                     ? proposal.proposal.days.map((d, i) => ({
-                        day: localize("PF2EAM.Calendar.day", { day: i + 1 }),
+                        day: dayLabel(i),
                         label: d === null ? "" : proposal.proposal.tasks[d] ? this.#activityLabel(proposal.proposal.tasks[d]!.activityId) : row.tasks[d] ? this.#taskLabel(row.tasks[d]!) : "?",
                       }))
                     : [],
@@ -254,19 +288,66 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
           results: plan.results[member.uuid] ?? [],
         };
       });
-    const checks = Object.values(plan.checks).map((c) => this.#checkView(plan, c, names));
+    const checks = Object.values(plan.checks).map((c) => this.#checkView(plan, c, names, dayLabel));
+
+    // Tabs: each character (players: their own first), then the whole party.
+    const ordered = [...rows].sort((a, b) => Number(b.isDraft) - Number(a.isDraft));
+    if (this.#view !== "party" && !rows.some((r) => r.actorUuid === this.#view)) this.#view = ordered[0]?.actorUuid ?? "party";
+    const tabs = [
+      ...ordered.map((r) => ({ key: r.actorUuid, label: r.name, img: r.img, active: this.#view === r.actorUuid })),
+      { key: "party", label: localize("PF2EAM.Calendar.party"), img: null, active: this.#view === "party" },
+    ];
+    const selected = rows.find((r) => r.actorUuid === this.#view) ?? null;
+    const weekdays = source?.weekdays ?? [];
+    const columns = weekdays.length > 0 ? weekdays.length : 7;
+    const lead = weekdays.length > 0 ? ((dates[0]?.weekday ?? 0) % columns) : 0;
+    const month = selected
+      ? {
+          row: selected,
+          columns,
+          weekdays,
+          range:
+            dates.length > 0
+              ? localize("PF2EAM.Calendar.range", { from: dayLabel(0), to: dayLabel(plan.days - 1) })
+              : "",
+          cells: [
+            ...Array.from({ length: lead }, () => ({ blank: true })),
+            ...selected.cells.map((cell, day) => {
+              const date = dates[day];
+              const newMonth = day === 0 || date?.day === 1;
+              return {
+                ...cell,
+                blank: false,
+                dayOfMonth: date?.day ?? day + 1,
+                monthName: newMonth && date ? `${date.monthName}${day === 0 || date.month === 0 ? ` ${date.year}` : ""}` : "",
+                newMonth,
+                index: localize("PF2EAM.Calendar.day", { day: day + 1 }),
+              };
+            }),
+          ],
+        }
+      : null;
     return {
       ...base,
       plan: {
         status: plan.status,
         statusLabel: localize(`PF2EAM.Calendar.status.${plan.status}`),
         days: plan.days,
+        ranDays: plan.ranDays,
         columns: plan.days + 1,
-        dayHeaders: Array.from({ length: plan.days }, (_, i) => localize("PF2EAM.Calendar.day", { day: i + 1 })),
+        dayHeaders: Array.from({ length: plan.days }, (_, i) => {
+          const date = dates[i];
+          return { weekday: date ? (weekdays[date.weekday] ?? "") : "", date: date ? `${date.day} ${date.monthName}` : localize("PF2EAM.Calendar.day", { day: i + 1 }) };
+        }),
         planning,
         gathering: plan.status === "checks",
         done: plan.status === "done",
+        partlyRun: plan.ranDays > 0 && plan.status !== "done",
+        progress: localize("PF2EAM.Calendar.progress", { ran: plan.ranDays, days: plan.days }),
       },
+      tabs,
+      month,
+      showParty: this.#view === "party",
       rows,
       checks,
       hasChecks: checks.length > 0,
@@ -469,7 +550,17 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   static #onRunPlan(this: CalendarApp): Promise<void> {
-    return this.#run(() => runCalendarFlow(this.#controller, this.#key(), new Map(this.#members().map((m) => [m.uuid, m.name]))));
+    return this.#run(async () => {
+      const plan = this.#controller.plan(this.#key());
+      const source = this.#source();
+      const dates = plan && source ? this.#dates(plan, source) : [];
+      await runCalendarFlow(this.#controller, this.#key(), new Map(this.#members().map((m) => [m.uuid, m.name])), (day) => this.#dateLabel(dates[day], source, day));
+    });
+  }
+
+  static #onViewTab(this: CalendarApp, _event: PointerEvent, target: HTMLElement): void {
+    this.#view = target.dataset.view ?? null;
+    void this.render();
   }
 
   static #onAcceptProposal(this: CalendarApp, _event: PointerEvent, target: HTMLElement): Promise<void> {

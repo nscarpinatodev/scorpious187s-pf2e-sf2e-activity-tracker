@@ -143,6 +143,10 @@ The module uses the world clock the system shows (the PF2e world clock in PF2e w
   It never undoes anything; check any task that was already Due.
 - **Finishing early:** you can resolve an Active task before it is due. The form asks for a reason,
   which is logged.
+- **Calendaria:** when the Calendaria module is active, the clock buttons move time with its
+  cinematic time skip (setting **Use Calendaria's time skip**), and downtime days end at **dawn of
+  the next day**: each day is its own skip to the next sunrise, so players see the days go by.
+  Without Calendaria, downtime days move the clock by whole days at once.
 
 ## Resolving an activity
 
@@ -289,13 +293,23 @@ then Craft for three"), use the **Downtime calendar** button on the Downtime tab
 
 1. **Plan downtime:** enter how many days the party has. Each character gets that many days, and
    the days are granted to them in the same step.
-2. **Fill the days.** Each character has a row with one cell per day. In a cell, pick **New: …**
+2. **Fill the days.** Each character has a tab with a calendar of their days: weekday columns and
+   the world's real dates (from Calendaria when it is active, otherwise the system's world clock).
+   **Whole party** shows everyone at once, one row each. In a day, pick **New: …**
    to add an activity (it asks for the same details as assigning it: task level, item to craft,
    patient...), or pick one of the character's tasks already on the calendar. **Fill all days** puts
    one choice on every day. Consecutive or separate days of the same task are one task: two days of
    Earn Income are one job with one check. The task list under the row shows each task and its
    days; the trash button removes a task.
-3. **Get checks:** the planned days are fixed and every check they need is listed: one for each
+3. **Get checks:** the planned days are fixed and the checks they need are listed. When they are
+   listed depends on the setting **Downtime calendar: when checks are made**:
+   - **All before the run** (default): every check is listed now, and all the days run at once.
+   - **As the days come:** only the checks the first day needs are listed now. **Run the days** then
+     runs every day up to the first one that needs a check (those days need no decision), stops,
+     and lists that day's checks; when they are in, run again. The calendar shows "2 of 7 days run".
+     Back to planning is no longer possible once days have run.
+
+   The checks are: one for each
    Earn Income job, one for each Craft project whose setup ends in these days, one per day for
    Subsist and Treat Disease, one for Learn a Spell. Rest and retraining need none. Change the skill
    or DC if you need to. Then, for each check: **Ask … to roll** (or **Ask the players to roll** for
@@ -303,10 +317,19 @@ then Craft for three"), use the **Downtime calendar** button on the Downtime tab
    the system** rolls it yourself; or enter the result. A player's roll arrives by itself. A Hero
    Point reroll of the check's card is taken too (once, and only if the Hero Point was spent).
    **Back to planning** discards the results and lets you change the days.
-4. **Run the days:** the preview shows, per character, what each day does and every change in
-   order. Tick **Also move the world clock on** if you want. Then every change is made, each task on
-   its own: if one waits for you (healing a dying character with the system's own tools, say),
-   the others still go through. A card per character is posted in chat.
+4. **Run the days:** the preview names the days it covers ("Saturday 4 July to Sunday 5 July") and
+   shows, per character, what each day does and every change in order. **Also move the world clock
+   on** is ticked by default; with Calendaria the clock moves day by day to each dawn, with its
+   cinematic and the day's work sounds. Then every change is made, each task on its own: if one
+   waits for you (healing a dying character with the system's own tools, say), the others still go
+   through. A card per character is posted in chat after the days have passed.
+
+**Work sounds.** While downtime days pass (a calendar run, or Work days with the clock moving), short
+sounds of the work play for everyone: sawing and hammering, the anvil for weapons and armor,
+bubbling and bottles for alchemy and medicine, pages and writing for study and retraining. By
+default they follow the work done each day (at most two clips a day); they can be random instead,
+or off. Each user sets their own volume (**Work sound volume**, 0 turns them off), and every clip
+fades in and out over 0.3 seconds. You can point each kind of work at a folder of your own sounds.
 
 What each activity does with its days on the calendar:
 
@@ -443,6 +466,11 @@ Settings (Configure Settings → this module):
 | Accept track-only choices without review | Off | Player proposals for track-only activities are accepted automatically |
 | What players see | Everyone in their rosters | Or only characters they can observe. This is a display choice, not secrecy: world data reaches every browser |
 | Post the system's chat card for secret checks | Off | Also post the system's blind card for secret checks (its numbers reach players' browsers) |
+| Downtime calendar: when checks are made | All before the run | Or as the days come: the calendar runs until a day needs a check, then asks for it |
+| Use Calendaria's time skip | On | When Calendaria is active: its cinematic plays when the clock moves, and downtime days end at dawn |
+| Work sounds | By the work done each day | Or random, or off |
+| Work sound volume | 0.5 | Each user's own volume (shown to players too) |
+| Your own sounds: workshop, forge, alchemy, study | Empty | A folder of your own clips for that kind of work, used instead of the bundled ones |
 
 Only users with the **Modify Configuration Settings** permission (GMs, by default) can change
 activity data. Others can view it.

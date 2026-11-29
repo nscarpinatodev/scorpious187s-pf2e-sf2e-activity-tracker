@@ -205,10 +205,3 @@ export const dice = {
   },
 };
 
-/* ---------------------------------------- Clock ---------------------------------------- */
-
-export const clock = {
-  async advance(seconds: number): Promise<void> {
-    await (game.time as unknown as { advance(s: number): Promise<unknown> }).advance(seconds);
-  },
-};

@@ -23,7 +23,7 @@ export const AUDITED_FOUNDRY_GENERATION = 14;
 export const AUDITED_FOUNDRY_BUILD = 371;
 
 /** Version of the persisted world state schema. Bump together with a migration. */
-export const STATE_SCHEMA_VERSION = 4;
+export const STATE_SCHEMA_VERSION = 5;
 
 /** Version of the proposal payload written to actor flags by players. */
 export const PROPOSAL_SCHEMA_VERSION = 1;
@@ -46,6 +46,24 @@ export const SETTINGS = {
   secretRecords: "secretRecords",
   /** World scope. Whether secret checks also post the system's own blind chat card. */
   secretChatCards: "secretChatCards",
+  /** World scope. Whether the clock is moved with Calendaria's cinematic time skip, when Calendaria is active. */
+  calendariaCinematic: "calendariaCinematic",
+  /** World scope. When a downtime calendar's checks are made: all before the run, or as their days come. */
+  calendarChecks: "calendarChecks",
+  /** World scope. Work sounds while days pass: off, by the work done, or random. */
+  workSounds: "workSounds",
+  /** Client scope. Each user's own volume for work sounds. */
+  workSoundVolume: "workSoundVolume",
+  /** World scope. Optional folders of the GM's own clips, one per kind of work. */
+  workSoundFolderWorkshop: "workSoundFolderWorkshop",
+  workSoundFolderForge: "workSoundFolderForge",
+  workSoundFolderAlchemy: "workSoundFolderAlchemy",
+  workSoundFolderStudy: "workSoundFolderStudy",
+  /**
+   * World scope, hidden. The latest work-sound cue. A GM writes it; every client plays it on change,
+   * at its own volume. Only GMs can write world settings, so no socket message is involved.
+   */
+  workSoundCue: "workSoundCue",
 } as const;
 
 /**

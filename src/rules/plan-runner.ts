@@ -108,16 +108,22 @@ function craftJob(job: Record<string, unknown>): { stage?: string; setupDays?: n
   return job as { stage?: string; setupDays?: number; deliveredAt?: unknown };
 }
 
+/** A check the calendar needs, and the day (from 0) its result is first used. */
+export interface CheckNeed extends CheckSpec {
+  neededOn: number;
+}
+
 /**
- * The checks a calendar needs before it can run, with the statistic and DC the activity's rules
- * suggest. A Craft check is asked for only when the planned days reach the end of its setup.
+ * The checks the calendar's days from `fromDay` on need, with the statistic and DC the activity's
+ * rules suggest, and the day each is needed on. A Craft check is asked for only when the planned
+ * days reach the end of its setup.
  */
-export function checksNeeded(input: RunnerInput): CheckSpec[] {
-  const checks: CheckSpec[] = [];
+export function checksNeeded(input: RunnerInput, fromDay = 0): CheckNeed[] {
+  const checks: CheckNeed[] = [];
   for (const [actorUuid, row] of Object.entries(input.plan.rows)) {
     for (const task of Object.values(row.tasks)) {
       if (task.finished) continue;
-      const days = taskDays(input.plan, actorUuid, task.id);
+      const days = taskDays(input.plan, actorUuid, task.id).filter((d) => d >= fromDay);
       if (days.length === 0) continue;
       const behavior = CALENDAR_BEHAVIORS[task.activityId];
       const definition = input.definitions(task.activityId);
@@ -129,10 +135,10 @@ export function checksNeeded(input: RunnerInput): CheckSpec[] {
       // With nothing suggested (no trained skill for Earn Income, say), start from one of the
       // character's skills; the GM can change it before the check is rolled.
       const statistic = suggestion.statistics.find((s) => actor?.skills[s]) ?? suggestion.statistics[0] ?? Object.keys(actor?.skills ?? {})[0] ?? "perception";
-      const spec = (day: number | null): CheckSpec => ({ actorUuid, taskId: task.id, day, statistic, dc: suggestion.dc });
-      if (behavior === "earn-income" && Object.keys(task.job).length === 0) checks.push(spec(null));
-      else if (behavior === "one-off") checks.push(spec(null));
-      else if (behavior === "daily-check") for (const day of days) checks.push(spec(day));
+      const spec = (day: number | null, neededOn: number): CheckNeed => ({ actorUuid, taskId: task.id, day, statistic, dc: suggestion.dc, neededOn });
+      if (behavior === "earn-income" && Object.keys(task.job).length === 0) checks.push(spec(null, days[0]!));
+      else if (behavior === "one-off") checks.push(spec(null, days[0]!));
+      else if (behavior === "daily-check") for (const day of days) checks.push(spec(day, day));
       else if (behavior === "craft") {
         let job = craftJob(task.job);
         if (!job.stage) {
@@ -143,7 +149,11 @@ export function checksNeeded(input: RunnerInput): CheckSpec[] {
             continue;
           }
         }
-        if (job.stage === "setup" && typeof job.setupDays === "number" && task.daysWorked + days.length >= job.setupDays) checks.push(spec(null));
+        if (job.stage === "setup" && typeof job.setupDays === "number") {
+          // The check comes on the day the setup is finished.
+          const left = Math.max(1, job.setupDays - task.daysWorked);
+          if (days.length >= left) checks.push(spec(null, days[left - 1]!));
+        }
       }
     }
   }
@@ -175,16 +185,35 @@ function asCheck(check: PlanCheck | undefined): { degree: Degree; check: PlanInp
   };
 }
 
+/** True when a check for this character, task and day is on the calendar with a result. */
+function hasResult(checks: readonly PlanCheck[], need: CheckSpec): boolean {
+  return checks.some((c) => c.actorUuid === need.actorUuid && c.taskId === need.taskId && c.day === need.day && c.result !== null);
+}
+
 /**
- * Runs every planned day of the calendar. The plan's checks must all have results (see
- * checksNeeded). Days are taken in order for each character, so a task resumed after another one
- * picks up where it left off.
+ * The first day, from `fromDay`, that needs a check the calendar has no result for, or null. The
+ * days before it can run without anyone deciding anything.
  */
-export function runPlan(input: RunnerInput): { actors: PlanRunActor[]; gmDecisions: Record<string, string[]> } {
+export function firstDayNeedingCheck(needs: readonly CheckNeed[], checks: readonly PlanCheck[]): number | null {
+  const open = needs.filter((n) => !hasResult(checks, n)).map((n) => n.neededOn);
+  return open.length > 0 ? Math.min(...open) : null;
+}
+
+/**
+ * Runs the calendar's planned days from `fromDay` up to (not including) `toDay`; by default all of
+ * them. The checks those days use must have results (see checksNeeded). Days are taken in order
+ * for each character, so a task resumed after another one picks up where it left off. A task with
+ * planned days after `toDay` is not wrapped up: its income is paid so far and it carries on.
+ */
+export function runPlan(input: RunnerInput, range: { fromDay?: number; toDay?: number } = {}): { actors: PlanRunActor[]; gmDecisions: Record<string, string[]> } {
+  const fromDay = range.fromDay ?? 0;
+  const toDay = range.toDay ?? input.plan.days;
   const actors: PlanRunActor[] = [];
   const gmDecisions: Record<string, string[]> = {};
   const checks = Object.values(input.plan.checks);
   for (const [actorUuid, row] of Object.entries(input.plan.rows)) {
+    const later = (taskId: string) => row.days.some((t, d) => d >= toDay && t === taskId);
+    const accruedAtStart = new Map<string, number>();
     const runs = new Map<string, TaskRun>();
     const counter = { n: 0 };
     const decisions: string[] = [];
@@ -197,6 +226,7 @@ export function runPlan(input: RunnerInput): { actors: PlanRunActor[]; gmDecisio
       if (!original || !definition || !behavior) return null;
       const run: TaskRun = { task: structuredClone(original), definition, behavior, worked: 0, notes: [], stopped: original.finished, steps: [] };
       runs.set(taskId, run);
+      accruedAtStart.set(taskId, (original.job as { accruedCopper?: number }).accruedCopper ?? 0);
       return run;
     };
     const checkFor = (taskId: string, day: number | null) => checks.find((c) => c.actorUuid === actorUuid && c.taskId === taskId && c.day === day);
@@ -207,7 +237,7 @@ export function runPlan(input: RunnerInput): { actors: PlanRunActor[]; gmDecisio
     };
 
     row.days.forEach((taskId, day) => {
-      if (taskId === null) return;
+      if (taskId === null || day < fromDay || day >= toDay) return;
       const run = runOf(taskId);
       if (!run || run.stopped) return;
       const planner = input.planners.for(run.task.activityId);
@@ -341,9 +371,12 @@ export function runPlan(input: RunnerInput): { actors: PlanRunActor[]; gmDecisio
         const settled = planner.settle?.(baseInput(input, actorUuid, run.task, run.definition));
         if (settled) apply(run, settled);
         const job = run.task.job as { accruedCopper?: number };
-        if (run.worked > 0) run.notes.push(`${run.worked} day${run.worked === 1 ? "" : "s"} worked: ${formatCopper(job.accruedCopper ?? 0)} earned, added to the character's coins.`);
-        run.task.job = { ...run.task.job, ended: true };
-        run.task.finished = true;
+        const earned = (job.accruedCopper ?? 0) - (accruedAtStart.get(run.task.id) ?? 0);
+        if (run.worked > 0) run.notes.push(`${run.worked} day${run.worked === 1 ? "" : "s"} worked: ${formatCopper(earned)} earned, added to the character's coins.`);
+        if (!later(run.task.id)) {
+          run.task.job = { ...run.task.job, ended: true };
+          run.task.finished = true;
+        }
       }
       if (run.behavior === "retraining" && run.worked > 0) {
         const planned = planner.plan({ ...baseInput(input, actorUuid, run.task, run.definition), method: "no-check", degree: null, check: null, secret: false, dice: {} });
@@ -355,12 +388,12 @@ export function runPlan(input: RunnerInput): { actors: PlanRunActor[]; gmDecisio
           run.notes.push(planned.outcome.summary);
           run.task.finished = true;
         } else {
-          run.notes.push(`${run.task.daysWorked} of ${required} days done; it continues on the next calendar.`);
+          run.notes.push(later(run.task.id) ? `${run.task.daysWorked} of ${required} days done.` : `${run.task.daysWorked} of ${required} days done; it continues on the next calendar.`);
         }
       }
       // Each day of a daily activity stands alone: nothing carries over to the next calendar.
-      if ((run.behavior === "daily" || run.behavior === "daily-check") && run.worked > 0) run.task.finished = true;
-      if (run.behavior === "craft" && !run.task.finished && run.worked > 0) {
+      if ((run.behavior === "daily" || run.behavior === "daily-check") && run.worked > 0 && !later(run.task.id)) run.task.finished = true;
+      if (run.behavior === "craft" && !run.task.finished && run.worked > 0 && !later(run.task.id)) {
         run.notes.push("Not finished; it continues on the next calendar.");
       }
     }
@@ -368,8 +401,13 @@ export function runPlan(input: RunnerInput): { actors: PlanRunActor[]; gmDecisio
     const lines = [...runs.values()]
       .filter((run) => run.notes.length > 0 || run.worked > 0)
       .map((run) => `${input.label(run.task.activityId)} (${run.worked} day${run.worked === 1 ? "" : "s"}): ${run.notes.join(" ")}`.trim());
-    const free = row.days.filter((d) => d === null).length;
+    const free = row.days.filter((d, i) => d === null && i >= fromDay && i < toDay).length;
     if (free > 0) lines.push(`${free} free day${free === 1 ? "" : "s"}.`);
+    // A calendar run in parts says which days each line is about.
+    if (fromDay > 0 || toDay < input.plan.days) {
+      const part = toDay - fromDay === 1 ? `Day ${fromDay + 1}` : `Days ${fromDay + 1}–${toDay}`;
+      for (let i = 0; i < lines.length; i++) lines[i] = `${part}: ${lines[i]}`;
+    }
     // Each task's changes are applied as their own operation, so a change that has to wait for the
     // GM in one task (healing a dying character, say) does not hold back another (income earned).
     const groups = [...runs.values()]
@@ -381,7 +419,7 @@ export function runPlan(input: RunnerInput): { actors: PlanRunActor[]; gmDecisio
       steps: groups.flatMap((g) => g.steps),
       groups,
       lines,
-      days: input.plan.days,
+      days: toDay - fromDay,
     });
     if (decisions.length > 0) gmDecisions[actorUuid] = decisions;
   }

@@ -1,3 +1,43 @@
+{{#*inline "rowTools"}}
+  {{#if row.editable}}
+    <span class="pf2eam-inline">
+      <select data-fill aria-label="{{localize "PF2EAM.Calendar.fillAll"}}">
+        {{#each row.fillOptions}}<option value="{{value}}">{{label}}</option>{{/each}}
+      </select>
+      <button type="button" data-action="fillAll"><i class="fa-solid fa-fill-drip" inert></i> {{localize "PF2EAM.Calendar.fillAll"}}</button>
+    </span>
+  {{/if}}
+  {{#if row.isDraft}}
+    <button type="button" data-action="sendProposal"><i class="fa-solid fa-paper-plane" inert></i> {{localize "PF2EAM.Calendar.send"}}</button>
+    <button type="button" data-action="resetDraft"><i class="fa-solid fa-rotate-left" inert></i> {{localize "PF2EAM.Calendar.resetDraft"}}</button>
+    {{#if row.pendingMine}}
+      <span class="pf2eam-tag pf2eam-tag--muted">{{localize "PF2EAM.Calendar.pending"}}</span>
+      <button type="button" data-action="withdrawProposal">{{localize "PF2EAM.Action.withdraw"}}</button>
+    {{/if}}
+  {{/if}}
+  {{#if row.tasks.length}}
+    <ul class="pf2eam-task-list">
+      {{#each row.tasks as |task|}}
+        <li data-task-id="{{task.id}}">
+          {{task.label}} · {{localize "PF2EAM.Calendar.taskPlanned" days=task.days}}{{#if task.progress}} · {{task.progress}}{{/if}}
+          {{#if task.canRemove}}<button type="button" class="pf2eam-icon-button" data-action="removeTask" aria-label="{{localize "PF2EAM.Calendar.removeTask"}}"><i class="fa-solid fa-trash" inert></i></button>{{/if}}
+        </li>
+      {{/each}}
+    </ul>
+  {{/if}}
+  {{#if row.proposal}}
+    <div class="pf2eam-banner pf2eam-banner--info">
+      <p>{{localize "PF2EAM.Calendar.proposedBy" name=row.proposal.from}}</p>
+      {{#if row.proposal.ok}}
+        <ul class="pf2eam-proposal-days">{{#each row.proposal.days}}<li><strong>{{day}}:</strong> {{#if label}}{{label}}{{else}}{{localize "PF2EAM.Calendar.free"}}{{/if}}</li>{{/each}}</ul>
+        {{#if planning}}<button type="button" data-action="acceptProposal">{{localize "PF2EAM.Action.accept"}}</button>{{/if}}
+      {{else}}
+        <p>{{row.proposal.problem}}</p>
+      {{/if}}
+      <button type="button" data-action="rejectProposal">{{localize "PF2EAM.Action.reject"}}</button>
+    </div>
+  {{/if}}
+{{/inline}}
 <div class="pf2eam-calendar-root">
   <header class="pf2eam-header">
     <div class="pf2eam-row">
@@ -39,12 +79,53 @@
   <div class="pf2eam-calendar-body">
     {{#if plan}}
       {{#unless plan.done}}
+        <nav class="pf2eam-cal-tabs" role="tablist" aria-label="{{localize "PF2EAM.Calendar.character"}}">
+          {{#each tabs}}
+            <button type="button" role="tab" class="pf2eam-cal-tab {{#if active}}active{{/if}}" aria-selected="{{#if active}}true{{else}}false{{/if}}" data-action="viewTab" data-view="{{key}}">
+              {{#if img}}<img class="pf2eam-portrait" src="{{img}}" alt="" width="24" height="24" loading="lazy">{{else}}<i class="fa-solid fa-users" inert></i>{{/if}}
+              <span>{{label}}</span>
+            </button>
+          {{/each}}
+        </nav>
+
+        {{#if month}}
+          <div class="pf2eam-month" data-actor-uuid="{{month.row.actorUuid}}">
+            <p class="pf2eam-month-range"><i class="fa-solid fa-calendar-days" inert></i> {{month.range}}{{#if plan.partlyRun}} · {{plan.progress}}{{/if}}</p>
+            <div class="pf2eam-month-grid" style="--pf2eam-columns: {{month.columns}}">
+              {{#each month.weekdays}}<div class="pf2eam-weekday">{{this}}</div>{{/each}}
+              {{#each month.cells as |cell|}}
+                {{#if cell.blank}}
+                  <div class="pf2eam-day pf2eam-day--blank" aria-hidden="true"></div>
+                {{else}}
+                  <div class="pf2eam-day {{#if cell.free}}pf2eam-day--free{{/if}} {{#if cell.done}}pf2eam-day--done{{/if}} {{#if cell.newMonth}}pf2eam-day--new-month{{/if}}">
+                    <div class="pf2eam-day-head">
+                      <span class="pf2eam-day-num">{{cell.dayOfMonth}}</span>
+                      {{#if cell.monthName}}<span class="pf2eam-day-month">{{cell.monthName}}</span>{{/if}}
+                      <span class="pf2eam-day-index">{{#if cell.done}}<i class="fa-solid fa-check" inert></i> {{/if}}{{cell.index}}</span>
+                    </div>
+                    {{#if @root.month.row.editable}}
+                      {{#unless cell.free}}<span class="pf2eam-cell-label">{{cell.label}}</span>{{/unless}}
+                      <select data-day="{{cell.day}}" aria-label="{{@root.month.row.name}}, {{cell.dayLabel}}">
+                        {{#each cell.options}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
+                      </select>
+                    {{else}}
+                      <span class="pf2eam-cell-label">{{#if cell.free}}{{localize "PF2EAM.Calendar.free"}}{{else}}{{cell.label}}{{/if}}</span>
+                    {{/if}}
+                  </div>
+                {{/if}}
+              {{/each}}
+            </div>
+            <div class="pf2eam-month-tools">{{> rowTools row=month.row planning=plan.planning}}</div>
+          </div>
+        {{/if}}
+
+        {{#if showParty}}
         <div class="pf2eam-grid-wrap">
           <table class="pf2eam-grid">
             <thead>
               <tr>
                 <th scope="col" class="pf2eam-grid-name">{{localize "PF2EAM.Calendar.character"}}</th>
-                {{#each plan.dayHeaders}}<th scope="col">{{this}}</th>{{/each}}
+                {{#each plan.dayHeaders}}<th scope="col"><span class="pf2eam-grid-weekday">{{weekday}}</span> {{date}}</th>{{/each}}
               </tr>
             </thead>
             <tbody>
@@ -55,7 +136,7 @@
                     <span>{{row.name}}</span>
                   </th>
                   {{#each row.cells as |cell|}}
-                    <td class="{{#if cell.free}}pf2eam-cell-free{{/if}}">
+                    <td class="{{#if cell.free}}pf2eam-cell-free{{/if}} {{#if cell.done}}pf2eam-cell-done{{/if}}">
                       {{#if row.editable}}
                         <select data-day="{{cell.day}}" aria-label="{{row.name}}, {{cell.dayLabel}}">
                           {{#each cell.options}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
@@ -67,51 +148,13 @@
                   {{/each}}
                 </tr>
                 <tr class="pf2eam-grid-tools" data-actor-uuid="{{row.actorUuid}}">
-                  <td colspan="{{@root.plan.columns}}">
-                    {{#if row.editable}}
-                      <span class="pf2eam-inline">
-                        <select data-fill aria-label="{{localize "PF2EAM.Calendar.fillAll"}}">
-                          {{#each row.fillOptions}}<option value="{{value}}">{{label}}</option>{{/each}}
-                        </select>
-                        <button type="button" data-action="fillAll"><i class="fa-solid fa-fill-drip" inert></i> {{localize "PF2EAM.Calendar.fillAll"}}</button>
-                      </span>
-                    {{/if}}
-                    {{#if row.isDraft}}
-                      <button type="button" data-action="sendProposal"><i class="fa-solid fa-paper-plane" inert></i> {{localize "PF2EAM.Calendar.send"}}</button>
-                      <button type="button" data-action="resetDraft"><i class="fa-solid fa-rotate-left" inert></i> {{localize "PF2EAM.Calendar.resetDraft"}}</button>
-                      {{#if row.pendingMine}}
-                        <span class="pf2eam-tag pf2eam-tag--muted">{{localize "PF2EAM.Calendar.pending"}}</span>
-                        <button type="button" data-action="withdrawProposal">{{localize "PF2EAM.Action.withdraw"}}</button>
-                      {{/if}}
-                    {{/if}}
-                    {{#if row.tasks.length}}
-                      <ul class="pf2eam-task-list">
-                        {{#each row.tasks as |task|}}
-                          <li data-task-id="{{task.id}}">
-                            {{task.label}} · {{localize "PF2EAM.Calendar.taskPlanned" days=task.days}}{{#if task.progress}} · {{task.progress}}{{/if}}
-                            {{#if task.canRemove}}<button type="button" class="pf2eam-icon-button" data-action="removeTask" aria-label="{{localize "PF2EAM.Calendar.removeTask"}}"><i class="fa-solid fa-trash" inert></i></button>{{/if}}
-                          </li>
-                        {{/each}}
-                      </ul>
-                    {{/if}}
-                    {{#if row.proposal}}
-                      <div class="pf2eam-banner pf2eam-banner--info">
-                        <p>{{localize "PF2EAM.Calendar.proposedBy" name=row.proposal.from}}</p>
-                        {{#if row.proposal.ok}}
-                          <ul class="pf2eam-proposal-days">{{#each row.proposal.days}}<li><strong>{{day}}:</strong> {{#if label}}{{label}}{{else}}{{localize "PF2EAM.Calendar.free"}}{{/if}}</li>{{/each}}</ul>
-                          {{#if @root.plan.planning}}<button type="button" data-action="acceptProposal">{{localize "PF2EAM.Action.accept"}}</button>{{/if}}
-                        {{else}}
-                          <p>{{row.proposal.problem}}</p>
-                        {{/if}}
-                        <button type="button" data-action="rejectProposal">{{localize "PF2EAM.Action.reject"}}</button>
-                      </div>
-                    {{/if}}
-                  </td>
+                  <td colspan="{{@root.plan.columns}}">{{> rowTools row=row planning=@root.plan.planning}}</td>
                 </tr>
               {{/each}}
             </tbody>
           </table>
         </div>
+        {{/if}}
       {{/unless}}
 
       {{#if plan.gathering}}

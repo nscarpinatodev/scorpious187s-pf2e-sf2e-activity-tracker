@@ -15,7 +15,9 @@ import { snapshotRosters } from "./adapters/pf2e.ts";
 import { PrivateNotesStore, WorldStateStore } from "./adapters/storage.ts";
 import { worldTime } from "./adapters/time.ts";
 import { executor } from "./adapters/executors.ts";
-import { checks, clock, dice, readings } from "./adapters/runtime.ts";
+import { checks, dice, readings } from "./adapters/runtime.ts";
+import { advanceWorldTime, secondsToNextDawn } from "./adapters/time-skip.ts";
+import { cueWorkSounds, playWorkSoundCue } from "./adapters/work-sounds.ts";
 import { registerSecretQueries, SecretStore } from "./adapters/secret-store.ts";
 import { detectCompanions } from "./adapters/companions.ts";
 import { readCheckMessage, resourceValue, spendResource } from "./adapters/check-requests.ts";
@@ -28,7 +30,7 @@ import { ActivityController } from "./app/controller.ts";
 import { isSupportedSystem, MODULE_ID, TEMPLATES } from "./constants.ts";
 import { ActivityRegistry } from "./domain/registry.ts";
 import { builtinActivities } from "./rules/builtin.ts";
-import { autoAcceptTrackOnly, playerVisibility, privateNotesIO, registerSettings, stateIO } from "./settings.ts";
+import { autoAcceptTrackOnly, calendarCheckTiming, playerVisibility, privateNotesIO, registerSettings, stateIO } from "./settings.ts";
 import { registerSceneControl } from "./ui/launcher.ts";
 import { ManagerApp } from "./ui/manager/manager-app.ts";
 import { registerPartySheetButton } from "./ui/party-integration/party-sheet.ts";
@@ -69,7 +71,7 @@ Hooks.once("init", () => {
     return;
   }
 
-  registerSettings(() => onChange());
+  registerSettings(() => onChange(), playWorkSoundCue);
   // Only this world's system: pf2e and sf2e activities are never registered side by side.
   for (const definition of builtinActivities(systemId)) registry.register(definition);
   // Rules automation is PF2e-only until SF2e is audited and tested on its own (AGENTS.md).
@@ -98,7 +100,10 @@ Hooks.once("init", () => {
     checks,
     resources: { value: resourceValue, spend: spendResource },
     dice,
-    clock,
+    // Calendaria's cinematic time skip and dawn, when it is active (src/adapters/time-skip.ts).
+    clock: { advance: advanceWorldTime, nextDawn: secondsToNextDawn },
+    sounds: { cue: cueWorkSounds },
+    checkTiming: calendarCheckTiming,
     executor,
     secrets,
     companions: detectCompanions,

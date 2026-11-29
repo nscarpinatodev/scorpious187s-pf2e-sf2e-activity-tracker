@@ -75,6 +75,11 @@ Read from minified server code. Re-check on every Foundry update.
 | `createEmbeddedDocuments` returning `[]` | `client/data/client-backend.mjs` `_createDocuments` | If `_preCreate` or a `preCreate<Type>` hook returns `false` for every document, nothing is sent and `[]` is returned | Created items and effects: an empty result is reported as `creation-blocked` | Public behaviour of the client backend |
 | `game.items.fromCompendium(doc)` | `client/documents/abstract/world-collection.mjs` | Turns a compendium document into creatable source data | Coins, effects, crafted items | Public |
 | `Roll#evaluate`, `Roll#toMessage` | Core dice | As documented | Dice not tied to healing or damage (Repair critical failure damage to an item) | Public |
+| `CalendarData#timeToComponents`, `days`, `months`, `years.yearZero` | `client/data/calendar.mjs` | Components (year without `yearZero`, month and weekday indexes) for a world time; weekday and month names | Real dates on the downtime calendar when Calendaria is active or the system has no clock | Public |
+| `AudioHelper#play(src, {context, volume, fade})`, `Sound#stop({fade})`, `game.audio.environment` | `client/audio/helper.mjs`, `client/audio/sound.mjs` | `fade` ramps from 0 to the volume (`#queuePlay`); stop fades out | Work sounds, played on each client at its own volume | Public |
+| `FilePicker.implementation.browse("data", folder)` | `client/applications/apps/file-picker.mjs` | Lists a folder's files | A GM's own sound folders | Public |
+| Setting `range` and `filePicker: "folder"` | `client/applications/settings/config.mjs` | A slider for a Number setting; a folder picker for a String setting | Volume and sound folder settings | Public |
+| Calendaria 1.4.11 `CALENDARIA.api.advanceTime(seconds, {cinematic})`, `getSunrise()`, `getActiveCalendar().days` | `modules/calendaria/calendaria.mjs` | Advances `game.time`, then plays the cinematic and resolves when it ends; sunrise in calendar hours; `calendaria.cinematicStart`/`cinematicEnd` hooks fire. Calendaria replaces `CONFIG.time.worldCalendarClass` | Clock moves and dawn-to-dawn days. Runtime: 7 days ran as 7 skips of about 86,430 s each | Public API of an optional module |
 
 ## PF2e 8.7.2: foundation (Phase 1)
 

@@ -119,6 +119,18 @@ function migrate3to4(state: Raw): Raw {
 }
 
 /**
+ * Schema 4 → 5: a calendar can run part of its days at a time. `ranDays` counts the days already
+ * run: all of them for a calendar that is done, none for one that is not.
+ */
+function migrate4to5(state: Raw): Raw {
+  const plans: Raw = {};
+  for (const [key, raw] of Object.entries(isPlainObject(state.plans) ? state.plans : {})) {
+    plans[key] = isPlainObject(raw) && raw.ranDays === undefined ? { ...raw, ranDays: raw.status === "done" ? raw.days : 0 } : raw;
+  }
+  return { ...state, plans };
+}
+
+/**
  * One step per schema version: `MIGRATIONS[n]` upgrades a version-n value to version n+1.
  * Steps must be pure, must not throw on already-upgraded fields, and must never drop data they
  * do not understand.
@@ -128,6 +140,7 @@ const MIGRATIONS: Readonly<Record<number, MigrationStep>> = {
   1: migrate1to2,
   2: migrate2to3,
   3: migrate3to4,
+  4: migrate4to5,
 };
 
 export type LoadStatus =

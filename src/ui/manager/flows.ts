@@ -1,6 +1,7 @@
 import { localize, logError } from "../../adapters/foundry.ts";
 import { readActor } from "../../adapters/runtime.ts";
 import { formatWorldClock, worldTime } from "../../adapters/time.ts";
+import { calendaria } from "../../adapters/time-skip.ts";
 import type { ActivityController, Decision, Preview } from "../../app/controller.ts";
 import { TEMPLATES } from "../../constants.ts";
 import { nextClockEvent } from "../../domain/clock.ts";
@@ -819,8 +820,16 @@ export async function requestCalendarCheck(controller: ActivityController, roste
 }
 
 /** GM: shows what running the calendar would change, then runs it. */
-export async function runCalendarFlow(controller: ActivityController, rosterKey: string, names: Map<string, string>): Promise<void> {
+export async function runCalendarFlow(controller: ActivityController, rosterKey: string, names: Map<string, string>, dayLabel: (day: number) => string = (d) => localize("PF2EAM.Calendar.day", { day: d + 1 })): Promise<void> {
+  // Checks that have come due are listed first; the days before them can then run.
+  const added = await controller.gatherDueChecks(rosterKey);
+  if (added > 0) {
+    const plan = controller.plan(rosterKey);
+    ui.notifications.info(localize("PF2EAM.Calendar.checksDue", { day: dayLabel(plan?.ranDays ?? 0), count: added }));
+    return;
+  }
   const preview = await controller.previewPlanRun(rosterKey);
+  const dawn = calendaria() !== null;
   const sections = preview.actors
     .map((actor) => {
       const steps = actor.steps.map((s) => `<li>${esc(s.label)}${s.kind === "manual" ? ` <span class="pf2eam-tag pf2eam-tag--muted">${esc(localize("PF2EAM.Preview.manualStep"))}</span>` : ""}</li>`).join("");
@@ -830,10 +839,13 @@ export async function runCalendarFlow(controller: ActivityController, rosterKey:
       }${decisions ? `<p><strong>${esc(localize("PF2EAM.Preview.decisions"))}</strong></p><ul>${decisions}</ul>` : ""}</section>`;
     })
     .join("");
-  const content = `<div class="pf2e-activity-manager pf2eam-dialog">${sections}<label class="pf2eam-radio"><input type="checkbox" name="advanceClock"> ${esc(
-    localize("PF2EAM.Calendar.advanceClock", { days: preview.days }),
+  const range =
+    preview.days === 1 ? dayLabel(preview.fromDay) : localize("PF2EAM.Calendar.range", { from: dayLabel(preview.fromDay), to: dayLabel(preview.toDay - 1) });
+  const stops = preview.finishes ? "" : `<p class="pf2eam-hint">${esc(localize("PF2EAM.Calendar.stopsAt", { day: dayLabel(preview.toDay) }))}</p>`;
+  const content = `<div class="pf2e-activity-manager pf2eam-dialog">${stops}${sections}<label class="pf2eam-radio"><input type="checkbox" name="advanceClock" checked> ${esc(
+    localize(dawn ? "PF2EAM.Calendar.advanceClockDawn" : "PF2EAM.Calendar.advanceClock", { days: preview.days }),
   )}</label></div>`;
-  const values = await formDialog(localize("PF2EAM.Calendar.runTitle", { days: preview.days }), content, localize("PF2EAM.Calendar.run"));
+  const values = await formDialog(localize("PF2EAM.Calendar.runTitle", { days: preview.days, range }), content, localize("PF2EAM.Calendar.run"));
   if (!values) return;
   await controller.applyPlanRun(preview, { advanceClock: values.advanceClock === true });
 }

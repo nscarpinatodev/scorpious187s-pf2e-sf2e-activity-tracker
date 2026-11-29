@@ -66,11 +66,36 @@ check's ID as the marker. The single active GM's client records the answer from 
 and the same reroll rule (once, and a claimed Hero Point or Mythic Point must really have been
 spent). Proposed days from players are written onto an actor they own (flag
 `proposal-calendar`); the server enforces ownership and the GM's client validates every field.
-Calendars are stored in world state schema 3; a module version that only knows schema 2 sees the
-state as newer and leaves it read-only rather than drop the calendars.
+Calendars are stored in world state schema 3 (schema 5: runs in parts); a module version that
+only knows an older schema sees the state as newer and leaves it read-only rather than drop data.
 
 Result cards are core chat messages whispered to the GMs and the character's owners, with escaped
 text only.
+
+## Calendaria (optional)
+
+Calendaria 1.4.11 was audited (`modules/calendaria/calendaria.mjs`). When it is active, clock moves
+go through `CALENDARIA.api.advanceTime(seconds, {cinematic: true})`, which advances `game.time`
+and then plays its cinematic for everyone, resolving when it ends; downtime days end at dawn of the
+next day, from `CALENDARIA.api.getSunrise()` and the active calendar's day length. The calendar's
+dates come from `game.time.calendar`, which Calendaria replaces with its own calendar. If the API
+is missing, the module uses `game.time.advance` and whole days. Nothing depends on Calendaria.
+
+## Work sounds
+
+Clips play on each client, not over a socket: a GM writes a cue (clip paths) to the hidden world
+setting `workSoundCue`; every client's `onChange` plays it at that user's own client-scope volume
+(`AudioHelper#play` with a 300 ms fade, then `Sound#stop({fade: 300})`). Only users with
+`SETTINGS_MODIFY` can write world settings, and a received cue is still checked: only bundled
+clips or audio files inside one of the GM's sound folders are played. The bundled clips are CC0
+(see `NOTICES.md`).
+
+## Calendar runs in parts
+
+World state schema 5 adds `ranDays` to each calendar (0 for open calendars, all days for finished
+ones, set by the upgrade). A run covers days `ranDays` to the first day that needs a check with no
+result; `completePlanRun` refuses a run that does not start at `ranDays`, so a part cannot run
+twice. Earn Income is paid for each part; a task with days left carries on.
 
 ## Items given to characters
 

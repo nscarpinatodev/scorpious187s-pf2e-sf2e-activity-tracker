@@ -33,7 +33,7 @@ function reading(uuid: string, name: string): ActorReading {
   };
 }
 
-function makeRig() {
+function makeRig(overrides: Partial<ControllerPorts> = {}) {
   let stored: unknown = {};
   let time = 10_000;
   let user = { id: GM_USER, isGM: true, isActiveGM: true };
@@ -86,6 +86,7 @@ function makeRig() {
       write: async (uuid, payload) => void flags.set(uuid, structuredClone(payload)),
       clear: async (uuid) => void flags.delete(uuid),
     },
+    ...overrides,
   };
   const controller = new ActivityController(ports);
   return {
@@ -98,6 +99,7 @@ function makeRig() {
     flags,
     setNextCheck: (check: CheckResult) => (nextCheck = check),
     setTime: (t: number) => (time = t),
+    time: () => time,
     setHeroPoints: (n: number) => (heroPoints = n),
     asPlayer: () => (user = { id: PLAYER_ONE, isGM: false, isActiveGM: false }),
     asGM: () => (user = { id: GM_USER, isGM: true, isActiveGM: true }),
@@ -185,6 +187,53 @@ describe("downtime calendar", () => {
     const card = rig.cards.find((c) => c.actorUuid === KYRA && c.activityId === null)!;
     expect(card.lines.join(" ")).toMatch(/2 days worked: .* earned, added to the character's coins\./);
     expect(rig.cards.find((c) => c.actorUuid === VALEROS)!.lines).toEqual(["3 free days."]);
+  });
+
+  it("with checks made as their days come: runs to the day that needs one, dawn by dawn with work sounds, then lists that day's checks", async () => {
+    let rig: ReturnType<typeof makeRig> | null = null;
+    const advance = vi.fn(async (seconds: number) => void rig!.setTime(rig!.time() + seconds));
+    const cue = vi.fn(async () => undefined);
+    rig = makeRig({ clock: { advance, nextDawn: () => 70_000 }, sounds: { cue }, checkTiming: () => "as-needed" });
+    const gm = rig.controller;
+    await gm.createPlan(PARTY_A, 3);
+    await gm.addPlanTask(PARTY_A, KYRA, "pf2e.long-term-rest", { inputs: {}, targetUuids: [], days: [0] });
+    const earn = (await gm.addPlanTask(PARTY_A, KYRA, "pf2e.earn-income", { inputs: { taskLevel: 3 }, targetUuids: [], days: [1, 2] }))!;
+    await gm.beginPlanChecks(PARTY_A);
+    // Day 1 (resting) needs no check, so nothing is asked yet.
+    expect(Object.keys(rig.plan().checks)).toEqual([]);
+
+    const first = await gm.previewPlanRun(PARTY_A);
+    expect(first).toMatchObject({ fromDay: 0, toDay: 1, days: 1, finishes: false });
+    await gm.applyPlanRun(first, { advanceClock: true });
+    expect(advance.mock.calls).toEqual([[70_000]]);
+    expect(cue.mock.calls).toEqual([[[null]]]);
+    // The calendar stops at day 2 and lists its check.
+    expect(rig.plan()).toMatchObject({ status: "checks", ranDays: 1 });
+    const checks = Object.values(rig.plan().checks);
+    expect(checks.map((c) => c.taskId)).toEqual([earn]);
+    await expect(gm.previewPlanRun(PARTY_A)).rejects.toMatchObject({ code: "checks-missing" });
+
+    await gm.rollPlanCheck(PARTY_A, checks[0]!.id, "Earn Income");
+    const second = await gm.previewPlanRun(PARTY_A);
+    expect(second).toMatchObject({ fromDay: 1, toDay: 3, days: 2, finishes: true });
+    await gm.applyPlanRun(second, { advanceClock: true });
+    // Two more days, each to the next dawn, each with the sound of work (Earn Income with Crafting).
+    expect(advance.mock.calls.slice(1)).toEqual([[70_000], [70_000]]);
+    expect(cue.mock.calls.slice(1)).toEqual([[["workshop"]], [["workshop"]]]);
+    expect(rig.plan()).toMatchObject({ status: "done", ranDays: 3 });
+    expect(rig.state().rosterStates[PARTY_A]!.downtime[KYRA]).toEqual({ granted: 3, spent: 3 });
+  });
+
+  it("without a known dawn, moves the clock once by whole days", async () => {
+    let rig: ReturnType<typeof makeRig> | null = null;
+    const advance = vi.fn(async (seconds: number) => void rig!.setTime(rig!.time() + seconds));
+    const cue = vi.fn(async () => undefined);
+    rig = makeRig({ clock: { advance, nextDawn: () => null }, sounds: { cue } });
+    const { checkId } = await planned(rig);
+    await rig.controller.rollPlanCheck(PARTY_A, checkId, "Earn Income");
+    await rig.controller.applyPlanRun(await rig.controller.previewPlanRun(PARTY_A), { advanceClock: true });
+    expect(advance.mock.calls).toEqual([[3 * 86_400]]);
+    expect(cue).toHaveBeenCalledTimes(1);
   });
 
   it("takes a player's roll from the check request, refuses a mismatched one, and a reroll only when paid for", async () => {

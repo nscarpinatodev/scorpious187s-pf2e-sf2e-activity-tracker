@@ -43,6 +43,15 @@ Reserved Material: the module's name and title.
 Expressly Designated Licensed Material: none. (The module's own code and documentation are
 separately available under the MIT License; see `LICENSE`.)
 
+## Sounds
+
+The work sounds in `sounds/` are cut down (trimmed, faded, level-matched) from recordings on
+BigSoundBank.com, released under Creative Commons CC0 1.0 (public domain); credit is not required.
+Additional sounds: Joseph SARDIN - BigSoundBank.com. Recordings used: Saw (#16), Saw Wood (#559),
+Nail and Hammer #1 (#5), Boiling water (#149), Water bubbles (#150), Bottle clink (#487), Pages that
+turn #1 (#493), Pencil #1 (#221), by Joseph Sardin; Anvil #1 (#3589) and Anvil #2 (#3590), by Pablo
+Bergel; Great Page that Turns #1 (#362), by Denis Chardonnet.
+
 ## What this module does not include
 
 No artwork from Paizo or the game systems, and no copied rules text. Starfinder Second Edition

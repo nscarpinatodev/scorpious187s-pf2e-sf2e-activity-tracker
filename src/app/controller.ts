@@ -60,6 +60,7 @@ import { isDegree } from "../domain/validation.ts";
 import { isOccupying } from "../domain/transitions.ts";
 import { keepRoll, matchCheckResult, matchReroll, REQUEST_OPTION_PREFIX, REROLL_OPTION, requestOption, type CheckMessageReading, type RerollKeep } from "../rules/check-request.ts";
 import {
+  addPlanChecks,
   addPlanTask,
   beginPlanChecks,
   cancelPlan,
@@ -71,13 +72,15 @@ import {
   reopenPlan,
   replacePlanRow,
   setPlanDays,
+  type CheckSpec,
   type DowntimePlan,
   type PlanCheck,
   type PlanCheckResult,
   type PlanRunActor,
 } from "../domain/plans.ts";
 import { CALENDAR_PROPOSAL_SCHEMA, parseCalendarProposal, type CalendarProposal, type CalendarProposalParse } from "../domain/plan-proposals.ts";
-import { CALENDAR_BEHAVIORS, checksNeeded, runPlan, type RunnerInput } from "../rules/plan-runner.ts";
+import { CALENDAR_BEHAVIORS, checksNeeded, firstDayNeedingCheck, runPlan, type CheckNeed, type RunnerInput } from "../rules/plan-runner.ts";
+import { workKindOf, type WorkKind } from "../rules/work-sounds.ts";
 import type { RosterSnapshot } from "../domain/visibility.ts";
 import {
   PlannerRegistry,
@@ -159,8 +162,15 @@ export interface ControllerPorts {
   resources?: { value(actorUuid: string, resource: string): number | null; spend(actorUuid: string, resource: string): Promise<void> };
   /** The system's dice roller for healing and damage. Returns the total. */
   dice?: { roll(request: DiceRequest, options: { secret: boolean; actorUuid: string | null }): Promise<number> };
-  /** The core world clock. */
-  clock?: { advance(seconds: number): Promise<void> };
+  /**
+   * The world clock. `nextDawn` is the seconds to dawn of the next day when the world's calendar
+   * knows its sunrise (Calendaria), else null; downtime days then end at dawn.
+   */
+  clock?: { advance(seconds: number): Promise<void>; nextDawn?(): number | null };
+  /** Plays a day's work sounds for everyone (src/adapters/work-sounds.ts). */
+  sounds?: { cue(kinds: readonly (WorkKind | null)[]): Promise<void> };
+  /** When a downtime calendar's checks are made: all before running, or as their days come. */
+  checkTiming?: () => "upfront" | "as-needed";
   /** Performs one operation step on documents, idempotently. */
   executor?: { execute(operation: Operation, step: OperationStep, worldTime: number): Promise<StepOutcome> };
   /** GM-only store for secret check details. */
@@ -189,7 +199,12 @@ export interface ResultCard {
 export interface PlanRunPreview {
   rosterKey: string;
   planId: string;
+  /** Days this run covers: from `fromDay` (the days already run) up to, not including, `toDay`. */
   days: number;
+  fromDay: number;
+  toDay: number;
+  /** True when this run reaches the calendar's last day. */
+  finishes: boolean;
   /** World time the run was worked out at. Applying at a different time is refused. */
   worldTime: number;
   actors: PlanRunActor[];
@@ -538,6 +553,49 @@ export class ActivityController {
     await this.syncClock();
   }
 
+  /** What a piece of work sounds like (see src/rules/work-sounds.ts). */
+  async #workKind(activityId: string, targetUuids: readonly string[], statistic: string | null): Promise<WorkKind | null> {
+    let item: { type?: string; traits?: string[] } | null = null;
+    if (activityId === "pf2e.craft" && targetUuids[0]) {
+      const [reading] = await this.#targets([targetUuids[0]]);
+      item = reading && "hardness" in reading ? { type: reading.type, traits: (reading as { traits?: string[] }).traits ?? [] } : null;
+    }
+    // Earn Income with no known skill is taken as ordinary work.
+    if (activityId === "pf2e.earn-income" && !statistic) return "workshop";
+    return workKindOf({ activityId, statistic, item });
+  }
+
+  /**
+   * Moves the clock on by `days` downtime days. When the world's calendar knows its dawn
+   * (Calendaria), each day ends at dawn of the next and is its own advance (Calendaria's cinematic,
+   * when enabled), with that day's work sounds. Otherwise the clock moves once by whole days, with
+   * one burst of sounds. `from` is the world time the run was worked out at.
+   */
+  async #advanceDays(from: number, days: number, kindsByDay: readonly (readonly (WorkKind | null)[])[]): Promise<void> {
+    const clock = this.#port("clock");
+    if (this.#ports.worldTime() !== from) throw new DomainError("clock-moved", "The world clock changed after this preview.");
+    const cue = async (kinds: readonly (WorkKind | null)[]) => {
+      try {
+        await this.#ports.sounds?.cue(kinds);
+      } catch (error) {
+        this.#ports.logError?.("Could not play the work sounds.", error);
+      }
+    };
+    if (!clock.nextDawn?.()) {
+      const span = assertAdvance(days * SECONDS_PER_DAY);
+      await cue(kindsByDay.flat());
+      await clock.advance(span);
+      await this.syncClock();
+      return;
+    }
+    for (let day = 0; day < days; day++) {
+      const span = assertAdvance(clock.nextDawn() ?? SECONDS_PER_DAY);
+      await cue(kindsByDay[day] ?? []);
+      await clock.advance(span);
+      await this.syncClock();
+    }
+  }
+
   /**
    * Marks queued work started and timed work due according to the clock. Run by the single active
    * GM after any clock change. Never resolves or applies anything.
@@ -585,7 +643,16 @@ export class ActivityController {
       return result;
     });
     await this.#settle(rosterKey, worked);
-    if (advanceClock) await this.advanceClock(from, days * SECONDS_PER_DAY);
+    if (advanceClock) {
+      const state = this.#ports.store.load().state;
+      const kinds = await Promise.all(
+        worked.map(async (w) => {
+          const assignment = state.rosterStates[rosterKey]?.assignments[w.assignmentId];
+          return { days: w.days, kind: assignment ? await this.#workKind(assignment.activityId, assignment.targetUuids, null) : null };
+        }),
+      );
+      await this.#advanceDays(from, days, Array.from({ length: days }, (_, i) => kinds.filter((k) => k.days > i).map((k) => k.kind)));
+    }
     return worked;
   }
 
@@ -1182,9 +1249,36 @@ export class ActivityController {
     this.#requireGM();
     const plan = this.plan(rosterKey);
     if (!plan) throw new DomainError("no-plan", "This party has no downtime calendar.");
-    const checks = checksNeeded(await this.#runnerInput(plan));
+    const needs = checksNeeded(await this.#runnerInput(plan), plan.ranDays);
+    // Checks made as the days come: only those the first day needs now; the rest when their day comes.
+    const asNeeded = this.#ports.checkTiming?.() === "as-needed";
+    const checks = (asNeeded ? needs.filter((n) => n.neededOn === plan.ranDays) : needs).map(specOf);
     const ctx = this.#context();
     await this.#ports.store.apply((state) => beginPlanChecks(state, { rosterKey, checks }, ctx));
+  }
+
+  /**
+   * Lists checks the calendar has come to need and does not have yet: those the next day to run
+   * needs (checks made as the days come), or every missing one (all before the run). Returns how
+   * many were added. Run after each part of a calendar runs, and before working out the next.
+   */
+  async gatherDueChecks(rosterKey: string): Promise<number> {
+    this.#requireGM();
+    const plan = this.plan(rosterKey);
+    if (!plan || plan.status !== "checks") return 0;
+    const listed = Object.values(plan.checks);
+    const missing = checksNeeded(await this.#runnerInput(plan), plan.ranDays).filter(
+      (n) => !listed.some((c) => c.actorUuid === n.actorUuid && c.taskId === n.taskId && c.day === n.day),
+    );
+    if (missing.length === 0) return 0;
+    const first = Math.min(...missing.map((n) => n.neededOn));
+    const asNeeded = this.#ports.checkTiming?.() === "as-needed";
+    const due = asNeeded ? missing.filter((n) => n.neededOn === first) : missing;
+    // Days that need nothing new can run first.
+    if (asNeeded && first > plan.ranDays) return 0;
+    const ctx = this.#context();
+    await this.#ports.store.apply((state) => addPlanChecks(state, { rosterKey, checks: due.map(specOf) }, ctx));
+    return due.length;
   }
 
   async reopenPlan(rosterKey: string): Promise<void> {
@@ -1315,13 +1409,37 @@ export class ActivityController {
     if (plan.status !== "checks") throw new DomainError("plan-status", "Gather the checks first.");
     if (Object.values(plan.checks).some((c) => c.result === null)) throw new DomainError("checks-missing", "Some checks have no result yet.");
     const input = await this.#runnerInput(plan);
-    const result = runPlan(input);
-    return { rosterKey, planId: plan.id, days: plan.days, worldTime: input.worldTime, ...result };
+    // Run up to the first day that needs a check nobody has made yet; those days need no decision.
+    const stop = firstDayNeedingCheck(checksNeeded(input, plan.ranDays), Object.values(plan.checks));
+    const fromDay = plan.ranDays;
+    const toDay = stop ?? plan.days;
+    if (toDay <= fromDay) throw new DomainError("checks-missing", `Day ${fromDay + 1} needs its checks first.`);
+    const result = runPlan(input, { fromDay, toDay });
+    return { rosterKey, planId: plan.id, days: toDay - fromDay, fromDay, toDay, finishes: toDay === plan.days, worldTime: input.worldTime, ...result };
+  }
+
+  /** What each day from `fromDay` to `toDay` sounds like: one entry per character working that day. */
+  async #planDayKinds(plan: DowntimePlan, fromDay: number, toDay: number): Promise<(WorkKind | null)[][]> {
+    const byTask = new Map<string, WorkKind | null>();
+    for (const [actorUuid, row] of Object.entries(plan.rows)) {
+      for (const task of Object.values(row.tasks)) {
+        const statistic = Object.values(plan.checks).find((c) => c.actorUuid === actorUuid && c.taskId === task.id)?.statistic ?? null;
+        byTask.set(`${actorUuid}|${task.id}`, await this.#workKind(task.activityId, task.targetUuids, statistic));
+      }
+    }
+    return Array.from({ length: toDay - fromDay }, (_, i) =>
+      Object.entries(plan.rows).flatMap(([actorUuid, row]) => {
+        const taskId = row.days[fromDay + i];
+        return taskId ? [byTask.get(`${actorUuid}|${taskId}`) ?? null] : [];
+      }),
+    );
   }
 
   /**
-   * Runs the calendar: records it, spends the days, makes the changes one step at a time and posts
-   * each character's summary to chat. Optionally moves the world clock on by the calendar's days.
+   * Runs the previewed days of the calendar: records them, spends the days, makes the changes one
+   * step at a time, optionally moves the world clock on day by day (with work sounds), then posts
+   * each character's summary to chat. If the calendar is not finished, the checks its next day
+   * needs are listed.
    */
   async applyPlanRun(preview: PlanRunPreview, options: { advanceClock: boolean }): Promise<string[]> {
     this.#requireGM();
@@ -1330,19 +1448,26 @@ export class ActivityController {
       this.#port("clock");
       assertAdvance(preview.days * SECONDS_PER_DAY);
     }
+    const before = this.plan(preview.rosterKey);
+    const kinds = options.advanceClock && before ? await this.#planDayKinds(before, preview.fromDay, preview.toDay) : [];
     const ctx = this.#context();
     let byActor: Record<string, string[]> = {};
     await this.#ports.store.apply((state) => {
-      const result = completePlanRun(state, { rosterKey: preview.rosterKey, planId: preview.planId, actors: preview.actors }, ctx);
+      const result = completePlanRun(
+        state,
+        { rosterKey: preview.rosterKey, planId: preview.planId, actors: preview.actors, fromDay: preview.fromDay, toDay: preview.toDay },
+        ctx,
+      );
       byActor = result.operationIds;
       return result;
     });
     const all = Object.values(byActor).flat();
     for (const id of all) await this.continueOperation(id);
+    if (options.advanceClock) await this.#advanceDays(preview.worldTime, preview.days, kinds);
     for (const actor of preview.actors) {
       await this.#postCard(actor.actorUuid, null, this.#ports.activityLabel?.("calendar") ?? "Downtime", [...actor.lines, ...this.#stepLines(byActor[actor.actorUuid] ?? [])]);
     }
-    if (options.advanceClock) await this.advanceClock(preview.worldTime, preview.days * SECONDS_PER_DAY);
+    if (!preview.finishes) await this.gatherDueChecks(preview.rosterKey);
     return all;
   }
 
@@ -1492,6 +1617,11 @@ function projectFor(state: WorldState, assignment: Assignment): ProjectRecord | 
 }
 
 /** A stand-in assignment for eligibility checks made before an activity is assigned. */
+/** A check need without the day it is needed on, as the calendar stores it. */
+function specOf({ neededOn: _neededOn, ...spec }: CheckNeed): CheckSpec {
+  return spec;
+}
+
 function placeholderAssignment(activityId: string, actorUuid: string, targetUuids: readonly string[]): Assignment {
   return {
     id: "PLACEHOLDER00000",

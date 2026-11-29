@@ -1,4 +1,4 @@
-// Copies the files Foundry loads directly (manifest, templates, styles, localization) into dist/.
+// Copies the files Foundry loads directly (manifest, templates, styles, localization, sounds) into dist/.
 // Run after `vite build`, which writes dist/scripts/main.js.
 import { cpSync, existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -12,7 +12,7 @@ if (!existsSync(join(dist, "scripts", "main.js"))) {
   process.exit(1);
 }
 
-for (const entry of ["module.json", "templates", "styles", "lang", "LICENSE", "NOTICES.md"]) {
+for (const entry of ["module.json", "templates", "styles", "lang", "sounds", "LICENSE", "NOTICES.md"]) {
   cpSync(join(root, entry), join(dist, entry), { recursive: true });
 }
 

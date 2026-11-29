@@ -70,6 +70,10 @@ interface FoundrySettingConfig {
   choices?: Record<string, string>;
   requiresReload?: boolean;
   onChange?: (value: unknown) => void;
+  /** A slider for a Number setting (client/applications/settings/config.mjs). */
+  range?: { min: number; max: number; step: number };
+  /** Shows a file or folder picker: "folder" for a folder path (client/applications/settings/config.mjs). */
+  filePicker?: "audio" | "folder" | "image" | true;
 }
 
 interface FoundryTimeComponents {
