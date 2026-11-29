@@ -1,11 +1,11 @@
 # Changelog
 
-All notable changes to this module. No version has been released yet.
+All notable changes to this module.
 
-## Unreleased (manifest version 0.1.0)
+## 0.1.0 — 2026-11-28
 
-Release date: **OWNER DECISION NEEDED.** Version number: **OWNER DECISION NEEDED** (the manifest
-currently says 0.1.0).
+First release. MIT License; Paizo notices in `NOTICES.md`. Verified for Foundry 14.371 with PF2e
+8.7.2; SF2e 1.7.2 is supported at the tracking level and not yet tested.
 
 ### Systems
 

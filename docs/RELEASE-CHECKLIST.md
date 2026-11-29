@@ -1,28 +1,23 @@
 # Release checklist
 
-Last updated: 2026-11-28. **No release has been made.** Nothing in this checklist authorizes a
-push, a tag, a publication or an upload: each of those needs the owner's explicit approval.
+Last updated: 2026-11-28. Release 0.1.0 is published with `tools/release.mjs` (`npm run release`).
+Run `npm run release:dry` first; publishing pushes to `main`, tags and creates a GitHub release, so
+it runs only on the owner's go-ahead.
 
-## 1. Owner decisions
+## 1. Owner decisions (made 2026-11-28)
 
-None of these has been decided. Do not fill them in without the owner.
-
-- [ ] **OWNER DECISION NEEDED: license.** Choose a license and add a `LICENSE` file and the
-      manifest `license` field.
-- [ ] **OWNER DECISION NEEDED: authors** for `module.json` `authors`.
-- [ ] **OWNER DECISION NEEDED: URLs:** project `url`, `manifest` URL and `download` URL for
-      `module.json`. None may be invented.
-- [ ] **OWNER DECISION NEEDED: attribution.** Does the module need Paizo Community Use Policy
-      wording, ORC License attribution, or both, given that it names Paizo activities and copies
-      rules tables (income, DCs, Learning a Spell) from the PF2e system? What exact text, and where
-      (README, module description, in-app)? Also whether Foundry's package rules need anything.
-- [ ] **OWNER DECISION NEEDED: version and release date.** `module.json` and `package.json` both
-      say `0.1.0`. `CHANGELOG.md` has no date.
-- [ ] **OWNER DECISION NEEDED: module title.** "PF2e Activity Manager" although SF2e is supported.
-      The ID `pf2e-activity-manager` is fixed.
-- [ ] Update the out-of-date descriptions: `module.json` still says the module "tracks activity
-      choices only; it does not roll checks or change characters"; `package.json` says "for the
-      PF2e system".
+- [x] License: MIT (`LICENSE`), manifest `license` field.
+- [x] Authors: Scorpious187 (Discord `scorpious187`), as in the owner's other modules.
+- [x] URLs: GitHub repository `nscarpinatodev/scorpious187s-pf2e-sf2e-activity-tracker`; manifest
+      `releases/latest/download/module.json`; download `releases/download/v<version>/module.zip`.
+- [x] Attribution: Paizo Community Use Policy statement (README, `NOTICES.md`) and ORC Notice with
+      attribution for Player Core and GM Core (`NOTICES.md`, copied from the PF2e system's own ORC file).
+- [x] Version 0.1.0, dated 2026-11-28 in `CHANGELOG.md`.
+- [x] Title: "Scorpious187's PF2e & SF2e Activity Manager". The ID `pf2e-activity-manager` is unchanged.
+- [x] Release visibility: public GitHub release.
+- [x] Descriptions in `module.json` and `package.json` updated.
+- [ ] Submitting to the Foundry package listing (foundryvtt.com, with the owner's account) is a
+      manual step for the owner.
 
 ## 2. Known code items to settle before release
 

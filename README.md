@@ -1,12 +1,12 @@
-# PF2e Activity Manager
+# Scorpious187's PF2e & SF2e Activity Manager
 
 A Foundry VTT v14 module for the Pathfinder Second Edition (`pf2e`, Remaster rules) and
 Starfinder Second Edition (`sf2e`) systems. It gives a GM and players one window for choosing,
 scheduling and resolving exploration and downtime activities per party.
 
-**Status: not released.** Development phases 1–6 are implemented for PF2e and partly tested in
-Foundry (two runtime QA runs on Foundry 14.371 / PF2e 8.7.2, with gaps). **SF2e is track only and
-has not been tested in Foundry.** See `docs/IMPLEMENTATION-STATUS.md`.
+**Status: 0.1.0, an early release.** Development phases 1–6 are implemented for PF2e and partly
+tested in Foundry (three runtime QA runs on Foundry 14.371 / PF2e 8.7.2, with gaps). **SF2e is track
+only and has not been tested in Foundry.** See `docs/IMPLEMENTATION-STATUS.md`.
 
 ## What it does
 
@@ -41,15 +41,17 @@ to the GM as decisions. See `docs/RULES-TRACEABILITY.md`.
 
 ## Install
 
-There is no published manifest URL yet (owner decision). To install a local build:
+In Foundry's **Install Module** dialog, paste this manifest URL:
 
-1. `npm install`, then `npm run build` (or use a ZIP from `npm run package`).
-2. Copy or symlink `dist/` (or unzip the package) to
-   `<Foundry user data>/Data/modules/pf2e-activity-manager`.
-3. Restart Foundry and enable "PF2e Activity Manager" in a world.
+```
+https://github.com/nscarpinatodev/scorpious187s-pf2e-sf2e-activity-tracker/releases/latest/download/module.json
+```
 
-**Upgrading from an earlier build:** copy your module state first; the upgrade makes no automatic
-backup. See `docs/MIGRATION-RECOVERY.md`.
+Then enable "Scorpious187's PF2e & SF2e Activity Manager" in a world. To install a local build instead: `npm install`, `npm run
+build`, then copy `dist/` to `<Foundry user data>/Data/modules/pf2e-activity-manager`.
+
+**Upgrading from a development build:** the first change after the upgrade saves the old state in
+`stateBackups` before replacing it. See `docs/MIGRATION-RECOVERY.md`.
 
 ## Use
 
@@ -76,6 +78,8 @@ details are never stored there. See `docs/COMPATIBILITY.md`, section 1.
 npm install
 npm run check      # lint, typecheck, tests, build
 npm run package    # writes package/pf2e-activity-manager.zip
+npm run release:dry  # every release check and the release files, without publishing
+npm run release      # tag, push to main and publish the GitHub release (tools/release.mjs)
 ```
 
 To validate `module.json` against a local Foundry installation's own schema:
@@ -105,13 +109,15 @@ Project specifications are in the repository root (`PRODUCT-SPEC.md`, `TECHNICAL
 
 ## License and attribution
 
-**OWNER DECISION NEEDED: license.** None has been chosen; no license file is included.
+The module's code and documentation are released under the MIT License (`LICENSE`).
 
-**OWNER DECISION NEEDED: authors and URLs.** The manifest names no author, project URL, manifest
-URL or download URL.
+This module uses trademarks and/or copyrights owned by Paizo Inc., used under Paizo's Community
+Use Policy (paizo.com/licenses/communityuse). We are expressly prohibited from charging you to use
+or access this content. This module is not published, endorsed, or specifically approved by Paizo.
+For more information about Paizo Inc. and Paizo products, visit paizo.com.
 
-**OWNER DECISION NEEDED: attribution.** Whether Paizo Community Use Policy wording, ORC License
-attribution, or both are needed, and their exact text, has not been decided.
+Pathfinder Remaster mechanics are used under the ORC License; the ORC Notice and the attribution
+notices are in `NOTICES.md`.
 
 The module contains no artwork from Paizo or the PF2e system and no copied rules text. It names
 activities from the systems' compendiums by their document IDs, and copies numeric tables (income,

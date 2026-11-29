@@ -12,7 +12,7 @@ if (!existsSync(join(dist, "scripts", "main.js"))) {
   process.exit(1);
 }
 
-for (const entry of ["module.json", "templates", "styles", "lang"]) {
+for (const entry of ["module.json", "templates", "styles", "lang", "LICENSE", "NOTICES.md"]) {
   cpSync(join(root, entry), join(dist, entry), { recursive: true });
 }
 
@@ -23,6 +23,7 @@ const referenced = [
   ...(manifest.styles ?? []).map((style) => (typeof style === "string" ? style : style.src)),
   ...(manifest.languages ?? []).map((language) => language.path),
 ];
+if (typeof manifest.license === "string" && !/^https?:/.test(manifest.license)) referenced.push(manifest.license);
 const missing = referenced.filter((path) => !existsSync(join(dist, path)));
 if (missing.length > 0) {
   console.error(`module.json references files missing from dist/: ${missing.join(", ")}`);

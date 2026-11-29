@@ -232,21 +232,13 @@ Found in runtime QA Run 2 and fixed (each re-checked in Foundry unless noted):
 - Book page references are not recorded (`RULES-TRACEABILITY.md`).
 - English only.
 
-## Open decisions for the owner
+## Owner decisions
 
-Marked **OWNER DECISION NEEDED** here and in `RELEASE-CHECKLIST.md`.
-
-1. **OWNER DECISION NEEDED: license.** No license was chosen; no `LICENSE` file exists.
-2. **OWNER DECISION NEEDED: authors** for `module.json`.
-3. **OWNER DECISION NEEDED: URLs:** project `url`, `manifest` and `download` for `module.json`.
-4. **OWNER DECISION NEEDED: attribution wording.** Whether the module needs Paizo Community Use
-   Policy wording, ORC License attribution, or both, and the exact text. Not answered here.
-5. **OWNER DECISION NEEDED: release version and date.** `module.json` and `package.json` say
-   `0.1.0`; no release date is set.
-6. **Manifest and package descriptions** were reworded to match what the module does (assisted in
-   pf2e, tracking only in sf2e). Review the wording before release.
-7. **Module title.** Still "PF2e Activity Manager" although SF2e is supported. The ID is fixed.
-8. **SF2e runtime QA** needs the owner to switch to an SF2e world.
+Made 2026-11-28 (`RELEASE-CHECKLIST.md`, section 1): MIT License; authors Scorpious187; GitHub
+release URLs on the project repository; Paizo Community Use Policy statement and ORC attribution
+(`NOTICES.md`); version 0.1.0; title "Scorpious187's PF2e & SF2e Activity Manager"; public
+release. Still open: SF2e runtime QA, which needs the owner to switch to an SF2e world, and listing
+the module on foundryvtt.com.
 
 ## Next steps
 

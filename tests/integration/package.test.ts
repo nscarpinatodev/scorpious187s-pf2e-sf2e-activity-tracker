@@ -54,13 +54,21 @@ describe("module.json (A1, F1)", () => {
     }
   });
 
-  it("claims no verification that has not happened and invents no URLs or authors", () => {
-    // `verified` may only be added after the runtime QA in docs/MANUAL-QA.md has been recorded.
-    expect(manifest.compatibility.verified).toBeUndefined();
-    for (const system of manifest.relationships.systems) expect(system.compatibility?.verified, system.id).toBeUndefined();
-    for (const field of ["url", "manifest", "download", "bugs", "changelog", "readme", "license", "authors"]) {
-      expect(manifest[field], field).toBeUndefined();
-    }
+  it("claims verification only where runtime QA was recorded, and uses the owner's chosen URLs", () => {
+    // Verified only for what docs/MANUAL-QA.md records: Foundry 14.371 with pf2e 8.7.2. Never sf2e.
+    expect(manifest.compatibility.verified).toBe("14.371");
+    const verified = Object.fromEntries(manifest.relationships.systems.map((s) => [s.id, s.compatibility?.verified]));
+    expect(verified).toEqual({ pf2e: "8.7.2", sf2e: undefined });
+    // Owner decisions (docs/RELEASE-CHECKLIST.md): GitHub releases on the project repository.
+    const repo = "https://github.com/nscarpinatodev/scorpious187s-pf2e-sf2e-activity-tracker";
+    expect(manifest.url).toBe(repo);
+    expect(manifest.manifest).toBe(`${repo}/releases/latest/download/module.json`);
+    // The download must name this exact version, or Foundry would install a different build.
+    expect(manifest.download).toBe(`${repo}/releases/download/v${manifest.version as string}/module.zip`);
+    expect(manifest.license).toBe("LICENSE");
+    expect(existsSync(join(root, "LICENSE"))).toBe(true);
+    expect(existsSync(join(root, "NOTICES.md"))).toBe(true);
+    expect(manifest.authors).toEqual([{ name: "Scorpious187", discord: "scorpious187" }]);
   });
 
   it("depends on no other module", () => {
