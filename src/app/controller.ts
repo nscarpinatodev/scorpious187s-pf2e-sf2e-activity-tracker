@@ -56,6 +56,8 @@ import { exportTemplates, importTemplates } from "../domain/project-io.ts";
 import { exampleTemplatesFor } from "../rules/project-templates.ts";
 import { chargeDays, livingCost, SUBSIST_ACTIVITIES } from "../rules/cost-of-living.ts";
 import { recordDaysLived, setStandard, type DaysLived, type Standard } from "../domain/living.ts";
+import { addCrew, advanceCrews, crewCheck, crewOnPhase, removeCrew, resumeCrew, haltText, type CrewChange, type HaltReason } from "../domain/crews.ts";
+import { phaseDc } from "../rules/project-planner.ts";
 import { formatMoney, smallestUnit } from "../domain/money.ts";
 import { CUSTOM_PROJECT_ID } from "../rules/project-planner.ts";
 import { DEGREE_LABELS, NO_COMPANIONS, type Companions } from "../rules/planners.ts";
@@ -510,7 +512,7 @@ export class ActivityController {
     if (phase?.maxWorkers !== undefined) {
       const working = Object.values(state.rosterStates[rosterKey]?.assignments ?? {}).filter(
         (a) => a.activityId === CUSTOM_PROJECT_ID && isOccupying(a.status) && a.inputs.projectId === work.projectId && a.inputs.phaseId === work.phaseId && a.actorUuid !== actorUuid,
-      ).length;
+      ).length + crewOnPhase(state, work.projectId, work.phaseId);
       if (working >= phase.maxWorkers && !options.overrideReason) throw new DomainError("not-eligible", `At most ${phase.maxWorkers} characters can work on ${phase.name} at once.`);
     }
     return this.assign(rosterKey, actorUuid, CUSTOM_PROJECT_ID, base, { ...options, inputs: { ...work } });
@@ -621,8 +623,145 @@ export class ActivityController {
       rewoundBy = result.rewoundBy;
       return result;
     });
+    await this.#advanceCrews();
     return { rewoundBy };
   }
+
+  /* ---------------------------------------- GM: project crews ---------------------------------------- */
+
+  /** Party characters on a phase now (custom-project assignments that occupy their lane). */
+  #partyOnPhase(state: WorldState): (projectId: string, phaseId: string) => number {
+    return (projectId, phaseId) => {
+      const rosterKey = state.projects[projectId]?.project.rosterKey;
+      if (!rosterKey) return 0;
+      return Object.values(state.rosterStates[rosterKey]?.assignments ?? {}).filter(
+        (a) => a.activityId === CUSTOM_PROJECT_ID && isOccupying(a.status) && a.inputs.projectId === projectId && a.inputs.phaseId === phaseId,
+      ).length;
+    };
+  }
+
+  /** Banks the world days that passed for every project crew; tells the GM what needs them. Active GM only. */
+  async #advanceCrews(): Promise<void> {
+    if (Object.keys(this.#ports.store.load().state.crews).length === 0) return;
+    const readings = this.#ports.readings;
+    const ctx = this.#context();
+    let changes: CrewChange[] = [];
+    await this.#ports.store.apply((state) => {
+      const result = advanceCrews(state, { exists: (uuid) => (readings ? readings.actor(uuid) !== null : true), party: this.#partyOnPhase(state), money: formatMoney }, ctx);
+      changes = result.changes;
+      return result;
+    });
+    for (const change of changes) await this.#postCrewCard(change.crewId, change.kind === "check-due" ? this.#crewDueLine(change.crewId, change.checks) : this.#crewStatusLine(change.crewId));
+  }
+
+  #crewDueLine(crewId: string, checks: number): string {
+    const state = this.#ports.store.load().state;
+    const worker = state.crews[crewId];
+    const rec = worker ? state.projects[worker.projectId] : undefined;
+    const phase = rec?.template.phases.find((p) => p.id === worker?.phaseId);
+    if (!worker || !rec || !phase) return "A check is due.";
+    const dc = phaseDc(phase);
+    const count = checks > 1 ? `${checks} checks are` : "A check is";
+    return `${count} due on ${phase.name}: ${worker.statistic}${dc !== null ? `, DC ${dc}` : ""}. Roll it from the project on the Downtime tab.`;
+  }
+
+  #crewStatusLine(crewId: string): string {
+    const worker = this.#ports.store.load().state.crews[crewId];
+    if (!worker) return "";
+    if (worker.status === "done") return "Finished: nothing more to do on this project.";
+    if (worker.status !== "halted") return "Back at work.";
+    return `Halted: ${haltText(worker.haltReason, worker.haltNote)}`;
+  }
+
+  async #postCrewCard(crewId: string, line: string): Promise<void> {
+    const state = this.#ports.store.load().state;
+    const worker = state.crews[crewId];
+    const rec = worker ? state.projects[worker.projectId] : undefined;
+    if (!worker || !rec) return;
+    await this.#postCard(worker.actorUuid, null, `${rec.project.name}: ${worker.name}`, [line]);
+  }
+
+  /** Puts an NPC to work on a phase of a project, in the background as world days pass. */
+  async addCrew(input: { projectId: string; actorUuid: string; phaseId: string; statistic: string; carryOn: boolean; rewardsTo: string }): Promise<string | null> {
+    this.#requireGM();
+    const state = this.#ports.store.load().state;
+    const rec = state.projects[input.projectId];
+    if (!rec) throw new DomainError("unknown-project", "That project no longer exists.");
+    if (!this.#members(rec.project.rosterKey).includes(input.rewardsTo)) throw new DomainError("not-a-member", "Rewards go to a member of the project's party.");
+    const name = this.#ports.readings?.actor(input.actorUuid)?.name;
+    if (!name) throw new DomainError("missing-actor", "That NPC could not be found.");
+    const ctx = this.#context();
+    let crewId: string | null = null;
+    await this.#ports.store.apply((s) => {
+      const result = addCrew(s, { ...input, name, partyOnPhase: this.#partyOnPhase(s)(input.projectId, input.phaseId) }, ctx);
+      crewId = result.crewId;
+      return result;
+    });
+    return crewId;
+  }
+
+  async removeCrew(crewId: string): Promise<void> {
+    this.#requireGM();
+    const ctx = this.#context();
+    await this.#ports.store.apply((state) => removeCrew(state, crewId, ctx));
+  }
+
+  /** Puts a halted worker back to work (starting its next phase if it can). Returns why it is still halted, if it is. */
+  async resumeCrew(crewId: string): Promise<string | null> {
+    this.#requireGM();
+    const ctx = this.#context();
+    let halted: { reason: HaltReason; note: string } | null = null;
+    await this.#ports.store.apply((state) => {
+      const result = resumeCrew(state, { crewId, party: this.#partyOnPhase(state), money: formatMoney }, ctx);
+      halted = result.halted;
+      return result;
+    });
+    const still = halted as { reason: HaltReason; note: string } | null;
+    return still ? haltText(still.reason, still.note) : null;
+  }
+
+  /** The check a worker owes now: statistic and DC (null when the GM sets it). */
+  crewCheckSpec(crewId: string): { actorUuid: string; statistic: string; dc: number | null; label: string; projectRevision: number; skills: string[] } {
+    const state = this.#ports.store.load().state;
+    const worker = state.crews[crewId];
+    const rec = worker ? state.projects[worker.projectId] : undefined;
+    const phase = rec?.template.phases.find((p) => p.id === worker?.phaseId);
+    if (!worker || !rec || !phase) throw new DomainError("unknown-crew", "That worker is no longer on the project.");
+    return { actorUuid: worker.actorUuid, statistic: worker.statistic, dc: phaseDc(phase), label: `${rec.project.name}: ${phase.name}`, projectRevision: rec.project.revision, skills: [...phase.skills] };
+  }
+
+  /** Rolls a worker's check with the system's roller, on this GM's client. Public: project progress is public. */
+  async rollCrewCheck(crewId: string, statistic: string, dc: number | null): Promise<CheckResult> {
+    this.#requireGM();
+    const spec = this.crewCheckSpec(crewId);
+    if (!/^[a-z0-9-]{1,60}$/.test(statistic)) throw new DomainError("invalid-statistic", "Choose a statistic.");
+    return this.#port("checks").roll({ actorUuid: spec.actorUuid, statistic, dc, secret: false, label: spec.label, rollOptions: [] });
+  }
+
+  /** Records a worker's check (rolled or entered) and posts what it did. */
+  async applyCrewCheck(crewId: string, input: { degree: Degree; statistic: string; projectRevision: number; check?: CheckResult | null }): Promise<string> {
+    this.#requireGM();
+    const ctx = this.#context();
+    let summary = "";
+    let operationId: string | null = null;
+    let halted: { reason: HaltReason; note: string } | null = null;
+    await this.#ports.store.apply((state) => {
+      const result = crewCheck(state, { crewId, degree: input.degree, statistic: input.statistic, projectRevision: input.projectRevision, party: this.#partyOnPhase(state), money: formatMoney }, ctx);
+      summary = result.result?.summary ?? "";
+      operationId = result.result?.operationId ?? null;
+      halted = result.result?.halted ?? null;
+      return result;
+    });
+    const opId = operationId as string | null;
+    if (opId) await this.continueOperation(opId);
+    const check = input.check;
+    const still = halted as { reason: HaltReason; note: string } | null;
+    const degree = DEGREE_LABELS[input.degree].toLowerCase();
+    const head = check ? `Check: ${check.total ?? "?"}${check.dc !== null ? ` against DC ${check.dc}` : ""}, ${degree}.` : `Result: ${degree} (entered by the GM).`;
+    await this.#postCrewCard(crewId, [head, summary, ...(still ? [`Halted: ${haltText(still.reason, still.note)}`] : []), ...this.#stepLines(opId ? [opId] : [])].join(" "));
+    return summary;
+  }
+
 
   /* ---------------------------------------- GM: downtime ---------------------------------------- */
 

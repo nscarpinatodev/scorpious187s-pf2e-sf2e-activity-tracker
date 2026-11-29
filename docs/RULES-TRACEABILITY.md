@@ -254,6 +254,23 @@ run needed to reach the target; percentages are each degree's progress relative 
 costs become materials and item costs become notes (they had no slug). Projects' progress is rescaled
 in proportion, and a phase whose costs were paid counts as started (world state schema 3 → 4).
 
+## Project crews (both systems, house rule)
+
+**House rule**, an extension of custom projects. The GM Cores' "Investments" (PF2e GM Core, Running
+Downtime; Starfinder GM Core pg. 49) only say a long project can carry on in the background if a
+trustworthy, competent person runs it; no book gives numbers. The module's reading:
+
+| Rule | Implementation |
+|---|---|
+| Time | One work-day per whole world day (86,400 s) since the NPC started, counted by the active GM whenever the world clock changes. A rewind banks nothing |
+| Checks | The phase's own checks, cadence, DC and degree scaling, exactly as for a character (`contribute`); counted for the NPC as a contributor. Rolled with the system for the NPC actor, or entered by the GM. Days keep banking while a check waits |
+| Rewards | Go to the party member the GM named, through an operation with receipts |
+| Moving on | Optional: to the first open phase in template order (one using the worker's skill first), started from the stockpile |
+| Halting | Not enough materials for the next phase, the next phase full (`maxWorkers`, counting characters and crew), the work done but too few contributors, no open phase, project cancelled, NPC deleted. Days while halted are not worked; the GM resumes |
+
+Code: `src/domain/crews.ts` (world state `crews`, schema 7), `src/app/controller.ts` (clock sync,
+checks), `src/ui/manager/flows.ts` (dialogs).
+
 ## Long downtime: cost of living, events, average progress (both systems)
 
 Each system's own GM Core chapter "Running Downtime", recorded separately. Neither book is used
@@ -269,7 +286,7 @@ for the other system. Sources: PF2e GM Core (Remaster), Running Downtime (pg. 44
 | Cost of living: when | Both books: deduct after income from other downtime activities. The module charges after the days' income is paid (Work days, or a calendar run), for every roster member with a standard set, for every day that passed; days spent on Subsist cost nothing | Month and year rates (slightly cheaper than weeks) are shown, not charged |
 | **Events** | Both books: about one event per character per week or month (or four per year), chosen to suit them. The module draws from a GM roll table (any world RollTable) every 7 or 30 downtime days per character and whispers the result to the GMs | Assisted, both systems. The events themselves are the GM's content; no table from either book is copied |
 | **Average progress** | Both books: for a long stretch, one task level; if the check fails, try again after a week (or a month for downtime of years); a success is not rerolled for a critical success. Earn Income's "Long stretch" option stores the interval on the job and offers **Try the check again** once that many days have been worked since the check, only after a failure. The retry sets the rate from then on; income already earned stays | Assisted, both systems (Earn Income only). The book's example of occasional higher-level tasks is left to the GM (a second Earn Income job) |
-| **Investments** | Both books: investing money does not earn interest; it changes the setting, the time matters more than the money, and a long project can run in the background under a trustworthy NPC | Not a mechanic. SF2e example project templates (Fund an expedition, Endow an institution, Back a business) have note rewards only. A credits return would be a house rule the GM adds. Background work by an NPC: put the NPC in a custom roster with the party (not runtime-tested) |
+| **Investments** | Both books: investing money does not earn interest; it changes the setting, the time matters more than the money, and a long project can run in the background under a trustworthy NPC | Not a mechanic. SF2e example project templates (Fund an expedition, Endow an institution, Back a business) have note rewards only. A credits return would be a house rule the GM adds. Background work by an NPC: project crews (see "Project crews") |
 
 ## Starfinder Second Edition (`sf2e`)
 

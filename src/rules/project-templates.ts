@@ -162,8 +162,7 @@ export const EXAMPLE_PROJECT_TEMPLATES: readonly ProjectTemplate[] = deepFreeze(
  * the background while the party adventures if a trustworthy, competent person runs it. So these
  * templates pay no interest: their rewards are notes for the GM to decide what changed. A GM who
  * wants a return in credits adds a currency reward, as a house rule. A background phase can be
- * worked by an NPC: put the NPC in a custom roster with the party, start the project on that roster
- * and grant the NPC downtime days.
+ * worked by an NPC crew (domain/crews.ts), a work-day per world day while the party is away.
  */
 const SF2E_HOUSE_RULE = "Example house-rule project, not rules as written.";
 const INVESTMENT = `${SF2E_HOUSE_RULE} An investment changes the setting rather than paying interest (Starfinder GM Core pg. 49).`;

@@ -14,6 +14,8 @@ import {
   assignFlow,
   clockFlow,
   depositFlow,
+  addCrewFlow,
+  crewCheckFlow,
   grantFlow,
   handoffFlow,
   projectWorkFlow,
@@ -91,6 +93,10 @@ export class ManagerApp extends HandlebarsApplicationMixin(ApplicationV2) {
       openCalendar: ManagerApp.#onOpenCalendar,
       startPhase: ManagerApp.#onStartPhase,
       depositStockpile: ManagerApp.#onDepositStockpile,
+      addCrew: ManagerApp.#onAddCrew,
+      crewCheck: ManagerApp.#onCrewCheck,
+      crewResume: ManagerApp.#onCrewResume,
+      crewRemove: ManagerApp.#onCrewRemove,
     },
   };
 
@@ -667,6 +673,46 @@ export class ManagerApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const projectId = target.closest<HTMLElement>("[data-project-id]")?.dataset.projectId;
     if (!projectId) return Promise.resolve();
     return this.#run(() => depositFlow(this.#controller, projectId, this.#selectedMembers()));
+  }
+
+  static #onAddCrew(this: ManagerApp, _event: PointerEvent, target: HTMLElement): Promise<void> {
+    const projectId = target.closest<HTMLElement>("[data-project-id]")?.dataset.projectId;
+    if (!projectId) return Promise.resolve();
+    const members = this.#selectedMembers();
+    const inParty = new Set(members.map((m) => m.uuid));
+    // NPCs first, then other characters outside the party.
+    const candidates = listRosterCandidates()
+      .filter((c) => !inParty.has(c.uuid))
+      .sort((a, b) => Number(b.type === "npc") - Number(a.type === "npc") || a.name.localeCompare(b.name));
+    return this.#run(() => addCrewFlow(this.#controller, projectId, candidates, members));
+  }
+
+  static #crewId(target: HTMLElement): string | null {
+    return target.closest<HTMLElement>("[data-crew-id]")?.dataset.crewId ?? null;
+  }
+
+  static #onCrewCheck(this: ManagerApp, _event: PointerEvent, target: HTMLElement): Promise<void> {
+    const crewId = ManagerApp.#crewId(target);
+    if (!crewId) return Promise.resolve();
+    return this.#run(() => crewCheckFlow(this.#controller, crewId));
+  }
+
+  static #onCrewResume(this: ManagerApp, _event: PointerEvent, target: HTMLElement): Promise<void> {
+    const crewId = ManagerApp.#crewId(target);
+    if (!crewId) return Promise.resolve();
+    return this.#run(async () => {
+      const still = await this.#controller.resumeCrew(crewId);
+      if (still) ui.notifications.warn(localize("PF2EAM.Crew.stillHalted", { reason: still }));
+    });
+  }
+
+  static #onCrewRemove(this: ManagerApp, _event: PointerEvent, target: HTMLElement): Promise<void> {
+    const crewId = ManagerApp.#crewId(target);
+    if (!crewId) return Promise.resolve();
+    return this.#run(async () => {
+      const ok = await foundry.applications.api.DialogV2.confirm({ window: { title: localize("PF2EAM.Crew.remove") }, content: `<p>${foundry.utils.escapeHTML(localize("PF2EAM.Crew.removeConfirm"))}</p>` });
+      if (ok) await this.#controller.removeCrew(crewId);
+    });
   }
 
   static #onOpenCalendar(this: ManagerApp): void {

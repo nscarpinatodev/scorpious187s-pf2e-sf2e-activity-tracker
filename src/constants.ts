@@ -23,7 +23,7 @@ export const AUDITED_FOUNDRY_GENERATION = 14;
 export const AUDITED_FOUNDRY_BUILD = 371;
 
 /** Version of the persisted world state schema. Bump together with a migration. */
-export const STATE_SCHEMA_VERSION = 6;
+export const STATE_SCHEMA_VERSION = 7;
 
 /** Version of the proposal payload written to actor flags by players. */
 export const PROPOSAL_SCHEMA_VERSION = 1;

@@ -940,6 +940,32 @@
       "cardTitle": "Downtime event: {name}",
       "rolled": "{table}: rolled {total}",
       "gmOnly": "Only GMs see this. Decide what it means and what to tell the player."
+    },
+    "Crew": {
+      "title": "Crew:",
+      "hint": "NPCs working while the party is away: a work-day for every day that passes.",
+      "add": "Add NPC worker",
+      "addHint": "The NPC works on the phase every day the world clock moves on, without downtime days. You are told when a check is due, and when the work stops.",
+      "npc": "NPC",
+      "phase": "Phase",
+      "rewardsTo": "Rewards go to",
+      "carryOn": "Move on to the next phase when this one is done (starting it from the stockpile)",
+      "check": "Make the check",
+      "resume": "Resume",
+      "remove": "Remove",
+      "removeConfirm": "Take this NPC off the project? Work-days not yet covered by a check are lost.",
+      "stillHalted": "Still halted: {reason}",
+      "detail": "{banked} work-days banked; the next check covers {next} ({skill}). Rewards go to {rewardsTo}.",
+      "doneDetail": "Finished.",
+      "noPhase": "Start a phase first: an NPC works on a started phase.",
+      "noNpcs": "There are no actors outside the party to put to work.",
+      "noDegree": "The roll has no result without a DC. Enter the DC, or enter the result.",
+      "status": {
+        "working": "Working",
+        "check-due": "Check due",
+        "halted": "Halted",
+        "done": "Done"
+      }
     }
   }
 }

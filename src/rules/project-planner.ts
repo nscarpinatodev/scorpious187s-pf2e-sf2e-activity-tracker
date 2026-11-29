@@ -126,6 +126,18 @@ function base(input: PlanInput, summary: string, extra: Partial<PlannedOutcome> 
   };
 }
 
+/** A phase's DC, or null when the GM sets it. */
+export function phaseDc(phase: ProjectPhase): number | null {
+  switch (phase.dc.type) {
+    case "fixed":
+      return phase.dc.value;
+    case "level":
+      return levelBasedDC(phase.dc.level) + DC_ADJUSTMENTS[phase.dc.adjustment];
+    case "gm":
+      return null;
+  }
+}
+
 export const customProject: ActivityPlanner = {
   activityIds: [CUSTOM_PROJECT_ID],
   parseInputs(raw): ParsedInputs {

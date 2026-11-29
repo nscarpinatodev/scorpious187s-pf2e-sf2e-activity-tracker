@@ -858,3 +858,24 @@
 .pf2e-activity-manager .pf2eam-row > button {
   width: auto;
 }
+
+/* Project crews: NPCs working in the background. */
+.pf2e-activity-manager .pf2eam-crew-list {
+  list-style: none;
+  margin: 0 0 0.5rem;
+  padding: 0;
+}
+
+.pf2e-activity-manager .pf2eam-crew-row {
+  border-left: 3px solid var(--color-border-light-tertiary);
+  padding-left: 0.5rem;
+  margin-bottom: 0.25rem;
+}
+
+.pf2e-activity-manager .pf2eam-crew--check-due {
+  border-color: var(--color-level-warning);
+}
+
+.pf2e-activity-manager .pf2eam-crew--halted {
+  border-color: var(--color-level-error);
+}

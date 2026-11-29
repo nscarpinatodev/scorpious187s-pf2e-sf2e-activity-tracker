@@ -220,6 +220,27 @@
                   <p class="pf2eam-detail">{{localize "PF2EAM.Project.workingNow"}} {{#each project.workers}}{{this}}{{#unless @last}}, {{/unless}}{{/each}}</p>
                 {{/if}}
                 <p class="pf2eam-detail"><strong>{{localize "PF2EAM.Project.stockpile"}}</strong> {{project.stockpileLabel}}</p>
+                {{#if project.crew.length}}
+                  <div class="pf2eam-crew">
+                    <p class="pf2eam-detail"><strong>{{localize "PF2EAM.Crew.title"}}</strong> <span class="pf2eam-hint">{{localize "PF2EAM.Crew.hint"}}</span></p>
+                    <ul class="pf2eam-crew-list">
+                      {{#each project.crew as |worker|}}
+                        <li class="pf2eam-crew-row pf2eam-crew--{{worker.status}}" data-crew-id="{{worker.id}}">
+                          <p class="pf2eam-activity">
+                            <strong>{{worker.name}}</strong> · {{worker.phaseName}}
+                            <span class="pf2eam-tag">{{worker.statusLabel}}</span>
+                          </p>
+                          <p class="pf2eam-detail">{{worker.detail}}</p>
+                          <div class="pf2eam-buttons">
+                            {{#if worker.canCheck}}<button type="button" data-action="crewCheck"><i class="fa-solid fa-dice-d20" inert></i> {{localize "PF2EAM.Crew.check"}}</button>{{/if}}
+                            {{#if worker.canResume}}<button type="button" data-action="crewResume"><i class="fa-solid fa-play" inert></i> {{localize "PF2EAM.Crew.resume"}}</button>{{/if}}
+                            {{#if worker.canRemove}}<button type="button" data-action="crewRemove">{{localize "PF2EAM.Crew.remove"}}</button>{{/if}}
+                          </div>
+                        </li>
+                      {{/each}}
+                    </ul>
+                  </div>
+                {{/if}}
                 <ol class="pf2eam-phases">
                   {{#each project.phases as |phase|}}
                     <li class="pf2eam-phase" data-phase-id="{{phase.id}}">
@@ -254,6 +275,7 @@
               {{#if project.canManage}}
                 <div class="pf2eam-member-actions">
                   <button type="button" data-action="depositStockpile"><i class="fa-solid fa-box-open" inert></i> {{localize "PF2EAM.Project.deposit"}}</button>
+                  {{#if project.canAddCrew}}<button type="button" data-action="addCrew"><i class="fa-solid fa-people-carry-box" inert></i> {{localize "PF2EAM.Crew.add"}}</button>{{/if}}
                   <button type="button" data-action="cancelProject">{{localize "PF2EAM.Project.cancel"}}</button>
                 </div>
               {{/if}}

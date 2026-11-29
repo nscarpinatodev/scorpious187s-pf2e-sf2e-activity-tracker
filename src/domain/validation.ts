@@ -2,6 +2,7 @@ import { LIMITS, PROPOSAL_SCHEMA_VERSION } from "../constants.ts";
 import { parseProjectRecords, parseProjectTemplates } from "./project-state.ts";
 import { parsePlans } from "./plans.ts";
 import { isStandard, type LivingRecord } from "./living.ts";
+import { parseCrews } from "./crews.ts";
 import type {
   Assignment,
   AssignmentStatus,
@@ -387,6 +388,7 @@ export function parseWorldState(raw: unknown, expectedSchemaVersion: number): Wo
   const projects = parseProjectRecords(raw.projects ?? {});
   const plans = parsePlans(raw.plans);
   const living = parseLiving(raw.living);
+  const crews = parseCrews(raw.crews);
 
   return {
     schemaVersion: expectedSchemaVersion,
@@ -402,6 +404,7 @@ export function parseWorldState(raw: unknown, expectedSchemaVersion: number): Wo
     projects,
     plans,
     living,
+    crews,
   };
 }
 

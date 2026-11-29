@@ -24,7 +24,12 @@ All notable changes to this module.
 - **Work sounds last as long as the time skip**: the clips loop and fade out when Calendaria's
   cinematic ends (or after one cinematic panel's length when no cinematic plays), instead of
   playing their whole length.
-- World state schema 6 (`living`). Older states are upgraded on the next change.
+- **NPC crews on projects** (house rule): put an NPC to work on a project phase; it banks a
+  work-day for every day the world clock moves on, while the party is away. When a check is due the
+  GM is told and makes it (rolled for the NPC, or entered); days keep banking meanwhile. A crew moves
+  on to the next phase, starting it from the stockpile, and halts with a reason when it cannot (no
+  materials, phase full, too few contributors, nothing open). Resume when fixed.
+- World state schema 7 (`living`, `crews`). Older states are upgraded on the next change.
 
 ## 0.2.0 — 2026-11-29
 

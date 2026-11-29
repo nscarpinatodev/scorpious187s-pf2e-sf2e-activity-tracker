@@ -4,6 +4,7 @@ import {
   formatWorkDays,
   missingMaterials,
   needsStart,
+  nextCheckDays,
   phaseTarget,
   stockpileTotals,
   type ProjectEntry,
@@ -12,6 +13,7 @@ import {
   type ProjectTemplate,
 } from "../../domain/projects.ts";
 import { isOccupying } from "../../domain/transitions.ts";
+import { crewOnPhase, haltText } from "../../domain/crews.ts";
 import type { HistoryKind, WorldState } from "../../domain/types.ts";
 import { CUSTOM_PROJECT_ID, requirementLabel } from "../../rules/project-planner.ts";
 import { DC_ADJUSTMENTS, formatCopper, levelBasedDC } from "../../rules/tables.ts";
@@ -52,6 +54,20 @@ export interface PhaseView {
   skills: string[];
 }
 
+/** An NPC working on a project in the background. */
+export interface CrewView {
+  id: string;
+  name: string;
+  phaseName: string;
+  status: string;
+  statusLabel: string;
+  /** What it is doing: days banked and the next check, or why it halted. */
+  detail: string;
+  canCheck: boolean;
+  canResume: boolean;
+  canRemove: boolean;
+}
+
 export interface ProjectView {
   id: string;
   name: string;
@@ -62,6 +78,10 @@ export interface ProjectView {
   stockpileLabel: string;
   phases: PhaseView[];
   workers: string[];
+  /** NPCs working in the background. */
+  crew: CrewView[];
+  /** The GM can add an NPC worker: the project is active and a phase is started. */
+  canAddCrew: boolean;
 }
 
 export interface TemplateRow {
@@ -185,8 +205,35 @@ export function projectViews(
         isActive: rec.project.status === "active",
         canManage,
         stockpileLabel: `${stock.length ? stock.join("; ") : localize("PF2EAM.Project.stockpileEmpty")}${pending ? ` ${localize("PF2EAM.Project.stockpilePending")}` : ""}`,
-        phases: rec.template.phases.map((phase) => phaseView(rec, phase, perPhase.get(`${rec.project.id}|${phase.id}`) ?? 0, { canManage, localize, itemName })),
+        phases: rec.template.phases.map((phase) =>
+          phaseView(rec, phase, (perPhase.get(`${rec.project.id}|${phase.id}`) ?? 0) + crewOnPhase(state, rec.project.id, phase.id), { canManage, localize, itemName }),
+        ),
         workers: workers.get(rec.project.id) ?? [],
+        crew: Object.values(state.crews)
+          .filter((c) => c.projectId === rec.project.id)
+          .map((c): CrewView => {
+            const phase = rec.template.phases.find((p) => p.id === c.phaseId);
+            const next = phase && rec.project.status === "active" ? nextCheckDays(rec.project, phase) : 0;
+            const detail =
+              c.status === "halted"
+                ? haltText(c.haltReason, c.haltNote)
+                : c.status === "done"
+                  ? localize("PF2EAM.Crew.doneDetail")
+                  : localize("PF2EAM.Crew.detail", { banked: c.banked, next, skill: c.statistic, rewardsTo: names.get(c.rewardsTo) ?? "?" });
+            const gm = options.isGM && options.canWrite;
+            return {
+              id: c.id,
+              name: c.name,
+              phaseName: phase?.name ?? c.phaseId,
+              status: c.status,
+              statusLabel: localize(`PF2EAM.Crew.status.${c.status}`),
+              detail,
+              canCheck: gm && c.status === "check-due",
+              canResume: gm && c.status === "halted" && rec.project.status === "active",
+              canRemove: gm,
+            };
+          }),
+        canAddCrew: canManage && rec.template.phases.some((p) => rec.project.phases[p.id]?.started && !rec.project.phases[p.id]?.completed),
       };
     });
 }

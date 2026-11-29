@@ -61,7 +61,7 @@ and the secret query handlers. Planners and `pf2eam.custom-project` are register
 | `npm install` | Installs dev dependencies. There are no runtime dependencies | OK when last run. Not re-run for this update |
 | `npm run lint` | ESLint over source, tests and tools | Pass, 0 problems (re-run for this update) |
 | `npm run typecheck` | `tsc --noEmit`, strict | Pass, 0 errors (re-run for this update) |
-| `npm run test` | Vitest, unit and integration | **31 files, 927 passed, 3 todo, 0 failed, 0 skipped** (re-run for this update) |
+| `npm run test` | Vitest, unit and integration | **32 files, 937 passed, 3 todo, 0 failed, 0 skipped** (re-run for this update) |
 | `npm run build` | Bundles to `dist/scripts/main.js`, copies manifest, templates, styles, lang | Pass (re-run for this update) |
 | `npm run validate:manifest -- "<Foundry app dir>"` | Validates `module.json` with Foundry's real `BaseModule` schema | Pass against 14.371 when last run. Needs a local Foundry install (`FOUNDRY_APP_DIR` or an argument). Availability: `UNKNOWN` (expected: no `verified` field) |
 | `npm run package` | Builds and zips `dist/` to `package/pf2e-activity-manager.zip` | Pass when last run (18 files including the source map). Not re-run for this update |
@@ -212,7 +212,12 @@ Found in runtime QA Run 2 and fixed (each re-checked in Foundry unless noted):
   Income with SF2e's table and a retry, cost of living, events, an SF2e project's stockpile and phase,
   and the calendar's activity list. Not run in SF2e: secret checks, a second player, other modules
   disabled, UPB payments (unit-tested only), a full calendar run, project checks and rewards, an NPC
-  working a project from a custom roster. SF2e Craft, Learn a Spell and Subsist stay track only.
+  working a project. SF2e Craft, Learn a Spell and Subsist stay track only.
+- **Project crews** (NPC background work): runtime-tested in SF2e (Run 13: banking with the clock,
+  a due card, a real NPC roll, moving on to the next phase, a month away, a materials halt and
+  Resume). Not run in PF2e (unit tests only), nor with a phase that needs more contributors at
+  runtime. Crews advance only on the active GM's client when the clock changes; a clock moved while
+  no GM is connected is counted at the next change a GM sees.
 - **Long downtime in PF2e** (cost of living, events, Earn Income retry): unit-tested only; not yet
   run in the PF2e world.
 - **Cost of living** is charged per day at the weekly rate ÷ 7; month and year rates are shown, not

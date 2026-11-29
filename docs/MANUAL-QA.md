@@ -190,6 +190,23 @@ Run the whole checklist in an SF2e 1.7.2 world and record it separately, plus:
 | 2026-11-29 | Claude (GM + QA Player 2) | 14.371 | PF2e 8.7.2, Calendaria 1.4.11 | working tree after 0.1.0 | Others active | Run 10: calendar dates, checks as the days come, Calendaria dawn skips, work sounds | Pass after fixes |
 | 2026-11-29 | Claude (GM + QA Player) | 14.371 | **SF2e 1.7.2**, Calendaria 1.4.11 | 0.2.0 (working tree) | Others active | Run 11: first SF2e run, track only | Pass after fixes |
 | 2026-11-29 | Claude (GM) | 14.371 | **SF2e 1.7.2**, Calendaria 1.4.11 | working tree after 0.2.0 | Others active | Run 12: SF2e credits, Earn Income, cost of living, events, average progress, projects, sound length | Pass after fixes |
+| 2026-11-29 | Claude (GM) | 14.371 | **SF2e 1.7.2**, Calendaria 1.4.11 | working tree after e7fb3e5 | Others active | Run 13: NPC crews on projects | Pass after a fix |
+
+## Run 13 — 2026-11-29, NPC crews on projects (SF2e)
+
+World "SF2e System Test", GM only. State upgraded from schema 6 to 7 on the first change.
+
+| Check | Result |
+|---|---|
+| Add NPC worker | Pass. The dialog listed NPCs first (outside the party), the project's started phase, its skills, the party for rewards, "move on" ticked. Eclipse Engineer on "Outfit the expedition" (Society), rewards to Navasi; the crew row read "0 work-days banked; the next check covers 1 (society)" |
+| Banking with the clock | Pass. `game.time.advance` by 3 days (outside the module): banked 3, status "Check due", one GM-only card "3 checks are due on Outfit the expedition: society, DC 16" |
+| Rolled check | Pass. "Make the check", rolled with the system for the NPC: 6 against DC 16, critical failure; card "+0 work-days" (a setback cannot go below 0) |
+| Entered checks and moving on | Pass after a fix. Five entered successes finished the phase; the NPC moved on to "The expedition is away" (no materials, already open). The card did not say so; it now names the phase moved to |
+| A month away | Pass. 30 days: 30 work-days banked, one card "4 checks are due on The expedition is away: society" (7-day checks, DC set by the GM) |
+| Materials halt and Resume | Pass. A new "Back a business" project with Akata: three successes finished "Draw up the plan", then "Halted: not enough in the stockpile to start Open for business: 5,000 credits" on the card and the row; Resume warned "Still halted" with the same reason |
+
+Left in the SF2e test world: Eclipse Engineer on "QA Expedition to the Drift" (30 days banked,
+checks due); project "QA Noodle Stand" with Akata halted; the clock moved about 36 more days.
 
 ## Run 12 — 2026-11-29, SF2e credits and long downtime
 

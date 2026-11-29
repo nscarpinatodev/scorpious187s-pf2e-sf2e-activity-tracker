@@ -5,6 +5,7 @@ import type { ProjectRecord } from "./project-state.ts";
 import type { ProjectTemplate } from "./projects.ts";
 import type { DowntimePlan } from "./plans.ts";
 import type { LivingRecord } from "./living.ts";
+import type { CrewWorker } from "./crews.ts";
 
 export const ACTIVITY_MODES = ["exploration", "downtime"] as const;
 export type ActivityMode = (typeof ACTIVITY_MODES)[number];
@@ -394,6 +395,8 @@ export interface WorldState {
   plans: Record<string, DowntimePlan>;
   /** Each character's standard of living and days towards their next downtime event, by actor UUID. Public. */
   living: Record<string, LivingRecord>;
+  /** NPCs working on projects in the background, by worker ID. Public. */
+  crews: Record<string, CrewWorker>;
 }
 
 /** What a player writes onto an actor they own. Untrusted until validated. */

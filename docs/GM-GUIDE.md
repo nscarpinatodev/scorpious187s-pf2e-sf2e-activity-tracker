@@ -398,9 +398,27 @@ Both systems. In SF2e, materials and rewards are in credits and **Add examples**
 examples: **Fund an expedition**, **Endow an institution**, **Back a business** and **Starship
 refit**. The first three are investments. The Starfinder GM Core says an investment should change
 the world rather than earn interest, so their rewards are notes; add a credits reward yourself if
-your table wants a return. For work that goes on while the party adventures (a manager running the
-business), put that NPC in a custom roster with the party, start the project on that roster, and
-grant the NPC downtime days.
+your table wants a return. For work that goes on while the party adventures, use a crew (below).
+
+### NPC crews: work while the party is away
+
+**Add NPC worker** on a project puts an NPC (any actor outside the party) to work on a started
+phase. From then on the NPC banks one work-day for every day the world clock moves on, however it
+moves: Work days, the clock buttons, Calendaria or another module. No downtime days are needed.
+
+- **Checks:** when the NPC has banked enough days for the phase's next check, you get a card
+  (whispered to the GMs) and the crew row shows **Make the check**. Roll it with the system for the
+  NPC, or enter the result. The NPC keeps banking days while it waits, so nothing is lost. After a
+  month away, several checks may be due; make them one after another.
+- **Phases:** the work counts for the NPC as a contributor. If **Move on to the next phase** is
+  ticked, the NPC goes on to the next open phase when one completes, starting it from the
+  stockpile. A phase's rewards go to the party member you named.
+- **Halts:** the crew stops, with a card saying why, when the stockpile cannot cover the next
+  phase's materials, the next phase already has as many workers as it allows, the work is done but
+  the phase needs more different characters, no phase is open, the project was cancelled, or the NPC
+  was deleted. Days while halted are not worked. Fix the cause (fill the stockpile, say) and press
+  **Resume**.
+- **Remove** takes the NPC off the project; banked days not yet covered by a check are lost.
 
 Custom projects are your own rules for long efforts: repairing a fortress, research, building,
 gathering supplies. They are always labelled **House rule**.

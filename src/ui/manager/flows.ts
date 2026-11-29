@@ -910,3 +910,80 @@ export async function depositFlow(controller: ActivityController, projectId: str
   if (copper === 0 && merged.size === 0) return;
   await controller.depositToStockpile(projectId, actorUuid, { copper, items: [...merged.values()] });
 }
+
+/* ---------------------------------------- Project crews ---------------------------------------- */
+
+/**
+ * Puts an NPC to work on a project in the background. `candidates` are world actors outside the
+ * party (NPCs first); `members` are the party, one of whom gets the rewards of phases the NPC
+ * completes.
+ */
+export async function addCrewFlow(
+  controller: ActivityController,
+  projectId: string,
+  candidates: { uuid: string; name: string; type: string }[],
+  members: { uuid: string; name: string }[],
+): Promise<void> {
+  const rec = controller.snapshot().load.state.projects[projectId];
+  if (!rec) throw new DomainError("unknown-project");
+  const phases = rec.template.phases.filter((p) => {
+    const s = rec.project.phases[p.id];
+    return s?.started && !s.completed && p.dependsOn.every((d) => rec.project.phases[d]?.completed);
+  });
+  if (phases.length === 0) throw new DomainError("phase-not-started", localize("PF2EAM.Crew.noPhase"));
+  if (candidates.length === 0) throw new DomainError("no-actors", localize("PF2EAM.Crew.noNpcs"));
+  if (members.length === 0) throw new DomainError("no-actors");
+  const option = (value: string, label: string) => `<option value="${esc(value)}">${esc(label)}</option>`;
+  const skills = [...new Set(phases.flatMap((p) => p.skills))];
+  const content = `<div class="pf2e-activity-manager pf2eam-dialog">
+    <p class="pf2eam-hint">${esc(localize("PF2EAM.Crew.addHint"))}</p>
+    <label><span>${esc(localize("PF2EAM.Crew.npc"))}</span><select name="actorUuid">${candidates.map((c) => option(c.uuid, c.type === "npc" ? c.name : `${c.name} (${c.type})`)).join("")}</select></label>
+    <label><span>${esc(localize("PF2EAM.Crew.phase"))}</span><select name="phaseId">${phases.map((p) => option(p.id, p.name)).join("")}</select></label>
+    <label><span>${esc(localize("PF2EAM.Resolve.statistic"))}</span>${
+      skills.length ? `<select name="statistic">${skills.map((s) => option(s, s)).join("")}</select>` : `<input type="text" name="statistic" maxlength="60" pattern="[a-z0-9]+(-[a-z0-9]+)*">`
+    }</label>
+    <label><span>${esc(localize("PF2EAM.Crew.rewardsTo"))}</span><select name="rewardsTo">${members.map((m) => option(m.uuid, m.name)).join("")}</select></label>
+    <label class="pf2eam-checkbox"><input type="checkbox" name="carryOn" checked> <span>${esc(localize("PF2EAM.Crew.carryOn"))}</span></label>
+  </div>`;
+  const values = await formDialog(localize("PF2EAM.Crew.add"), content, localize("PF2EAM.Crew.add"));
+  if (!values) return;
+  await controller.addCrew({
+    projectId,
+    actorUuid: String(values.actorUuid ?? ""),
+    phaseId: String(values.phaseId ?? ""),
+    statistic: String(values.statistic ?? "").trim(),
+    carryOn: values.carryOn === true,
+    rewardsTo: String(values.rewardsTo ?? ""),
+  });
+}
+
+/** Makes a project worker's due check: rolled with the system for the NPC, or entered by the GM. */
+export async function crewCheckFlow(controller: ActivityController, crewId: string): Promise<void> {
+  const spec = controller.crewCheckSpec(crewId);
+  const skills = [...new Set([spec.statistic, ...spec.skills])];
+  const degrees = ([3, 2, 1, 0] as const).map((d) => `<option value="${d}"${d === 2 ? " selected" : ""}>${esc(DEGREE_LABELS[d])}</option>`).join("");
+  const content = `<div class="pf2e-activity-manager pf2eam-dialog">
+    <p class="pf2eam-hint">${esc(spec.label)}</p>
+    <fieldset><legend>${esc(localize("PF2EAM.Resolve.method"))}</legend>
+      <label class="pf2eam-checkbox"><input type="radio" name="method" value="rolled" checked> <span>${esc(localize("PF2EAM.Resolve.roll"))}</span></label>
+      <label class="pf2eam-checkbox"><input type="radio" name="method" value="manual"> <span>${esc(localize("PF2EAM.Resolve.manual"))}</span></label>
+    </fieldset>
+    <label><span>${esc(localize("PF2EAM.Resolve.statistic"))}</span><select name="statistic">${skills.map((s) => `<option value="${esc(s)}">${esc(s)}</option>`).join("")}</select></label>
+    <label><span>DC</span><input type="number" name="dc" min="0" max="200" step="1" value="${spec.dc ?? ""}" class="pf2eam-dc-input"></label>
+    <label><span>${esc(localize("PF2EAM.Resolve.degree"))}</span><select name="degree">${degrees}</select></label>
+  </div>`;
+  const values = await formDialog(localize("PF2EAM.Crew.check"), content, localize("PF2EAM.Resolve.next"));
+  if (!values) return;
+  const statistic = String(values.statistic ?? spec.statistic);
+  const dcRaw = String(values.dc ?? "").trim();
+  const dc = dcRaw === "" ? null : Number(dcRaw);
+  if (dc !== null && (!Number.isSafeInteger(dc) || dc < 0)) throw new DomainError("invalid-dc");
+  if (values.method === "manual") {
+    const degree = Number(values.degree) as Degree;
+    await controller.applyCrewCheck(crewId, { degree, statistic, projectRevision: spec.projectRevision, check: null });
+    return;
+  }
+  const check = await controller.rollCrewCheck(crewId, statistic, dc);
+  if (check.degree === null) throw new DomainError("invalid-outcome", localize("PF2EAM.Crew.noDegree"));
+  await controller.applyCrewCheck(crewId, { degree: check.degree, statistic, projectRevision: spec.projectRevision, check });
+}
