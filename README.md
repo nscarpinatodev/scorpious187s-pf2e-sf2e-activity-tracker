@@ -55,6 +55,8 @@ build`, then copy `dist/` to `<Foundry user data>/Data/modules/pf2e-activity-man
 
 ## Use
 
+The full walkthrough for GMs is in [`docs/GM-GUIDE.md`](docs/GM-GUIDE.md). In short:
+
 1. Open the manager from the Token controls, the party sheet's "Activities" button, the launch
    macro (Library tab), or `game.modules.get("pf2e-activity-manager").api.open()`.
 2. Pick a roster. Assign activities in the Exploration and Downtime tabs (GM), or propose them for
@@ -94,6 +96,7 @@ or set `FOUNDRY_APP_DIR` to that folder.
 
 | File | Contents |
 |---|---|
+| `docs/GM-GUIDE.md` | How the module works at the table, from the GM's side |
 | `docs/IMPLEMENTATION-STATUS.md` | What exists, test results, gaps, owner decisions |
 | `docs/COMPATIBILITY.md` | Tested versions per system and platform limits, including secret checks |
 | `docs/API-AUDIT.md` | Every Foundry and system API used, where it was verified, and its risk |

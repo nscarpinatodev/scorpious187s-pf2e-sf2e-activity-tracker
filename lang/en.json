@@ -242,7 +242,7 @@
       "createMacro": "Create launch macro",
       "settingsHint": "Review and visibility options are in Configure Settings.",
       "activities": "Activities",
-      "activitiesHint": "Each entry was checked against the system's compendium. All are track only for now.",
+      "activitiesHint": "Each entry was checked against the system's compendium. Assisted activities roll and apply with your approval; track-only ones are recorded only.",
       "houseRule": "House rule",
       "external": "Added by another module",
       "remaster": "Remaster",

@@ -1,0 +1,378 @@
+# GM guide
+
+How Scorpious187's PF2e & SF2e Activity Manager works at the table, from the GM's side.
+
+This guide describes version 0.1.0. Where it says "PF2e only", Starfinder (SF2e) worlds track the
+activity but never roll or change anything; SF2e has not been tested in play yet.
+
+- [The idea in one minute](#the-idea-in-one-minute)
+- [Opening the manager](#opening-the-manager)
+- [The window](#the-window)
+- [Parties and rosters](#parties-and-rosters)
+- [Assigning activities](#assigning-activities)
+- [Lanes: what a character can do at once](#lanes-what-a-character-can-do-at-once)
+- [The world clock](#the-world-clock)
+- [Resolving an activity](#resolving-an-activity)
+- [Changes that need you](#changes-that-need-you)
+- [Secret checks](#secret-checks)
+- [Exploration activities (PF2e)](#exploration-activities-pf2e)
+- [The encounter handoff (PF2e)](#the-encounter-handoff-pf2e)
+- [Downtime](#downtime)
+- [Downtime activities (PF2e)](#downtime-activities-pf2e)
+- [Custom projects (PF2e, house rules)](#custom-projects-pf2e-house-rules)
+- [What players do](#what-players-do)
+- [History](#history)
+- [Library and settings](#library-and-settings)
+- [Working with other modules](#working-with-other-modules)
+- [When something looks wrong](#when-something-looks-wrong)
+- [A sample session](#a-sample-session)
+
+## The idea in one minute
+
+The manager is one window where you see what every character is doing, during exploration and
+downtime. You assign activities (or accept what players propose), move the world clock forward, and
+resolve each activity when it is done.
+
+Activities are one of two kinds, and the window labels each one:
+
+- **Assisted** (PF2e only): the module rolls the check with the system's own roller, works out what
+  the rules say happens, and **shows you every change before it makes it**. Nothing on a character
+  sheet changes until you click **Apply**.
+- **Track only**: the module records who is doing what and for how long. You run the activity at
+  the table as usual and mark it finished.
+
+Three rules hold everywhere:
+
+- The module never rolls or changes anything on its own. Time passing only makes a task **Due**.
+- Every change is applied once. Clicking twice, reloading mid-way, or two GMs at once never heals
+  twice or pays twice.
+- Anything the module does not handle (a feat variant, an unusual ruling) is shown to you as a
+  decision, never silently assumed.
+
+## Opening the manager
+
+Any of these opens it:
+
+- The **Activity Manager** button in the Token controls (left toolbar).
+- The **Activities** button on the party sheet.
+- A macro: **Library** tab → **Create launch macro**, then drag "Open Activity Manager" to your
+  hotbar.
+- From the console or another macro: `game.modules.get("pf2e-activity-manager").api.open()`.
+
+Players can open it the same ways and see a reduced view (see [What players do](#what-players-do)).
+
+## The window
+
+From top to bottom:
+
+- **Roster** picker, **New roster** and the world clock.
+- **Clock controls** (GM): **+10 min**, **+1 hour**, **Custom…** and **To next (…)**, which jumps to
+  the next moment something starts or becomes due.
+- **Changes that need you** (GM, only when something needs a decision).
+- Tabs: **Exploration**, **Downtime**, **History**, **Library** (the Library is GM only).
+
+Each character in the roster gets a row: portrait, name, what they are doing, its status and time
+left, the activity picker and the buttons that apply to it right now.
+
+## Parties and rosters
+
+The module uses the system's **party actor** automatically: its members are the roster. If you need
+another grouping (a split party, NPC allies, a second group in the same world), use **New roster**,
+name it and tick its members. Edit or delete it with the buttons next to the picker. Deleting a
+roster deletes its tracked activities but keeps its history.
+
+If a character is deleted or leaves the roster while still doing something, the activity is shown
+under **Activities without a character** so you can cancel it.
+
+## Assigning activities
+
+1. In the character's row, pick an activity in the drop-down and click **Assign**.
+2. A form asks for what the activity needs. Examples: the patient and difficulty for Treat Wounds,
+   the item for Repair or Craft, the task level for Earn Income. Some activities need nothing.
+3. If the activity's requirements are not met, the module says why: no healer's toolkit held, not
+   trained, the patient is still immune, and so on. You can still assign it by giving a reason;
+   the reason is logged.
+4. If the character is already busy in that lane, you choose: **Start it when the current work
+   ends** (queue it) or **Replace the current work** (needs a logged reason).
+
+The row then shows the activity, its lane, its status (Active, Scheduled, Paused, Due…), and for
+timed tasks the time left on the world clock.
+
+Row buttons, shown only when they apply:
+
+| Button | What it does |
+|---|---|
+| **Resolve** / **Roll check** | Finish the activity (or make its check) through the system. See [Resolving](#resolving-an-activity) |
+| Activity steps (**Pay out**, **Craft check**, **Project check**, …) | One step of ongoing work. See the activity sections below |
+| **Pause** / **Resume** | Stop the clock on a task without losing its progress |
+| **Mark finished** | Track-only activities only: you ran it at the table |
+| **Cancel** | Drop it. Nothing is undone on sheets |
+| Lock icon (private note) | A note only you see, kept in this browser only |
+
+The Exploration tab also tells you whether the module's choice matches the **exploration activities
+on the character sheet** ("Matches the character sheet", "Character sheet differs"). The module
+reads the sheet; it does not change it.
+
+## Lanes: what a character can do at once
+
+Each character has three lanes. One thing runs in each lane at a time; queued work waits its turn.
+
+| Lane | Holds | Example |
+|---|---|---|
+| **Travel** | Continuous exploration activities | Avoid Notice, Scout, Defend, Search |
+| **Task** | Timed exploration activities | Treat Wounds (10 min or 1 hour), Refocus, Repair, Identify Magic, Learn a Spell |
+| **Downtime** | Downtime activities and projects | Earn Income, Craft, Retraining, custom projects |
+
+Starting a task pauses the character's travel activity ("Paused while a task is under way"); when
+the task ends, the travel activity resumes by itself. You cannot resume it by hand while the task
+runs.
+
+## The world clock
+
+The module uses the world clock the system shows (the PF2e world clock in PF2e worlds).
+
+- **Advancing:** the clock buttons first show a preview: the time before and after, and every task
+  that would start or become due. Confirm with **Yes**; the clock moves once for everyone.
+- **Due:** when a timed task's time is up, its status becomes **Due** and a **Resolve** button
+  appears. Nothing is rolled or applied automatically.
+- **Queued work** starts by itself when its turn comes, in order, even several within one jump.
+- **Changes from elsewhere:** if another module, a macro or the system moves the clock, the module
+  catches up the same way (only the active GM's browser does this).
+- **Going backwards:** if the clock moves back, the module notes it in the history and warns you.
+  It never undoes anything; check any task that was already Due.
+- **Finishing early:** you can resolve an Active task before it is due. The form asks for a reason,
+  which is logged.
+
+## Resolving an activity
+
+Clicking **Resolve** (or **Roll check**, or a step that needs a check) opens a short form:
+
+1. **How is it decided?**
+   - **Roll with the system:** the module rolls the check with the PF2e roller on your browser,
+     using the character's real modifiers, and the system's chat card is posted (unless the check
+     is secret).
+   - **Enter the result:** for a physical die or a ruling. You pick the degree of success; it is
+     recorded as decided by the GM.
+   - **No check:** for activities without one.
+2. **Skill** and **DC:** prefilled from the rules (for example Treat Wounds expert = DC 20; level-
+   based DCs for Repair or Earn Income). Change them if your table rules differently.
+3. **Secret check:** see [Secret checks](#secret-checks).
+4. **Reason to finish early:** only for a timed task that is not due yet.
+
+Next comes the **preview**: the result, and the exact list of changes, for example "Restore 13 Hit
+Points", "Remove the wounded condition", "Treat Wounds immunity for 1 hour from the start of
+treatment", "Add 6 cp". It also shows warnings and **Your call** notes for the things the module
+does not decide for you. If requirements stopped being met since you assigned it (the toolkit was
+dropped, the patient is now dying), the preview says so and asks for a reason before applying.
+
+Click **Apply**. The changes are made one at a time, in the order shown. If the world clock moved
+while the preview was open, Apply refuses; open it again.
+
+Some changes are **yours to make** (marked "you do this"), such as applying damage from the
+system's chat card or healing a dying patient with the system's own buttons. The module waits for
+you, and nothing listed after such a step happens until you confirm it.
+
+## Changes that need you
+
+If a change could not be made, or is yours to make, it appears at the top of the window under
+**Changes that need you**, with what went wrong (for example "The character doesn't have enough
+coins"). For each one:
+
+| Button | Use it when |
+|---|---|
+| **It happened** | You checked the sheet and the change really is there (or you made it by hand) |
+| **Skip** | The change should not happen. It will not be applied |
+| **Retry** | You fixed the cause (for example added the coins) and want the module to try again |
+
+Changes run strictly in order, so nothing after a failed step happens until you decide. Retrying
+is safe: the module leaves a receipt on every sheet it changes and never applies the same change
+twice.
+
+## Secret checks
+
+Foundry's and PF2e's own secret, blind and whispered rolls hide the result on screen, but the roll
+(total, DC, result) is still sent to every player's browser. This module does it differently:
+
+- A secret check is rolled on **your** browser and, by default, **no chat card is posted at all**.
+- The total, DC and result are kept in GM-only storage in your browser. Players see only "Resolved
+  by the GM". Other connected GMs receive a copy directly; a GM who logs in later gets the records
+  from GMs who are online.
+- Identify Magic and Create Forgery are always secret. For other activities, tick **Secret check**.
+
+If you prefer the system's blind chat card as well, turn on the setting **Post the system's chat
+card for secret checks**. The card is hidden in chat, but its numbers do reach players' browsers.
+
+Some results cannot be secret because they are visible anyway (an Earn Income job's daily rate, a
+custom project's progress); the module refuses to mark those secret rather than pretend.
+
+## Exploration activities (PF2e)
+
+| Activity | What the module does |
+|---|---|
+| **Treat Wounds** | Choose the patient, the difficulty (trained/expert/master/legendary) and whether to spend a full hour. Checks the healer holds or wears a healer's toolkit, has the Medicine rank for the difficulty (or Nature with Natural Medicine), and that the patient is injured and not immune. On a success it rolls the healing with the system and restores Hit Points (doubled for a full hour) and removes **wounded**. On a critical failure the damage is yours to apply from the chat card. In every case the patient gets the system's **Treat Wounds immunity** for 1 hour, counted from when treatment started. A dying patient is healed with the system's own buttons (its dying rules apply), and wounded is removed after that. Continual Recovery, Ward Medic, Risky Surgery, Assurance and Mortal Healing are shown to you as decisions |
+| **Refocus** | Restores 1 Focus Point, up to the maximum |
+| **Repair** | Choose the damaged item; needs a repair toolkit. Restores 5 + 5 × Crafting rank Hit Points on a success (10 + 10 × rank on a critical success); on a critical failure deals 2d6 minus Hardness, with a warning if that would destroy it |
+| **Identify Magic** | Always secret; needs training in Arcana, Nature, Occultism or Religion. A success marks the chosen item identified. A failure records the 1-day wait before another try. On a critical failure the character believes false information: you tell the player something false, and nothing public shows the attempt failed |
+| **Search, Investigate, Sense Direction, Cover Tracks, Track, Avoid Notice** | Run continuously while travelling. When you call for a check, **Roll check** records it (secret where the rules make it so) and the activity keeps running |
+| Other exploration activities | Track only |
+
+## The encounter handoff (PF2e)
+
+When combat is about to start, click **Encounter handoff** on the Exploration tab. It shows, per
+character, what their travel activity means for the start of the encounter, then applies it:
+
+- **Avoid Notice:** the character's initiative skill is set to **Stealth**.
+- **Scout:** the system's Scouting effect (the Incredible Scout version if anyone in the party has
+  that feat).
+- **Defend:** Raise a Shield, if the character holds a usable shield.
+- **Search:** a note for you about a free secret Seek.
+
+Nothing is rolled and no token is revealed: everyone rolls initiative as usual. The handoff can be
+applied once per party per moment, so a double click does nothing extra. It does not switch
+initiative back to Perception afterwards; do that on the sheet if needed.
+
+## Downtime
+
+Downtime runs on **downtime days**, and every character has their own.
+
+1. **Grant days:** choose how many days and who gets them. Granting 7 days to four characters gives
+   **each** of them 7. The world clock does not move.
+2. **Assign** each character a downtime activity.
+3. **Work days:** each character with a downtime activity spends up to that many of their own days
+   on it. Tick **Also advance the world clock by these days** to move the clock once for the whole
+   party, not once per character.
+
+Each row shows "Downtime days: X left (Y of Z used)". Days worked are added to the activity: an
+Earn Income job earns for them, a Craft project counts setup and extra days, a custom project banks
+them toward its next check.
+
+## Downtime activities (PF2e)
+
+| Activity | How it runs |
+|---|---|
+| **Earn Income** | Assign with the **task level** you choose (not the character's level). **Roll check** makes the job's check with a trained skill; it sets the daily rate (critical success reads the next level's row; a critical failure ends the job). **Work days** add earnings. **Pay out** adds what is owed as coins, once; it is offered only while something is owed. **Resolve** ends the job and pays the rest. The check cannot be secret: the rate shows the result |
+| **Craft** | Assign with the item (its UUID, from the item sheet's Copy UUID button), the quantity, whether the crafter has the formula (1 day of setup instead of 2) and, for uncommon or rarer items, your approval. Then follow the steps: **Start: pay materials** (half the price), work the setup days, **Craft check** (once), then either work extra days (each reduces the remaining cost) or **Pay the rest**, then **Deliver item**. A failure lets the materials be salvaged; a critical failure ruins some. Each charge and the delivery happen once |
+| **Subsist** | One check (Survival or Society; you set the DC for the place). On a failure you decide on fatigue; on a critical failure the system's adverse Subsist effect is applied after you approve it |
+| **Treat Disease** | Choose the patient; needs Medicine and a healer's toolkit, and the disease's DC. The result's modifier to the patient's next save against the disease is applied as an effect after you approve it |
+| **Create Forgery** | Always secret; the result is GM-only |
+| **Learn a Spell** | Choose the spell rank; takes 1 hour per rank (it runs in the task lane). The outcome and the material cost are shown; pay the cost and add the spell on the sheet yourself |
+| **Long-Term Rest** | Works out and restores the Hit Points for the days rested. Other daily preparations stay with the system's own Rest for the Night |
+| **Retraining** | Choose what is retrained (feat, skill increase, initial skill, class feature); shows the time it takes and a checklist. The module never deletes anything from the sheet: you make the change |
+| Other downtime activities | Track only |
+
+## Custom projects (PF2e, house rules)
+
+Custom projects are your own rules for long efforts: repairing a fortress, research, building,
+gathering supplies. They are always labelled **House rule**.
+
+**Templates** (Library tab):
+
+- **Add examples** adds four illustrative templates (fortification repair, construction, research,
+  supply procurement).
+- **New template** and **Edit** open a JSON editor. A template has phases; each phase has
+  prerequisites (other phases), allowed skills, a DC (fixed, by level, or set by you), a cadence (how
+  many days one check covers), the progress per degree of success, a target, costs, rewards and how
+  many different contributors it needs. The editor checks everything when you save and lists any
+  problems; nothing in a template is ever run as code.
+- Editing a template asks you to raise its version. Projects already started keep the version they
+  started with.
+- **Import** and **Export** move templates between worlds. An import is all or nothing and never
+  overwrites a template unless the file's version is higher.
+- Templates are readable by every player's browser: keep spoilers out of them.
+
+**Running a project** (Downtime tab, **Projects** section):
+
+1. **Start project:** pick a template and, optionally, a name.
+2. **Assign work** on a phase: choose the character and skill. This uses their downtime lane.
+3. If the phase has costs, **Pay phase costs** charges the character once.
+4. **Work days** bank days on the assignment. When a full cadence is banked, **Project check**
+   appears: make the check, and the phase gains the template's progress for that degree.
+5. When a phase reaches its target with enough different contributors, it completes; its rewards
+   go to the character whose check completed it, once. Later phases unlock when their prerequisites
+   are complete. The project completes when every phase has.
+
+Players see each project's progress read-only. Project checks are never secret. **Cancel project**
+stops a project; its history stays.
+
+## What players do
+
+Players see the Exploration, Downtime and History tabs (no Library), for the rosters they belong to.
+The setting **What players see** limits this further to characters they can observe.
+
+- To choose an activity for a character they own, a player picks it and clicks **Propose**. The
+  proposal appears in that character's row for you: **Accept** or **Reject**. A player can
+  **Withdraw** it before you decide.
+- With the setting **Accept track-only choices without review** on, proposals for track-only
+  activities are accepted automatically. Assisted activities always wait for you.
+- Players never roll, resolve, advance the clock, grant days or change sheets through the module.
+
+## History
+
+The History tab lists everything that happened, newest first: assignments, checks, changes made,
+clock moves, days granted and worked, projects. Use **Show** to filter by kind and **Export** to save
+the log as JSON. Players see entries for their own rosters, without any secret details. The log
+keeps the most recent 200 entries.
+
+## Library and settings
+
+The **Library** tab (GM only) shows:
+
+- **What this module can do in this world:** the capabilities found, including which parts are left
+  to other modules.
+- **Create launch macro.**
+- **Project templates** (see [Custom projects](#custom-projects-pf2e-house-rules)).
+- **Activities:** every activity in this world with its type, timing, duration, whether it is
+  Assisted or Track only, its checks and its rules source.
+
+Settings (Configure Settings → this module):
+
+| Setting | Default | What it does |
+|---|---|---|
+| Accept track-only choices without review | Off | Player proposals for track-only activities are accepted automatically |
+| What players see | Everyone in their rosters | Or only characters they can observe. This is a display choice, not secrecy: world data reaches every browser |
+| Post the system's chat card for secret checks | Off | Also post the system's blind card for secret checks (its numbers reach players' browsers) |
+
+Only users with the **Modify Configuration Settings** permission (GMs, by default) can change
+activity data. Others can view it.
+
+## Working with other modules
+
+None is required. If these are active, the module leaves part of an activity to them, and the
+Library says so:
+
+| Module | What it handles |
+|---|---|
+| PF2e Automations | The Treat Wounds immunity, when it applies it (outside combat, from the check's chat card). The module targets the patient for the roll and checks the immunity really appeared; otherwise it applies its own. Healing and wounded removal stay with this module |
+| PF2e Avoid Notice (with "Raise PC shields when Defending" on) | Raising shields for Defend at combat start. The handoff still sets Stealth for Avoid Notice; PF2e Avoid Notice compares the results with enemies' Perception |
+| PF2e Toolbelt (with its Identify tool on) | Identifying the item and remembering failed attempts. Identify Magic is still rolled secretly here; record the result in Toolbelt's Identify tool |
+
+## When something looks wrong
+
+| You see | What it means and what to do |
+|---|---|
+| "The world clock changed since you opened that preview" | Open the resolve form again; the plan must match the current time |
+| "Earlier changes for this are still being applied" | Finish the item under **Changes that need you** first |
+| "This character is already busy" | Queue the new activity, or replace the current one with a reason |
+| "The patient is still immune to Treat Wounds" | The immunity is still running. In an encounter, the system ends it at the start of the patient's next turn |
+| "The world clock moved backwards" | Nothing was undone. Check tasks that were already Due |
+| "Saved activity data couldn't be read" | Everything is read-only and untouched. A GM can use **Back up and start fresh**, which saves the unreadable data in the world first. See `MIGRATION-RECOVERY.md` |
+| "Saved activity data comes from a newer version" | Update the module; nothing can be changed until then |
+| A warning that this Foundry or system version wasn't checked | The module still runs; report anything odd |
+
+## A sample session
+
+**Overland travel, then a fight.** At the start of the session you assign the party's travel
+activities: Avoid Notice for the rogue, Scout for the ranger, Defend for the fighter. The cleric
+follows the expert. After an hour the cleric stops to Treat Wounds on the fighter. You assign it
+(patient: fighter, expert DC 20), and the cleric's Follow the Expert pauses for the task. You click **To next (10 min)**: the preview says Treat
+Wounds becomes due, and you confirm. You click **Resolve**, roll Medicine with the system, see
+"Restore 18 Hit Points, remove wounded, immunity for 1 hour" and click **Apply**. Follow the Expert
+resumes on its own. An ambush: you click **Encounter handoff**, which sets the rogue to Stealth for initiative,
+gives the Scouting effect and raises the fighter's shield. Everyone rolls initiative.
+
+**A week of downtime.** Back in town you **Grant days**: 7 to everyone. The wizard Earns Income
+(task level 3), the alchemist Crafts a batch of elixirs, and the fighter and cleric work on the
+"Fortification repair" project. You make the Earn Income check and the Craft materials payment, then
+**Work days** (7, advancing the clock). You make the Craft check and the project checks as they come
+up, **Pay out** the wizard, and **Deliver item** for the alchemist. Every coin and item change was
+shown to you first and happened once.

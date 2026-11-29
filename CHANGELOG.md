@@ -2,6 +2,11 @@
 
 All notable changes to this module.
 
+## Unreleased
+
+- Added `docs/GM-GUIDE.md`, a walkthrough of the module at the table for GMs.
+- The Library's activity list no longer says every activity is track only.
+
 ## 0.1.0 — 2026-11-28
 
 First release. MIT License; Paizo notices in `NOTICES.md`. Verified for Foundry 14.371 with PF2e
