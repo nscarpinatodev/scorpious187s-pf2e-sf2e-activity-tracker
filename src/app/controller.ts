@@ -41,12 +41,23 @@ import type {
   WorldState,
 } from "../domain/types.ts";
 import { DomainError } from "../domain/types.ts";
-import { cancelProjectInState, deleteTemplate, saveTemplates, startProject, type ProjectRecord, type StartProjectCommand } from "../domain/project-state.ts";
+import {
+  cancelProjectInState,
+  deleteTemplate,
+  openDepositInState,
+  saveTemplates,
+  settleDepositsInState,
+  startPhaseInState,
+  startProject,
+  type ProjectRecord,
+  type StartProjectCommand,
+} from "../domain/project-state.ts";
 import { exportTemplates, importTemplates } from "../domain/project-io.ts";
 import { EXAMPLE_PROJECT_TEMPLATES } from "../rules/project-templates.ts";
 import { CUSTOM_PROJECT_ID } from "../rules/project-planner.ts";
 import { NO_COMPANIONS, type Companions } from "../rules/planners.ts";
 import { isDegree } from "../domain/validation.ts";
+import { isOccupying } from "../domain/transitions.ts";
 import { keepRoll, matchCheckResult, matchReroll, REQUEST_OPTION_PREFIX, REROLL_OPTION, requestOption, type CheckMessageReading, type RerollKeep } from "../rules/check-request.ts";
 import {
   addPlanTask,
@@ -466,10 +477,45 @@ export class ActivityController {
     base: AssignmentBase,
     options: Omit<AssignOptions, "inputs"> = {},
   ): Promise<OperationResult> {
-    const rec = Object.hasOwn(this.#ports.store.load().state.projects, work.projectId) ? this.#ports.store.load().state.projects[work.projectId] : undefined;
+    const state = this.#ports.store.load().state;
+    const rec = Object.hasOwn(state.projects, work.projectId) ? state.projects[work.projectId] : undefined;
     if (!rec) throw new DomainError("unknown-project", "That project no longer exists.");
     if (rec.project.rosterKey !== rosterKey) throw new DomainError("not-eligible", "That project belongs to another party.");
+    const phase = rec.template.phases.find((p) => p.id === work.phaseId);
+    if (phase?.maxWorkers !== undefined) {
+      const working = Object.values(state.rosterStates[rosterKey]?.assignments ?? {}).filter(
+        (a) => a.activityId === CUSTOM_PROJECT_ID && isOccupying(a.status) && a.inputs.projectId === work.projectId && a.inputs.phaseId === work.phaseId && a.actorUuid !== actorUuid,
+      ).length;
+      if (working >= phase.maxWorkers && !options.overrideReason) throw new DomainError("not-eligible", `At most ${phase.maxWorkers} characters can work on ${phase.name} at once.`);
+    }
     return this.assign(rosterKey, actorUuid, CUSTOM_PROJECT_ID, base, { ...options, inputs: { ...work } });
+  }
+
+  /** Starts a project phase: its materials are taken from the project's stockpile. */
+  async startProjectPhase(projectId: string, phaseId: string): Promise<void> {
+    this.#requireGM();
+    const ctx = this.#context();
+    await this.#ports.store.apply((state) => startPhaseInState(state, { projectId, phaseId }, ctx));
+  }
+
+  /**
+   * Puts coins and items from a party member into a project's stockpile. They are taken from the
+   * sheet step by step; each counts once its step is done.
+   */
+  async depositToStockpile(projectId: string, actorUuid: string, deposit: { copper: number; items: { slug: string; name: string; quantity: number }[] }): Promise<string | null> {
+    this.#requireGM();
+    const rec = this.#ports.store.load().state.projects[projectId];
+    if (!rec) throw new DomainError("unknown-project", "That project no longer exists.");
+    if (!this.#members(rec.project.rosterKey).includes(actorUuid)) throw new DomainError("not-a-member", "That character is not in this project's party.");
+    const ctx = this.#context();
+    let operationId: string | null = null;
+    await this.#ports.store.apply((state) => {
+      const result = openDepositInState(state, { projectId, deposit: { actorUuid, ...deposit } }, ctx);
+      operationId = result.operationId;
+      return result;
+    });
+    if (operationId) await this.continueOperation(operationId);
+    return operationId;
   }
 
   /* ---------------------------------------- GM: clock ---------------------------------------- */
@@ -785,7 +831,6 @@ export class ActivityController {
           keepOpen: plan.keepOpen,
           earlyReason: options.earlyReason,
           projectWork: plan.projectWork,
-          projectCosts: plan.projectCosts,
           overrideReason: options.overrideReason,
         },
         ctx,
@@ -841,6 +886,11 @@ export class ActivityController {
       if (after && !waiting) {
         const ctx = this.#context();
         await this.#ports.store.apply((s) => completeOperation(s, { operationId }, ctx));
+      }
+      // Stockpile deposits count once their steps are done (or are voided when skipped).
+      if (after?.kind === "project-deposit") {
+        const ctx = this.#context();
+        await this.#ports.store.apply((s) => settleDepositsInState(s, { operationId }, ctx));
       }
     } finally {
       this.#executing.delete(operationId);

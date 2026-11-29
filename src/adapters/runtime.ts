@@ -63,6 +63,7 @@ function readItem(item: ItemLike): ItemReading {
     equipped: item.isWorn === true,
     held: item.isHeld === true,
     identified: item.isIdentified !== false,
+    quantity: Math.max(0, Math.trunc(num(item.system.quantity, 1))),
     ...priceOf(item),
   };
 }

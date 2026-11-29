@@ -254,6 +254,7 @@ export const STEP_KINDS = [
   "add-coins",
   "remove-coins",
   "create-item",
+  "remove-item",
   "apply-effect",
   "set-identified",
   "set-initiative-statistic",

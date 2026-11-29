@@ -23,7 +23,7 @@ export const AUDITED_FOUNDRY_GENERATION = 14;
 export const AUDITED_FOUNDRY_BUILD = 371;
 
 /** Version of the persisted world state schema. Bump together with a migration. */
-export const STATE_SCHEMA_VERSION = 3;
+export const STATE_SCHEMA_VERSION = 4;
 
 /** Version of the proposal payload written to actor flags by players. */
 export const PROPOSAL_SCHEMA_VERSION = 1;
@@ -103,4 +103,5 @@ export const TEMPLATES = {
   daysDialog: `modules/${MODULE_ID}/templates/dialogs/days.hbs`,
   handoffDialog: `modules/${MODULE_ID}/templates/dialogs/handoff.hbs`,
   calendar: `modules/${MODULE_ID}/templates/calendar/calendar.hbs`,
+  templateEditor: `modules/${MODULE_ID}/templates/projects/template-editor.hbs`,
 } as const;

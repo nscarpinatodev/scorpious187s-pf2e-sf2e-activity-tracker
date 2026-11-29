@@ -344,34 +344,62 @@ then **Send to the GM**. You see "Proposed by …" under that character's row wi
 Custom projects are your own rules for long efforts: repairing a fortress, research, building,
 gathering supplies. They are always labelled **House rule**.
 
+**How time works.** Each phase needs a number of **work-days**. Every downtime day a character
+spends on it is one work-day, so three characters working four days each put in twelve. More helpers
+finish a phase sooner, while each of them spends only their own downtime days: the world clock does
+not move faster. Every few work-days (the phase's **check every**), the character makes the phase's
+check, and the result scales the work those days count for. By default a critical success counts
+150%, a success 100%, a failure nothing, and a critical failure takes away half as much. You can set
+these per phase. The last check of a phase covers only what is left.
+
 **Templates** (Library tab):
 
 - **Add examples** adds four illustrative templates (fortification repair, construction, research,
   supply procurement).
-- **New template** and **Edit** open a JSON editor. A template has phases; each phase has
-  prerequisites (other phases), allowed skills, a DC (fixed, by level, or set by you), a cadence (how
-  many days one check covers), the progress per degree of success, a target, costs, rewards and how
-  many different contributors it needs. The editor checks everything when you save and lists any
-  problems; nothing in a template is ever run as code.
-- Editing a template asks you to raise its version. Projects already started keep the version they
-  started with.
+- **New template** and **Edit** open the template editor. Each phase is a card with:
+  - name and description, and **starts after** (other phases that must be finished first);
+  - **time**: work-days needed, a check every so many work-days, how many different characters must
+    take part, and the most who can work on it at once;
+  - **what each check counts as**, in percent per degree;
+  - **skill checks**: the skills allowed (tick them, or type lores) and the **DC**: by level with a
+    difficulty (incredibly easy to incredibly hard), fixed, or set by you at the check;
+  - **materials**: coins, and items dragged in from a sheet, the Items directory or a compendium.
+    Items are matched by type (a torch is a torch, whoever put it in). They come from the project's
+    stockpile when the phase starts;
+  - **requirements** for each character working on it: a skill rank (in a named skill, or "the skill
+    used"), a character level, a feat (drag it in), or an item held or worn (drag a toolkit in);
+  - **rewards** for the character whose check finishes the phase: coins, items (drag them in), notes.
+
+  **Save** checks everything and lists any problem; the version goes up by itself. Nothing in a
+  template is ever run as code.
+- Projects already started keep the version of the template they started with.
 - **Import** and **Export** move templates between worlds. An import is all or nothing and never
-  overwrites a template unless the file's version is higher.
+  overwrites a template unless the file's version is higher. Files from version 0.1.0 still import;
+  they are converted (their old progress target becomes work-days).
 - Templates are readable by every player's browser: keep spoilers out of them.
 
 **Running a project** (Downtime tab, **Projects** section):
 
 1. **Start project:** pick a template and, optionally, a name.
-2. **Assign work** on a phase: choose the character and skill. This uses their downtime lane.
-3. If the phase has costs, **Pay phase costs** charges the character once.
-4. **Work days** bank days on the assignment. When a full cadence is banked, **Project check**
-   appears: make the check, and the phase gains the template's progress for that degree.
-5. When a phase reaches its target with enough different contributors, it completes; its rewards
-   go to the character whose check completed it, once. Later phases unlock when their prerequisites
-   are complete. The project completes when every phase has.
+2. **Add to stockpile:** pick a party member, then the coins and how many of each of their items to
+   put in. They are taken from that character's sheet and the project's **Stockpile** line shows
+   what it holds. Items a phase needs are marked "needed".
+3. **Start phase** appears on a phase once the stockpile holds its materials; starting uses them up.
+   A phase without materials needs no starting.
+4. **Assign work** on a started phase: choose the character and skill. If they do not meet a
+   requirement, the module lists it and asks for a reason to go ahead anyway. This uses their downtime
+   lane, and a phase's limit on characters at once is enforced.
+5. **Work days** bank work-days on each worker's assignment. When a worker has banked enough,
+   **Project check** appears on their row: make the check, and the phase gains their days scaled by
+   the degree. The preview shows it, for example "Critical success: +3 work-days on Foundation (5 of
+   6)".
+6. When a phase's work-days are done and enough different characters have worked on it, it
+   completes; its rewards go to the character whose check finished it, once. Later phases unlock; the
+   project completes when every phase has.
 
-Players see each project's progress read-only. Project checks are never secret. **Cancel project**
-stops a project; its history stays.
+Players see each project's progress, stockpile and requirements read-only. Project checks are never
+secret. **Cancel project** stops a project; its history stays. Projects are not on the downtime
+calendar yet: use Work days and Project check for them.
 
 ## What players do
 

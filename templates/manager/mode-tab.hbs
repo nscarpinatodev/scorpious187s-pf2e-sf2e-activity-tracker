@@ -186,8 +186,9 @@
                   <span class="pf2eam-tag pf2eam-tag--muted">{{project.templateLabel}}</span>
                 </p>
                 {{#if project.workers.length}}
-                  <p class="pf2eam-detail">{{localize "PF2EAM.Project.workers"}} {{#each project.workers}}{{this}}{{#unless @last}}, {{/unless}}{{/each}}</p>
+                  <p class="pf2eam-detail">{{localize "PF2EAM.Project.workingNow"}} {{#each project.workers}}{{this}}{{#unless @last}}, {{/unless}}{{/each}}</p>
                 {{/if}}
+                <p class="pf2eam-detail"><strong>{{localize "PF2EAM.Project.stockpile"}}</strong> {{project.stockpileLabel}}</p>
                 <ol class="pf2eam-phases">
                   {{#each project.phases as |phase|}}
                     <li class="pf2eam-phase" data-phase-id="{{phase.id}}">
@@ -196,24 +197,32 @@
                         {{#if phase.completed}}<span class="pf2eam-tag pf2eam-status--resolved">{{localize "PF2EAM.Project.phaseDone"}}</span>
                         {{else if phase.locked}}<span class="pf2eam-tag pf2eam-tag--muted">{{localize "PF2EAM.Project.phaseLocked"}}</span>{{/if}}
                       </p>
+                      {{#if phase.description}}<p class="pf2eam-detail">{{phase.description}}</p>{{/if}}
                       <label class="pf2eam-progress-label">
-                        <span>{{localize "PF2EAM.Project.progress" progress=phase.progress target=phase.target}}</span>
+                        <span>{{phase.progressLabel}}</span>
                         <progress max="{{phase.target}}" value="{{phase.progress}}">{{phase.percent}}%</progress>
                       </label>
-                      <p class="pf2eam-detail">{{phase.cadenceLabel}} · {{phase.dcLabel}} · {{phase.skillsLabel}} · {{phase.contributorsLabel}}</p>
-                      {{#if phase.costsLabel}}<p class="pf2eam-detail">{{localize "PF2EAM.Project.costs"}} {{phase.costsLabel}}{{#if phase.costsPaid}} ({{localize "PF2EAM.Project.paid"}}){{/if}}</p>{{/if}}
-                      {{#if phase.rewardsLabel}}<p class="pf2eam-detail">{{localize "PF2EAM.Project.rewards"}} {{phase.rewardsLabel}}{{#if phase.rewardsGranted}} ({{localize "PF2EAM.Project.granted"}}){{/if}}</p>{{/if}}
-                      {{#if project.canManage}}{{#if phase.workable}}
+                      <p class="pf2eam-detail">{{phase.checkLabel}} · {{phase.dcLabel}} · {{phase.skillsLabel}} · {{phase.contributorsLabel}} · {{phase.workersLabel}}</p>
+                      {{#if phase.requirementsLabel}}<p class="pf2eam-detail"><strong>{{localize "PF2EAM.Project.requirements"}}</strong> {{phase.requirementsLabel}}</p>{{/if}}
+                      {{#if phase.materialsLabel}}
+                        <p class="pf2eam-detail"><strong>{{localize "PF2EAM.Project.materials"}}</strong> {{phase.materialsLabel}}
+                          {{#if phase.started}}({{localize "PF2EAM.Project.materialsUsed"}}){{else if phase.missingLabel}}<span class="pf2eam-tag pf2eam-tag--muted">{{localize "PF2EAM.Project.missing" items=phase.missingLabel}}</span>{{/if}}
+                        </p>
+                      {{/if}}
+                      {{#if phase.rewardsLabel}}<p class="pf2eam-detail"><strong>{{localize "PF2EAM.Project.rewards"}}</strong> {{phase.rewardsLabel}}{{#if phase.rewardsGranted}} ({{localize "PF2EAM.Project.granted"}}){{/if}}</p>{{/if}}
+                      {{#if project.canManage}}
                         <div class="pf2eam-buttons">
-                          <button type="button" data-action="projectWork">{{localize "PF2EAM.Project.assign"}}</button>
+                          {{#if phase.canStart}}<button type="button" data-action="startPhase"><i class="fa-solid fa-play" inert></i> {{localize "PF2EAM.Project.startPhase"}}</button>{{/if}}
+                          {{#if phase.workable}}<button type="button" data-action="projectWork">{{localize "PF2EAM.Project.assign"}}</button>{{/if}}
                         </div>
-                      {{/if}}{{/if}}
+                      {{/if}}
                     </li>
                   {{/each}}
                 </ol>
               </div>
               {{#if project.canManage}}
                 <div class="pf2eam-member-actions">
+                  <button type="button" data-action="depositStockpile"><i class="fa-solid fa-box-open" inert></i> {{localize "PF2EAM.Project.deposit"}}</button>
                   <button type="button" data-action="cancelProject">{{localize "PF2EAM.Project.cancel"}}</button>
                 </div>
               {{/if}}

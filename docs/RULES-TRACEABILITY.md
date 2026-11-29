@@ -231,13 +231,23 @@ Disease), as those activities do when assigned on their own.
 | Status | Assisted, house rule, always public |
 | Examples | Four example templates in `src/rules/project-templates.ts` (Fortification repair, Construction, Research, Supply procurement), each labelled as a house rule. The Research example borrows only the general shape of a Victory Points-style subsystem; every number is a GM choice |
 
-How it works: a character is assigned to one phase of one project in the downtime lane. Days they
-work are banked on the assignment. Each time a phase's cadence is banked, one check can be made; it
-adds the template's progress for the degree of success. Repeated checks at the same world time are
-allowed, because the bank stops the same days being counted twice. Costs are charged by a separate
-step; the phase is marked as charged when that operation opens, so if the payment fails and the GM
-chooses Skip, the cost is waived. A phase's rewards go once, to the contributor whose check
-completes it. Each project keeps its own copy of the template it started from.
+How it works (template schema 2): a phase needs a number of work-days. A character assigned to it
+banks one work-day per downtime day worked; every `checkEvery` work-days (or what is left) one check
+is made, and the days it covers count at the template's percentage for the degree (default 150 /
+100 / 0 / −50). Several characters on one phase each bank and check their own days, so the work adds
+up while each spends only their own time; the world clock is not involved. Progress is kept in
+hundredths of a work-day. Materials come from a per-project stockpile: party members put in coins and
+items (taken from their sheets by an operation; a deposit counts only once its step is done, and a
+skipped step voids it); starting a phase uses its materials, and a phase with materials cannot be
+worked on before it starts. Items are matched by the system's item slug. Requirements (a skill rank,
+a level, a feat, an item held or worn) are checked for each worker; a character who does not meet
+them needs a logged GM reason. A phase's rewards go once, to the contributor whose check completes
+it. Each project keeps its own copy of the template it started from.
+
+Schema 1 templates (0.1.0) are converted when read: work-days = cadence × the checks a success-only
+run needed to reach the target; percentages are each degree's progress relative to a success; coin
+costs become materials and item costs become notes (they had no slug). Projects' progress is rescaled
+in proportion, and a phase whose costs were paid counts as started (world state schema 3 → 4).
 
 ## Starfinder Second Edition (`sf2e`)
 

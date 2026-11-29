@@ -10,12 +10,12 @@ import { createLaunchMacro } from "../launcher.ts";
 import {
   assignFlow,
   clockFlow,
+  depositFlow,
   grantFlow,
   handoffFlow,
   projectWorkFlow,
   resolveFlow,
   startProjectFlow,
-  templateEditFlow,
   templateImportFlow,
   workFlow,
 } from "./flows.ts";
@@ -25,6 +25,7 @@ import type { PlannerAction } from "../../rules/planners.ts";
 import type { ReconcileAction } from "../../domain/resolution.ts";
 import { isOccupying } from "../../domain/transitions.ts";
 import { CalendarApp } from "../calendar/calendar-app.ts";
+import { TemplateEditorApp } from "../projects/template-editor.ts";
 
 const { ApplicationV2, HandlebarsApplicationMixin, DialogV2 } = foundry.applications.api;
 
@@ -85,6 +86,8 @@ export class ManagerApp extends HandlebarsApplicationMixin(ApplicationV2) {
       exportTemplates: ManagerApp.#onExportTemplates,
       addExampleTemplates: ManagerApp.#onAddExampleTemplates,
       openCalendar: ManagerApp.#onOpenCalendar,
+      startPhase: ManagerApp.#onStartPhase,
+      depositStockpile: ManagerApp.#onDepositStockpile,
     },
   };
 
@@ -194,6 +197,13 @@ export class ManagerApp extends HandlebarsApplicationMixin(ApplicationV2) {
         return Number.isNaN(date.getTime()) ? "" : date.toLocaleString();
       },
       showWorldClock: mayShowClock(),
+      itemName: (uuid) => {
+        try {
+          return (fromUuidSync(uuid, { strict: false }) as { name?: string } | null)?.name ?? "";
+        } catch {
+          return "";
+        }
+      },
       formatWorldClock,
     };
     const view = buildManagerView(input);
@@ -586,7 +596,7 @@ export class ManagerApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static #onEditTemplate(this: ManagerApp, _event: PointerEvent, target: HTMLElement): Promise<void> {
     const templateId = target.closest<HTMLElement>("[data-template-id]")?.dataset.templateId ?? null;
-    return this.#run(() => templateEditFlow(this.#controller, templateId), "PF2EAM.Template.saved");
+    return this.#run(() => TemplateEditorApp.open(this.#controller, templateId));
   }
 
   static async #onDeleteTemplate(this: ManagerApp, _event: PointerEvent, target: HTMLElement): Promise<void> {
@@ -619,6 +629,19 @@ export class ManagerApp extends HandlebarsApplicationMixin(ApplicationV2) {
       const count = await this.#controller.addExampleTemplates();
       ui.notifications.info(localize("PF2EAM.Template.examplesAdded", { count }));
     });
+  }
+
+  static #onStartPhase(this: ManagerApp, _event: PointerEvent, target: HTMLElement): Promise<void> {
+    const projectId = target.closest<HTMLElement>("[data-project-id]")?.dataset.projectId;
+    const phaseId = target.closest<HTMLElement>("[data-phase-id]")?.dataset.phaseId;
+    if (!projectId || !phaseId) return Promise.resolve();
+    return this.#run(() => this.#controller.startProjectPhase(projectId, phaseId));
+  }
+
+  static #onDepositStockpile(this: ManagerApp, _event: PointerEvent, target: HTMLElement): Promise<void> {
+    const projectId = target.closest<HTMLElement>("[data-project-id]")?.dataset.projectId;
+    if (!projectId) return Promise.resolve();
+    return this.#run(() => depositFlow(this.#controller, projectId, this.#selectedMembers()));
   }
 
   static #onOpenCalendar(this: ManagerApp): void {

@@ -2,6 +2,8 @@ import { STATE_SCHEMA_VERSION } from "../constants.ts";
 import type { WorldState } from "./types.ts";
 import { DomainError } from "./types.ts";
 import { isPlainObject, parseWorldState } from "./validation.ts";
+import { validateTemplate } from "./projects.ts";
+import { upgradeProjectRecord } from "./project-state.ts";
 
 export function createEmptyState(): WorldState {
   return {
@@ -101,6 +103,22 @@ function migrate2to3(state: Raw): Raw {
 }
 
 /**
+ * Schema 3 → 4: project templates schema 2 (work-days, materials from a stockpile, requirements).
+ * Templates and the template pinned in each project are converted; projects' progress is rescaled
+ * to work-days. A value this step cannot read is left as it is, so validation reports it.
+ */
+function migrate3to4(state: Raw): Raw {
+  const templates: Raw = {};
+  for (const [id, raw] of Object.entries(isPlainObject(state.projectTemplates) ? state.projectTemplates : {})) {
+    const result = isPlainObject(raw) && raw.schema === 1 ? validateTemplate(raw) : null;
+    templates[id] = result?.ok ? result.template : raw;
+  }
+  const projects: Raw = {};
+  for (const [id, raw] of Object.entries(isPlainObject(state.projects) ? state.projects : {})) projects[id] = upgradeProjectRecord(raw);
+  return { ...state, projectTemplates: templates, projects };
+}
+
+/**
  * One step per schema version: `MIGRATIONS[n]` upgrades a version-n value to version n+1.
  * Steps must be pure, must not throw on already-upgraded fields, and must never drop data they
  * do not understand.
@@ -109,6 +127,7 @@ type MigrationStep = (state: Raw) => Raw;
 const MIGRATIONS: Readonly<Record<number, MigrationStep>> = {
   1: migrate1to2,
   2: migrate2to3,
+  3: migrate3to4,
 };
 
 export type LoadStatus =

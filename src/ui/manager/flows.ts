@@ -8,13 +8,13 @@ import { formatDuration } from "../../domain/format.ts";
 import { laneAssignments, laneOf, type AssignmentBase } from "../../domain/operations.ts";
 import { DomainError, type Degree, type Lane } from "../../domain/types.ts";
 import { DEGREE_LABELS, type FieldSpec } from "../../rules/planners.ts";
-import { validateTemplate } from "../../domain/projects.ts";
 import { MAX_IMPORT_BYTES } from "../../domain/project-io.ts";
 import { targetForRoll } from "../../adapters/companions.ts";
 import { findCheckCard, newCheckMarker, postCheckRequest, rerollCard, rerollChoices, rollersFor, waitForCheck, watchRerolls, type RerollChoice, type RerollWatch } from "../../adapters/check-requests.ts";
 import { requestOption } from "../../rules/check-request.ts";
 import type { CheckResult } from "../../rules/planners.ts";
 import { TREAT_WOUNDS_IMMUNITY } from "../../rules/exploration.ts";
+import { CUSTOM_PROJECT_ID } from "../../rules/project-planner.ts";
 
 /** The system action an activity ID names ("pf2e.treat-wounds" → "treat-wounds"); null for the module's own activities. */
 function systemActionSlug(activityId: string): string | null {
@@ -556,7 +556,7 @@ export async function projectWorkFlow(controller: ActivityController, ctx: Proje
     ? `<select name="statistic">${phase.skills.map((s) => `<option value="${esc(s)}">${esc(s)}</option>`).join("")}</select>`
     : `<input type="text" name="statistic" maxlength="60" pattern="[a-z0-9]+(-[a-z0-9]+)*">`;
   const content = `<div class="pf2e-activity-manager pf2eam-dialog">
-    <p class="pf2eam-hint">${esc(localize("PF2EAM.Project.assignHint", { phase: phase.name, days: phase.cadenceDays }))}</p>
+    <p class="pf2eam-hint">${esc(localize("PF2EAM.Project.assignHint", { phase: phase.name, days: phase.checkEvery, total: phase.workDays }))}</p>
     <label><span>${esc(localize("PF2EAM.Project.who"))}</span><select name="actorUuid" required>${memberOptions}</select></label>
     <label><span>${esc(localize("PF2EAM.Resolve.statistic"))}</span>${skills}</label>
     <label><span>${esc(localize("PF2EAM.Assign.reason"))}</span><input type="text" name="reason" maxlength="280" placeholder="${esc(localize("PF2EAM.Project.reasonHint"))}"></label>
@@ -565,8 +565,15 @@ export async function projectWorkFlow(controller: ActivityController, ctx: Proje
   if (!values) return;
   const member = ctx.members.find((m) => m.uuid === values.actorUuid);
   if (!member) throw new DomainError("no-actors");
-  const reason = String(values.reason ?? "").trim();
+  let reason = String(values.reason ?? "").trim();
   if (member.base && !reason) throw new DomainError("lane-busy");
+  // Requirements the character does not meet are shown, and need a logged reason to go ahead.
+  const eligibility = await controller.eligibility(CUSTOM_PROJECT_ID, member.uuid, [], { projectId: ctx.projectId, phaseId: ctx.phaseId, statistic: String(values.statistic ?? "") });
+  if (eligibility.problems.length > 0) {
+    const override = await askReason(eligibility.problems);
+    if (!override) return;
+    reason = reason ? `${reason} · ${override}` : override;
+  }
   await controller.assignProjectWork(
     ctx.rosterKey,
     member.uuid,
@@ -574,79 +581,6 @@ export async function projectWorkFlow(controller: ActivityController, ctx: Proje
     parseBase(member.base || undefined),
     reason ? { overrideReason: reason, placement: "now" } : { placement: "now" },
   );
-}
-
-/** A minimal valid template to start from. */
-function blankTemplate(): Record<string, unknown> {
-  return {
-    schema: 1,
-    id: foundry.utils.randomID(16),
-    name: localize("PF2EAM.Template.blankName"),
-    description: "",
-    version: 1,
-    houseRule: true,
-    phases: [
-      {
-        id: "work",
-        name: localize("PF2EAM.Template.blankPhase"),
-        dependsOn: [],
-        skills: ["crafting"],
-        dc: { type: "level", level: 1, adjustment: "normal" },
-        cadenceDays: 1,
-        progressByDegree: [-1, 0, 1, 2],
-        target: 10,
-        costs: [],
-        rewards: [],
-        requiredContributors: 1,
-      },
-    ],
-  };
-}
-
-/**
- * Edits a template as JSON. The text is parsed with JSON.parse and validated; nothing in it is
- * ever run. Invalid text reopens the editor with the problems listed and the text kept.
- */
-export async function templateEditFlow(controller: ActivityController, templateId: string | null): Promise<void> {
-  const stored = templateId ? controller.snapshot().load.state.projectTemplates[templateId] : undefined;
-  if (templateId && !stored) throw new DomainError("unknown-template");
-  let text = JSON.stringify(stored ? { ...stored, version: stored.version + 1 } : blankTemplate(), null, 2);
-  let problems: string[] = [];
-  for (;;) {
-    const problemList = problems.length
-      ? `<div class="pf2eam-banner pf2eam-banner--warn" role="alert"><p>${esc(localize("PF2EAM.Template.problems"))}</p><ul>${problems
-          .slice(0, 20)
-          .map((p) => `<li>${esc(p)}</li>`)
-          .join("")}</ul></div>`
-      : "";
-    const content = `<div class="pf2e-activity-manager pf2eam-dialog">
-      <p class="pf2eam-hint">${esc(localize(stored ? "PF2EAM.Template.editHint" : "PF2EAM.Template.newHint"))}</p>
-      ${problemList}
-      <label><span>${esc(localize("PF2EAM.Template.json"))}</span><textarea name="json" rows="18" spellcheck="false" class="pf2eam-code">${esc(text)}</textarea></label>
-    </div>`;
-    const values = await formDialog(localize(stored ? "PF2EAM.Template.edit" : "PF2EAM.Template.new"), content, localize("PF2EAM.Template.save"));
-    if (!values) return;
-    text = String(values.json ?? "");
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(text);
-    } catch (error) {
-      problems = [`${localize("PF2EAM.Template.notJson")} ${error instanceof Error ? error.message : ""}`];
-      continue;
-    }
-    const check = validateTemplate(parsed);
-    if (!check.ok) {
-      problems = check.problems;
-      continue;
-    }
-    try {
-      await controller.saveTemplate(check.template);
-      return;
-    } catch (error) {
-      if (!(error instanceof DomainError)) throw error;
-      problems = [error.message];
-    }
-  }
 }
 
 /** Imports a template file the GM picks or pastes. Read as text; never run. */
@@ -838,4 +772,64 @@ export async function runCalendarFlow(controller: ActivityController, rosterKey:
   const values = await formDialog(localize("PF2EAM.Calendar.runTitle", { days: preview.days }), content, localize("PF2EAM.Calendar.run"));
   if (!values) return;
   await controller.applyPlanRun(preview, { advanceClock: values.advanceClock === true });
+}
+
+/* ---------------------------------------- Project stockpile ---------------------------------------- */
+
+/**
+ * Puts coins and items from a party member into a project's stockpile. First pick the character,
+ * then how many coins and which of their items (by quantity). They are taken from the sheet.
+ */
+export async function depositFlow(controller: ActivityController, projectId: string, members: { uuid: string; name: string }[]): Promise<void> {
+  const rec = controller.snapshot().load.state.projects[projectId];
+  if (!rec) throw new DomainError("unknown-project");
+  if (members.length === 0) throw new DomainError("no-actors");
+  const who = await formDialog(
+    localize("PF2EAM.Project.deposit"),
+    `<div class="pf2e-activity-manager pf2eam-dialog"><p class="pf2eam-hint">${esc(localize("PF2EAM.Project.depositHint", { project: rec.project.name }))}</p><label><span>${esc(
+      localize("PF2EAM.Project.who"),
+    )}</span><select name="actorUuid">${members.map((m) => `<option value="${esc(m.uuid)}">${esc(m.name)}</option>`).join("")}</select></label></div>`,
+    localize("PF2EAM.Resolve.next"),
+  );
+  if (!who) return;
+  const actorUuid = String(who.actorUuid ?? "");
+  const actor = readActor(actorUuid);
+  if (!actor) throw new DomainError("missing-actor");
+  // Items that can go into a stockpile: physical, with a slug and a quantity; coins are entered as an amount.
+  const items = actor.items.filter((item) => item.slug && item.type !== "treasure" && (item.quantity ?? 0) > 0);
+  const neededSlugs = new Set(rec.template.phases.flatMap((p) => p.materials.flatMap((m) => (m.type === "item" ? [m.slug] : []))));
+  items.sort((a, b) => Number(neededSlugs.has(b.slug!)) - Number(neededSlugs.has(a.slug!)) || a.name.localeCompare(b.name));
+  const rows = items
+    .map(
+      (item, i) =>
+        `<tr><td>${esc(item.name)}${neededSlugs.has(item.slug!) ? ` <span class="pf2eam-tag">${esc(localize("PF2EAM.Project.needed"))}</span>` : ""}</td><td>${item.quantity}</td><td><input type="number" name="item-${i}" min="0" max="${item.quantity}" step="1" value="0" class="pf2eam-dc-input"></td></tr>`,
+    )
+    .join("");
+  const content = `<div class="pf2e-activity-manager pf2eam-dialog">
+    <p class="pf2eam-hint">${esc(localize("PF2EAM.Project.depositFrom", { name: actor.name }))}</p>
+    <div class="pf2eam-row"><label class="pf2eam-inline"><span>gp</span><input type="number" name="gp" min="0" step="1" value="0" class="pf2eam-dc-input"></label>
+    <label class="pf2eam-inline"><span>sp</span><input type="number" name="sp" min="0" step="1" value="0" class="pf2eam-dc-input"></label>
+    <label class="pf2eam-inline"><span>cp</span><input type="number" name="cp" min="0" step="1" value="0" class="pf2eam-dc-input"></label></div>
+    ${items.length ? `<table class="pf2eam-check-table"><thead><tr><th>${esc(localize("PF2EAM.Project.item"))}</th><th>${esc(localize("PF2EAM.Project.have"))}</th><th>${esc(localize("PF2EAM.Project.putIn"))}</th></tr></thead><tbody>${rows}</tbody></table>` : `<p class="pf2eam-empty">${esc(localize("PF2EAM.Project.noItems"))}</p>`}
+  </div>`;
+  const values = await formDialog(localize("PF2EAM.Project.deposit"), content, localize("PF2EAM.Project.depositConfirm"));
+  if (!values) return;
+  const count = (v: unknown) => {
+    const n = Number(v ?? 0);
+    if (!Number.isSafeInteger(n) || n < 0) throw new DomainError("invalid-amount");
+    return n;
+  };
+  const copper = count(values.gp) * 100 + count(values.sp) * 10 + count(values.cp);
+  const chosen = items
+    .map((item, i) => ({ slug: item.slug!, name: item.name, quantity: Math.min(count(values[`item-${i}`]), item.quantity ?? 0) }))
+    .filter((i) => i.quantity > 0);
+  // Several stacks of one item are one entry.
+  const merged = new Map<string, { slug: string; name: string; quantity: number }>();
+  for (const item of chosen) {
+    const entry = merged.get(item.slug);
+    if (entry) entry.quantity += item.quantity;
+    else merged.set(item.slug, { ...item });
+  }
+  if (copper === 0 && merged.size === 0) return;
+  await controller.depositToStockpile(projectId, actorUuid, { copper, items: [...merged.values()] });
 }

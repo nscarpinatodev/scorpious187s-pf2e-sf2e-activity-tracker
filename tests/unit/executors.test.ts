@@ -158,6 +158,7 @@ class FakeItem {
   id: string;
   name: string;
   type: string;
+  slug: string | null;
   system: Data;
   flags: Record<string, Data | undefined>;
   parent: FakeActor | null;
@@ -173,6 +174,7 @@ class FakeItem {
     this.uuid = parent ? `${parent.uuid}.Item.${this.id}` : `Item.${this.id}`;
     this.name = String(source.name ?? "Item");
     this.type = String(source.type ?? "equipment");
+    this.slug = typeof source.slug === "string" ? source.slug : null;
     this.system = structuredClone((source.system as Data | undefined) ?? {});
     this.flags = structuredClone((source.flags as Record<string, Data>) ?? {});
     this.parent = parent;
@@ -694,6 +696,58 @@ describe("remove-coins", () => {
 });
 
 /* ---------------------------------------- Items and effects ---------------------------------------- */
+
+describe("remove-item", () => {
+  const lumber = (quantity: number) => ({ name: "Lumber", type: "equipment", slug: "lumber", system: { quantity } });
+
+  it("takes the quantity from stacks with the slug, deletes emptied stacks and leaves the rest", async () => {
+    const actor = new FakeActor("KYRA000000000001");
+    actor.addItem(lumber(2));
+    const big = actor.addItem(lumber(5));
+    actor.addItem({ name: "Rope", type: "equipment", slug: "rope", system: { quantity: 3 } });
+    expect(await executor.execute(operation(), step("remove-item", actor.uuid, { slug: "lumber", quantity: 4 }), worldTime)).toEqual({ status: "done" });
+    expect(actor.items.contents.map((i) => [i.slug, i.system.quantity])).toEqual([
+      ["lumber", 3],
+      ["rope", 3],
+    ]);
+    // All reductions and the receipt went in one batch; the receipt is also on the actor.
+    expect(actor.updateEmbeddedDocuments).toHaveBeenCalledTimes(1);
+    expect(Object.keys(receiptsOn(big))).toEqual(["OPERATION0000001-step-1"]);
+    expect(Object.keys(receiptsOn(actor))).toEqual(["OPERATION0000001-step-1"]);
+  });
+
+  it("is exactly once: a replay changes nothing, also after the stack update but before the actor receipt", async () => {
+    const actor = new FakeActor("KYRA000000000001");
+    actor.addItem(lumber(5));
+    const s1 = step("remove-item", actor.uuid, { slug: "lumber", quantity: 2 });
+    await executor.execute(operation(), s1, worldTime);
+    await executor.execute(operation(), s1, worldTime);
+    expect(actor.items.contents[0]!.system.quantity).toBe(3);
+    // Interrupted after the stacks were reduced: the stack's receipt says it happened.
+    const other = new FakeActor("VALEROS000000001");
+    const stack = other.addItem(lumber(5));
+    stack.system.quantity = 3;
+    stack.flags[MODULE_ID] = { receipts: { "OPERATION0000001-step-1": { at: 1, taken: 2 } } };
+    expect(await executor.execute(operation(), step("remove-item", other.uuid, { slug: "lumber", quantity: 2 }), worldTime)).toEqual({ status: "done" });
+    expect(stack.system.quantity).toBe(3);
+    expect(Object.keys(receiptsOn(other))).toEqual(["OPERATION0000001-step-1"]);
+  });
+
+  it("fails without touching anything when there are not enough, and on a bad slug", async () => {
+    const actor = new FakeActor("KYRA000000000001");
+    actor.addItem(lumber(1));
+    expect(await executor.execute(operation(), step("remove-item", actor.uuid, { slug: "lumber", quantity: 2 }), worldTime)).toEqual({ status: "failed", error: "not-enough-items" });
+    expect(await executor.execute(operation(), step("remove-item", actor.uuid, { slug: "Not A Slug", quantity: 1 }), worldTime)).toEqual({ status: "failed", error: "invalid-item" });
+    expect(actor.items.contents[0]!.system.quantity).toBe(1);
+    expect(actor.updateEmbeddedDocuments).not.toHaveBeenCalled();
+  });
+
+  it("never takes coins", async () => {
+    const actor = new FakeActor("KYRA000000000001");
+    actor.addItem({ ...coinSource("gp", 5), slug: "gold-pieces" });
+    expect(await executor.execute(operation(), step("remove-item", actor.uuid, { slug: "gold-pieces", quantity: 1 }), worldTime)).toEqual({ status: "failed", error: "not-enough-items" });
+  });
+});
 
 describe("create-item", () => {
   const POTION = "Compendium.pf2e.equipment-srd.Item.HEALINGPOTION001";

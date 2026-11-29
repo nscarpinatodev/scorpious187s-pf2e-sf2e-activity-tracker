@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   availablePhases,
+  nextCheckDays,
+  openPhases,
   cancelProject,
   contribute,
-  costSteps,
   createProject,
   parseProject,
   rewardSteps,
@@ -37,11 +38,13 @@ function phase(id: string, extra: Partial<ProjectPhase> = {}): ProjectPhase {
     name: `Phase ${id}`,
     dependsOn: [],
     skills: ["arcana"],
+    description: "",
     dc: { type: "gm" },
-    cadenceDays: 1,
-    progressByDegree: [-1, 0, 1, 2],
-    target: 5,
-    costs: [],
+    workDays: 5,
+    checkEvery: 1,
+    workByDegree: [-100, 0, 100, 200],
+    materials: [],
+    requirements: [],
     rewards: [],
     requiredContributors: 1,
     ...extra,
@@ -49,7 +52,7 @@ function phase(id: string, extra: Partial<ProjectPhase> = {}): ProjectPhase {
 }
 
 function template(phases: ProjectPhase[], extra: Partial<ProjectTemplate> = {}): ProjectTemplate {
-  return { schema: 1, id: "TEMPLATE00000001", name: "Test project", description: "", version: 1, houseRule: true, phases, ...extra };
+  return { schema: 2, id: "TEMPLATE00000001", name: "Test project", description: "", version: 1, houseRule: true, phases, ...extra };
 }
 
 let idCounter = 0;
@@ -77,7 +80,7 @@ describe("createProject", () => {
     const project = start(t);
     expect(project.houseRule).toBe(true);
     expect(project.status).toBe("active");
-    expect(project.phases).toEqual({ a: { progress: 0, completed: false, completedAt: null }, b: { progress: 0, completed: false, completedAt: null } });
+    expect(project.phases).toEqual({ a: { progress: 0, completed: false, completedAt: null, started: true }, b: { progress: 0, completed: false, completedAt: null, started: true } });
     expect(project.name).toBe("Test project");
   });
 
@@ -91,15 +94,15 @@ describe("createProject", () => {
 });
 
 describe("contribute", () => {
-  const t = template([phase("a", { target: 10, progressByDegree: [-1, 0, 2, 3] })]);
+  const t = template([phase("a", { workDays: 10, workByDegree: [-100, 0, 200, 300] })]);
 
-  it("counts two contributors at the same world time with per-degree increments", () => {
+  it("adds two workers' days at the same world time, each scaled by its degree", () => {
     const project = start(t);
     const first = contribute(project, t, input({ actorUuid: VALEROS, degree: 2 }));
     const second = contribute(first.project, t, input({ actorUuid: KYRA, degree: 3 }));
-    expect(first.progressAdded).toBe(2);
-    expect(second.progressAdded).toBe(3);
-    expect(second.project.phases.a!.progress).toBe(5);
+    expect(first.progressAdded).toBe(200);
+    expect(second.progressAdded).toBe(300);
+    expect(second.project.phases.a!.progress).toBe(500);
     expect(Object.keys(second.project.contributions)).toHaveLength(2);
     expect(second.project.revision).toBe(2);
     // The input is never mutated.
@@ -109,9 +112,9 @@ describe("contribute", () => {
 
   it("applies every degree's increment", () => {
     const base = contribute(start(t), t, input({ degree: 3 })).project;
-    expect(contribute(base, t, input({ degree: 0, worldTime: 2 })).progressAdded).toBe(-1);
+    expect(contribute(base, t, input({ degree: 0, worldTime: 2 })).progressAdded).toBe(-100);
     expect(contribute(base, t, input({ degree: 1, worldTime: 2 })).progressAdded).toBe(0);
-    expect(contribute(base, t, input({ degree: 2, worldTime: 2 })).progressAdded).toBe(2);
+    expect(contribute(base, t, input({ degree: 2, worldTime: 2 })).progressAdded).toBe(200);
   });
 
   it("does not duplicate progress when the same contribution is replayed", () => {
@@ -120,7 +123,7 @@ describe("contribute", () => {
     const replay = contribute(first.project, t, once);
     expect(replay.project).toBe(first.project);
     expect(replay.progressAdded).toBe(0);
-    expect(replay.project.phases.a!.progress).toBe(2);
+    expect(replay.project.phases.a!.progress).toBe(200);
   });
 
   it("refuses a contribution ID reused for different work", () => {
@@ -129,19 +132,19 @@ describe("contribute", () => {
     expect(code(() => contribute(first.project, t, { ...once, degree: 3 }))).toBe("contribution-id-reused");
   });
 
-  it("caps progress at the target and floors it at zero", () => {
-    const capped = template([phase("a", { target: 3, progressByDegree: [-5, 0, 2, 10] })]);
+  it("caps progress at the work-days and floors it at zero", () => {
+    const capped = template([phase("a", { workDays: 3, workByDegree: [-500, 0, 200, 500] })]);
     const setback = contribute(start(capped), capped, input({ degree: 0 }));
     expect(setback.project.phases.a!.progress).toBe(0);
     expect(setback.progressAdded).toBe(0);
     const big = contribute(setback.project, capped, input({ degree: 3, worldTime: 2 }));
-    expect(big.project.phases.a!.progress).toBe(3);
-    expect(big.progressAdded).toBe(3);
-    expect(big.project.contributions[Object.keys(big.project.contributions)[1]!]!.progress).toBe(3);
+    expect(big.project.phases.a!.progress).toBe(300);
+    expect(big.progressAdded).toBe(300);
+    expect(big.project.contributions[Object.keys(big.project.contributions)[1]!]!.progress).toBe(300);
   });
 
   it("locks a dependent phase until its dependency completes", () => {
-    const chained = template([phase("a", { target: 2 }), phase("b", { dependsOn: ["a"] })]);
+    const chained = template([phase("a", { workDays: 2 }), phase("b", { dependsOn: ["a"] })]);
     let project = start(chained);
     expect(availablePhases(project, chained).map((p) => p.id)).toEqual(["a"]);
     expect(code(() => contribute(project, chained, input({ phaseId: "b" })))).toBe("phase-locked");
@@ -150,11 +153,11 @@ describe("contribute", () => {
     project = done.project;
     expect(availablePhases(project, chained).map((p) => p.id)).toEqual(["b"]);
     expect(code(() => contribute(project, chained, input({ phaseId: "a", worldTime: 9 })))).toBe("phase-completed");
-    expect(contribute(project, chained, input({ phaseId: "b" })).progressAdded).toBe(1);
+    expect(contribute(project, chained, input({ phaseId: "b" })).progressAdded).toBe(100);
   });
 
   it("completes deterministically: the phase when the target is reached, the project when all phases are", () => {
-    const two = template([phase("a", { target: 2 }), phase("b", { target: 2 })]);
+    const two = template([phase("a", { workDays: 2 }), phase("b", { workDays: 2 })]);
     const run = () => {
       let project = start(two);
       const steps = [
@@ -179,31 +182,41 @@ describe("contribute", () => {
     ]);
     expect(a.project).toEqual(b.project);
     expect(a.project.status).toBe("completed");
-    expect(a.project.phases.a).toEqual({ progress: 2, completed: true, completedAt: 172800 });
+    expect(a.project.phases.a).toEqual({ progress: 200, completed: true, completedAt: 172800, started: true });
     expect(availablePhases(a.project, two)).toEqual([]);
     expect(code(() => contribute(a.project, two, input({ phaseId: "a", worldTime: 999 })))).toBe("project-not-active");
   });
 
   it("waits for the required number of distinct contributors", () => {
-    const group = template([phase("a", { target: 2, requiredContributors: 2 })]);
+    const group = template([phase("a", { workDays: 2, requiredContributors: 2 })]);
     const first = contribute(start(group), group, input({ actorUuid: VALEROS, degree: 3 }));
-    expect(first.project.phases.a!.progress).toBe(2);
+    expect(first.project.phases.a!.progress).toBe(200);
     expect(first.phaseCompleted).toBe(false);
     const second = contribute(first.project, group, input({ actorUuid: KYRA, degree: 1 }));
     expect(second.phaseCompleted).toBe(true);
   });
 
-  it("enforces one check per cadence period and per-check limits", () => {
-    const weekly = template([phase("a", { cadenceDays: 7, maxContributorsPerCheck: 1 })]);
+  it("covers checkEvery work-days per check, or what is left", () => {
+    const weekly = template([phase("a", { checkEvery: 7, workDays: 8 })]);
     const project = start(weekly);
     expect(code(() => contribute(project, weekly, input({ days: 1 })))).toBe("invalid-days");
     expect(code(() => contribute(project, weekly, input({ days: 7.5 })))).toBe("invalid-days");
+    expect(code(() => contribute(project, weekly, input({ days: 8 })))).toBe("invalid-days");
     expect(code(() => contribute(project, weekly, input({ days: 7, degree: 4 as 3 })))).toBe("invalid-degree");
     const first = contribute(project, weekly, input({ days: 7 })).project;
-    expect(code(() => contribute(first, weekly, input({ days: 7 })))).toBe("duplicate-contributor");
-    expect(code(() => contribute(first, weekly, input({ days: 7, actorUuid: KYRA })))).toBe("too-many-contributors");
+    expect(first.phases.a!.progress).toBe(700);
+    // One work-day left: a one-day check finishes it. The same character may check again.
+    const last = contribute(first, weekly, input({ days: 1 }));
+    expect(last).toMatchObject({ progressAdded: 100, phaseCompleted: true });
     expect(code(() => contribute(first, weekly, input({ days: 7, phaseId: "zzz" })))).toBe("unknown-phase");
     expect(code(() => contribute(first, weekly, input({ days: 7, phaseId: "constructor" })))).toBe("unknown-phase");
+  });
+
+  it("refuses work on a phase with materials until it is started", () => {
+    const stocked = template([phase("a", { materials: [{ type: "currency", copper: 100 }] })]);
+    const project = start(stocked);
+    expect(project.phases.a!.started).toBe(false);
+    expect(code(() => contribute(project, stocked, input()))).toBe("phase-not-started");
   });
 
   it("refuses a project from another template version", () => {
@@ -212,18 +225,14 @@ describe("contribute", () => {
   });
 });
 
-describe("rewards and costs", () => {
+describe("rewards", () => {
   const t = template([
     phase("a", {
-      target: 1,
+      workDays: 1,
       rewards: [
         { type: "currency", copper: 250 },
         { type: "item", itemUuid: "Compendium.pf2e.equipment-srd.Item.abcdefghijklmnop", quantity: 2 },
         { type: "note", text: "A favour from the guild." },
-      ],
-      costs: [
-        { type: "currency", copper: 1000 },
-        { type: "item", itemUuid: "Actor.VALEROS000000001.Item.abcdefghijklmnop", quantity: 3 },
       ],
     }),
   ]);
@@ -247,17 +256,9 @@ describe("rewards and costs", () => {
     expect(second.project).toBe(first.project);
   });
 
-  it("plans currency costs as coin removal and item costs as manual steps", () => {
-    const steps = costSteps(t, "a", VALEROS);
-    expect(steps.map((s) => s.kind)).toEqual(["remove-coins", "manual"]);
-    expect(steps[0]!.params).toEqual({ copper: 1000, reason: "project-cost" });
-    expect(steps[1]!.label).toContain("Remove 3 ×");
-    expect(code(() => costSteps(t, "a", "not a uuid"))).toBe("invalid-target");
-  });
-
   it("keeps step IDs short for long phase IDs", () => {
     const long = "p".repeat(40);
-    const lt = template([phase(long, { target: 1, rewards: [{ type: "note", text: "x" }, { type: "note", text: "y" }] })]);
+    const lt = template([phase(long, { workDays: 1, rewards: [{ type: "note", text: "x" }, { type: "note", text: "y" }] })]);
     const done = contribute(start(lt), lt, input({ phaseId: long })).project;
     const ids = rewardSteps(done, lt, long, VALEROS).steps.map((s) => s.id);
     expect(new Set(ids).size).toBe(2);
@@ -267,7 +268,7 @@ describe("rewards and costs", () => {
 
 describe("cancelProject", () => {
   it("cancels an active project once and refuses a completed one", () => {
-    const t = template([phase("a", { target: 1 })]);
+    const t = template([phase("a", { workDays: 1 })]);
     const project = start(t);
     const cancelled = cancelProject(project, 10);
     expect(cancelled.status).toBe("cancelled");
@@ -281,12 +282,12 @@ describe("cancelProject", () => {
 
 describe("parseProject", () => {
   it("round-trips a stored project and rejects tampering", () => {
-    const t = template([phase("a", { target: 3 })]);
+    const t = template([phase("a", { workDays: 3 })]);
     const project = contribute(start(t), t, input()).project;
     expect(parseProject(JSON.parse(JSON.stringify(project)))).toEqual(project);
     expect(code(() => parseProject({ ...project, extra: 1 }))).toBe("corrupt-state");
     expect(code(() => parseProject({ ...project, houseRule: false }))).toBe("corrupt-state");
-    expect(code(() => parseProject({ ...project, phases: { a: { progress: -1, completed: false, completedAt: null } } }))).toBe("corrupt-state");
+    expect(code(() => parseProject({ ...project, phases: { a: { progress: -1, completed: false, completedAt: null, started: true } } }))).toBe("corrupt-state");
   });
 });
 
@@ -331,21 +332,26 @@ describe("validateTemplate", () => {
   });
 
   it("rejects negative, non-integer and non-finite numbers", () => {
-    expect(problemsOf(template([phase("a", { target: -5 })]))).toEqual(["template.phases[0].target: out-of-range"]);
-    expect(problemsOf(template([phase("a", { target: 2.5 })]))).toEqual(["template.phases[0].target: expected-integer"]);
-    expect(problemsOf(template([phase("a", { cadenceDays: Number.NaN })]))).toEqual(["template.phases[0].cadenceDays: expected-integer"]);
-    expect(problemsOf(template([phase("a", { progressByDegree: [0, 0, Infinity, 1] })]))).toEqual(["template.phases[0].progressByDegree[2]: expected-integer"]);
-    expect(problemsOf(template([phase("a", { costs: [{ type: "currency", copper: -1 }] })]))).toEqual(["template.phases[0].costs[0].copper: out-of-range"]);
-    expect(problemsOf(template([phase("a", { progressByDegree: [0, 1, 2] as unknown as [number, number, number, number] })]))).toEqual([
-      "template.phases[0].progressByDegree: too-few",
+    expect(problemsOf(template([phase("a", { workDays: -5 })]))).toEqual(["template.phases[0].workDays: out-of-range"]);
+    expect(problemsOf(template([phase("a", { workDays: 2.5 })]))).toEqual(["template.phases[0].workDays: expected-integer"]);
+    expect(problemsOf(template([phase("a", { checkEvery: Number.NaN })]))).toEqual(["template.phases[0].checkEvery: expected-integer"]);
+    expect(problemsOf(template([phase("a", { workByDegree: [0, 0, Infinity, 1] })]))).toEqual(["template.phases[0].workByDegree[2]: expected-integer"]);
+    expect(problemsOf(template([phase("a", { workByDegree: [0, 0, 100, 900] })]))).toEqual(["template.phases[0].workByDegree[3]: out-of-range"]);
+    expect(problemsOf(template([phase("a", { materials: [{ type: "currency", copper: -1 }] })]))).toEqual(["template.phases[0].materials[0].copper: out-of-range"]);
+    expect(problemsOf(template([phase("a", { workByDegree: [0, 1, 2] as unknown as [number, number, number, number] })]))).toEqual([
+      "template.phases[0].workByDegree: too-few",
     ]);
+    expect(problemsOf(template([phase("a", { requiredContributors: 3, maxWorkers: 2 })]))).toEqual(["template.phases[0].maxWorkers: below-required-contributors"]);
   });
 
-  it("rejects unknown cost and reward types and malformed item references", () => {
-    const bad = (entry: unknown) => template([phase("a", { costs: [entry as never] })]);
-    expect(problemsOf(bad({ type: "macro", script: "game.actors.forEach(a => a.delete())" }))).toEqual(["template.phases[0].costs[0].type: unknown-type"]);
-    expect(problemsOf(bad({ type: "item", itemUuid: "not a uuid", quantity: 1 }))).toEqual(["template.phases[0].costs[0].itemUuid: invalid-uuid"]);
-    expect(problemsOf(bad({ type: "item", itemUuid: "Item.abcdefghijklmnop", quantity: 0 }))).toEqual(["template.phases[0].costs[0].quantity: out-of-range"]);
+  it("rejects unknown material, requirement and reward types and malformed items", () => {
+    const bad = (entry: unknown) => template([phase("a", { materials: [entry as never] })]);
+    expect(problemsOf(bad({ type: "macro", script: "game.actors.forEach(a => a.delete())" }))).toEqual(["template.phases[0].materials[0].type: unknown-type"]);
+    expect(problemsOf(bad({ type: "item", slug: "Not A Slug", name: "x", quantity: 1 }))).toEqual(["template.phases[0].materials[0].slug: invalid-id"]);
+    expect(problemsOf(bad({ type: "item", slug: "lumber", name: "Lumber", quantity: 0 }))).toEqual(["template.phases[0].materials[0].quantity: out-of-range"]);
+    expect(problemsOf(template([phase("a", { requirements: [{ type: "spell", slug: "x" } as never] })]))).toEqual(["template.phases[0].requirements[0].type: unknown-type"]);
+    expect(problemsOf(template([phase("a", { requirements: [{ type: "level", min: 40 }] })]))).toEqual(["template.phases[0].requirements[0].min: out-of-range"]);
+    expect(problemsOf(template([phase("a", { rewards: [{ type: "item", itemUuid: "not a uuid", quantity: 1 }] })]))).toEqual(["template.phases[0].rewards[0].itemUuid: invalid-uuid"]);
     expect(problemsOf(template([phase("a", { rewards: [{ type: "xp", amount: 10 } as never] })]))).toEqual(["template.phases[0].rewards[0].type: unknown-type"]);
   });
 
@@ -353,7 +359,7 @@ describe("validateTemplate", () => {
     expect(problemsOf({ ...good, onComplete: "x" })).toEqual(["template.onComplete: unknown-key"]);
     expect(problemsOf(template([{ ...phase("a"), script: "x" } as ProjectPhase]))).toEqual(["template.phases[0].script: unknown-key"]);
     expect(problemsOf(template([phase("a", { dc: { type: "fixed", value: 15, formula: "1d20" } as never })]))).toEqual(["template.phases[0].dc.formula: unknown-key"]);
-    expect(problemsOf(template([phase("a", { costs: [{ type: "note", text: "x", html: "<b>" } as never] })]))).toEqual(["template.phases[0].costs[0].html: unknown-key"]);
+    expect(problemsOf(template([phase("a", { materials: [{ type: "note", text: "x", html: "<b>" } as never] })]))).toEqual(["template.phases[0].materials[0].html: unknown-key"]);
   });
 
   it("rejects function values, class instances and accessors without calling them", () => {
@@ -377,7 +383,7 @@ describe("validateTemplate", () => {
   });
 
   it("rejects a __proto__ key", () => {
-    const raw: unknown = JSON.parse(JSON.stringify(good).replace('"schema":1', '"__proto__":{"houseRule":true},"schema":1'));
+    const raw: unknown = JSON.parse(JSON.stringify(good).replace('"schema":2', '"__proto__":{"houseRule":true},"schema":2'));
     expect(problemsOf(raw)).toEqual(["template.__proto__: unknown-key"]);
   });
 
@@ -399,7 +405,7 @@ describe("validateTemplate", () => {
 
   it("requires the house-rule label, the schema and a valid ID", () => {
     expect(problemsOf({ ...good, houseRule: false })).toEqual(["template.houseRule: must-be-house-rule"]);
-    expect(problemsOf({ ...good, schema: 2 })).toEqual(["template.schema: unsupported-schema"]);
+    expect(problemsOf({ ...good, schema: 3 })).toEqual(["template.schema: unsupported-schema"]);
     expect(problemsOf({ ...good, id: "../../etc" })).toEqual(["template.id: invalid-id"]);
     expect(problemsOf({ ...good, version: 0 })).toEqual(["template.version: out-of-range"]);
   });
@@ -429,11 +435,13 @@ describe("example templates", () => {
     let project = start(construction);
     let time = 0;
     while (project.status === "active") {
+      // A phase with materials is started first (as if the stockpile held them).
+      for (const open of openPhases(project, construction)) if (!project.phases[open.id]!.started) project = { ...project, phases: { ...project.phases, [open.id]: { ...project.phases[open.id]!, started: true } } };
       const [next] = availablePhases(project, construction);
       expect(next).toBeDefined();
       for (const actor of [VALEROS, KYRA]) {
         if (project.phases[next!.id]!.completed) break;
-        project = contribute(project, construction, input({ phaseId: next!.id, actorUuid: actor, days: next!.cadenceDays, degree: 3, worldTime: time })).project;
+        project = contribute(project, construction, input({ phaseId: next!.id, actorUuid: actor, days: nextCheckDays(project, next!), degree: 3, worldTime: time })).project;
       }
       time += 86400;
       expect(time).toBeLessThan(86400 * 100);

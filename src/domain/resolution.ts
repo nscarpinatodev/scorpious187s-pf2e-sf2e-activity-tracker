@@ -1,5 +1,5 @@
 import { appendHistory } from "./ledger.ts";
-import { applyProjectChanges, type ProjectCosts, type ProjectWork } from "./project-state.ts";
+import { applyProjectChanges, type ProjectWork } from "./project-state.ts";
 import { begin, finish, resumeTravelIfFree, touch, unchanged, type OperationResult } from "./operations.ts";
 import { canTransition } from "./transitions.ts";
 import type { Assignment, Degree, Operation, OperationContext, OperationStep, ResolutionVariant, StepKind, StepStatus, WorldState } from "./types.ts";
@@ -61,7 +61,6 @@ export interface ResolveCommand {
   /** A check on a custom project phase. Recorded in this same write. Never secret. */
   projectWork?: ProjectWork;
   /** A custom project phase's costs being charged. Recorded in this same write. */
-  projectCosts?: ProjectCosts;
 }
 
 function validateOutcome(outcome: OutcomeInput): OutcomeInput {
@@ -148,10 +147,10 @@ export function resolveAssignment(state: WorldState, command: ResolveCommand, ct
   }
 
   let projectSummary: ReturnType<typeof applyProjectChanges> = null;
-  if (command.projectWork || command.projectCosts) {
+  if (command.projectWork) {
     if (outcome.secret) throw new DomainError("secret-leak", "Project checks are public; they cannot be secret.");
     if (command.projectWork && command.projectWork.degree !== outcome.degree) throw new DomainError("invalid-outcome", "The project check does not match the outcome.");
-    projectSummary = applyProjectChanges(draft, { work: command.projectWork, costs: command.projectCosts }, command.steps, ctx);
+    projectSummary = applyProjectChanges(draft, { work: command.projectWork }, command.steps, ctx);
   }
 
   for (const cooldown of command.cooldowns ?? []) {

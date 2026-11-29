@@ -185,6 +185,26 @@ Run the whole checklist in an SF2e 1.7.2 world and record it separately, plus:
 | 2026-11-28 | Claude (GM and QA Player 2 at once) | 14.371 | PF2e 8.7.2 | working tree after 0.1.0 | Others active | Run 5: rerolls | Pass |
 | 2026-11-28 | Claude (GM) | 14.371 | PF2e 8.7.2 | working tree after 0.1.0 | Others active | Run 6: Earn Income fixes | Pass |
 | 2026-11-28 | Claude (GM and QA Player 2 at once) | 14.371 | PF2e 8.7.2 | working tree after 0.1.0 | Others active | Run 7: downtime calendar, automatic income and delivery, result cards | Pass after fixes |
+| 2026-11-29 | Claude (GM) | 14.371 | PF2e 8.7.2 | working tree after 0.1.0 | Others active | Run 8: projects (work-days, stockpile, requirements, editor) | Pass after a fix |
+
+## Run 8 — 2026-11-29, projects: work-days, stockpile, requirements, template editor
+
+GM client only.
+
+| Check | Result |
+|---|---|
+| Upgrade schema 3 → 4 | Pass. Two schema 1 projects read correctly: "QA North Wall" (2 of 20 progress, costs paid) showed 1 of 10 work-days and started; "Outer Walls" (costs unpaid) showed "5 gp still needed". The first change wrote schema 4 |
+| Template editor | Pass. New template "QA Watchtower": phase 1 Foundation (6 work-days, a check every 2, 2 characters), materials 5 cp and a Torch dragged in from the equipment compendium (quantity set to 2), requirement Trained in the skill used; phase 2 Tower (4 work-days) added, starting after phase 1. Saved as a valid schema 2 template, version 1, the Torch stored by slug "torch" |
+| Stockpile | Pass. Add to stockpile from QA Healer: the item list showed Torch (tagged needed, 10) first; 5 cp and 2 torches were taken from the sheet (109 → 104 cp, 10 → 8 torches) and the stockpile read "5 cp; 2 × Torch". Start phase appeared, and starting it used the materials (stockpile empty) |
+| Requirements | Pass after a fix: assigning yeet and QA C2 (not trained in Crafting) first went through without showing the problem; the Assign work form now lists "Needs Trained in Crafting." and asks for a reason, which is logged |
+| Work-days add up | Pass. Both worked 2 days: yeet Success "+2 work-days (2 of 6)", QA C2 Critical success "+3 work-days (5 of 6)". With 1 work-day left, yeet's next check came after 1 day: "+1 work-days (6 of 6), phase complete", and Tower unlocked (no materials, so straight to Assign work) |
+
+Not run at runtime: a Mythic or Hero Point reroll of a project check, rewards on completion, maximum
+workers refused, a skipped deposit step, import of a 0.1.0 template file (unit-tested).
+
+Left in the test world: project "QA Watchtower" (Foundation done, yeet and QA C2 assigned); yeet's
+and QA C2's earlier downtime work was replaced with logged reasons; QA Healer banked 1 day on
+"Outer Walls", which was not otherwise changed.
 
 ## Run 7 — 2026-11-28, downtime calendar, automatic income and delivery, result cards
 

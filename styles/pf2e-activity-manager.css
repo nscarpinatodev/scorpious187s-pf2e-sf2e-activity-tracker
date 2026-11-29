@@ -604,3 +604,80 @@
   margin: 0;
   padding-left: 1.1rem;
 }
+
+/* ---------------------------------------- Project template editor ---------------------------------------- */
+
+.pf2e-activity-manager.pf2eam-template-editor .pf2eam-editor-root {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.pf2e-activity-manager .pf2eam-editor-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 8px 12px;
+}
+
+.pf2e-activity-manager .pf2eam-editor-footer {
+  flex: none;
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--color-border);
+}
+
+.pf2e-activity-manager .pf2eam-editor-footer button {
+  width: auto;
+}
+
+.pf2e-activity-manager .pf2eam-phase-card {
+  margin: 8px 0 12px;
+  padding: 6px 10px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+}
+
+.pf2e-activity-manager .pf2eam-phase-card h4 {
+  margin: 10px 0 4px;
+}
+
+.pf2e-activity-manager .pf2eam-phase-tools button {
+  width: auto;
+}
+
+.pf2e-activity-manager .pf2eam-num {
+  width: 4.5rem;
+}
+
+.pf2e-activity-manager .pf2eam-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+}
+
+.pf2e-activity-manager .pf2eam-drop {
+  padding: 6px;
+  border: 1px dashed var(--color-border);
+  border-radius: 4px;
+}
+
+.pf2e-activity-manager .pf2eam-entry {
+  margin-bottom: 4px;
+}
+
+.pf2e-activity-manager .pf2eam-entry-name {
+  min-width: 10rem;
+}
+
+.pf2e-activity-manager .pf2eam-grow {
+  flex: 1 1 auto;
+}
+
+.pf2e-activity-manager .pf2eam-drop button,
+.pf2e-activity-manager .pf2eam-row > button {
+  width: auto;
+}

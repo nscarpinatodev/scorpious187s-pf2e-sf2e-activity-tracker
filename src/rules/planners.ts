@@ -1,5 +1,5 @@
 import type { CooldownInput, OutcomeInput, StepPlan } from "../domain/resolution.ts";
-import type { ProjectCosts, ProjectRecord, ProjectWork } from "../domain/project-state.ts";
+import type { ProjectRecord, ProjectWork } from "../domain/project-state.ts";
 import type { ActivityDefinition, Assignment, Degree } from "../domain/types.ts";
 
 /**
@@ -11,6 +11,8 @@ import type { ActivityDefinition, Assignment, Degree } from "../domain/types.ts"
  */
 
 export interface ItemReading {
+  /** Stack size, for physical items. */
+  quantity?: number;
   uuid: string;
   name: string;
   slug: string | null;
@@ -126,8 +128,6 @@ export interface PlannedOutcome {
   secretNote?: string;
   /** A custom project check, recorded in the same write as the outcome. */
   projectWork?: ProjectWork;
-  /** A custom project phase's costs being charged, recorded in the same write. */
-  projectCosts?: ProjectCosts;
 }
 
 export interface DiceRequest {

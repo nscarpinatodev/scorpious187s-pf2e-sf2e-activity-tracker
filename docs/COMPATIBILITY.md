@@ -72,6 +72,15 @@ state as newer and leaves it read-only rather than drop the calendars.
 Result cards are core chat messages whispered to the GMs and the character's owners, with escaped
 text only.
 
+## Project materials
+
+Putting items into a project's stockpile uses a `remove-item` step: it takes the quantity from the
+character's stacks with the item's slug (`ItemPF2e#slug`), never coins. Exactly once: all stack
+reductions and the receipt go in one `updateEmbeddedDocuments` call (stacks taken in full are set to
+quantity 0 so they still carry the receipt), the receipt is then copied onto the actor, and only then
+are the emptied stacks deleted. A replay finds a receipt and only finishes the clean-up. World state
+schema 4 (project template schema 2); older versions see it as newer and leave it read-only.
+
 ## Working with other modules
 
 Where a maintained module already does part of an activity better, this module leaves that part to

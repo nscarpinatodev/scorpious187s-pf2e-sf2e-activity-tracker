@@ -53,15 +53,15 @@ describe("project template import and export", () => {
     expect("templates" in result).toBe(false);
   });
 
-  it("rejects executable-looking and unknown cost types", () => {
+  it("rejects executable-looking and unknown material types", () => {
     const base = EXAMPLE_PROJECT_TEMPLATES[3]!;
-    const evil = { ...base, phases: [{ ...base.phases[0]!, costs: [{ type: "macro", command: "game.world.delete()" }] }] };
-    expect(problems(importTemplates(envelope([evil]), NONE))).toEqual(["templates[0].template.phases[0].costs[0].type: unknown-type"]);
+    const evil = { ...base, phases: [{ ...base.phases[0]!, materials: [{ type: "macro", command: "game.world.delete()" }] }] };
+    expect(problems(importTemplates(envelope([evil]), NONE))).toEqual(["templates[0].template.phases[0].materials[0].type: unknown-type"]);
   });
 
   it("rejects prototype-pollution keys anywhere", () => {
     const json = exportTemplates([EXAMPLE_PROJECT_TEMPLATES[0]!]);
-    const proto = json.replace('"schema": 1', '"__proto__": { "polluted": true }, "schema": 1');
+    const proto = json.replace('"schema": 2', '"__proto__": { "polluted": true }, "schema": 2');
     expect(problems(importTemplates(proto, NONE))).toEqual(["root.templates[0].__proto__: forbidden-key"]);
     const ctor = json.replace('"type": "level"', '"constructor": { "prototype": {} }, "type": "level"');
     expect(problems(importTemplates(ctor, NONE))).toEqual(["root.templates[0].phases[0].dc.constructor: forbidden-key"]);

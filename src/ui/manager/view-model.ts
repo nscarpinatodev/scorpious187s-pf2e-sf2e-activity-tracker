@@ -47,6 +47,8 @@ export interface Capability {
 }
 
 export interface ViewInput {
+  /** Name of an item by UUID, for project rewards. */
+  itemName?: (uuid: string) => string;
   state: WorldState;
   storeStatus: LoadStatus;
   storeProblem: string | null;
@@ -729,7 +731,7 @@ export function buildManagerView(input: ViewInput): ManagerView {
       available: c.available,
       detail: localize(c.detailKey, c.detailData),
     })),
-    projects: projectViews(input.state, selected?.key ?? null, names, { isGM: viewer.isGM, canWrite: input.canWrite, localize }),
+    projects: projectViews(input.state, selected?.key ?? null, names, { isGM: viewer.isGM, canWrite: input.canWrite, localize, itemName: input.itemName }),
     templates: viewer.isGM ? templateRows(input.state.projectTemplates) : [],
     historyFilters: [
       { value: "", label: localize("PF2EAM.History.filter.all"), selected: filter === null },

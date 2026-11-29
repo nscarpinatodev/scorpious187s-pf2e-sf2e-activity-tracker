@@ -1,9 +1,19 @@
 import type { Localize } from "../../domain/format.ts";
 import type { ProjectRecord } from "../../domain/project-state.ts";
-import type { ProjectEntry, ProjectPhase, ProjectTemplate } from "../../domain/projects.ts";
+import {
+  formatWorkDays,
+  missingMaterials,
+  needsStart,
+  phaseTarget,
+  stockpileTotals,
+  type ProjectEntry,
+  type ProjectMaterial,
+  type ProjectPhase,
+  type ProjectTemplate,
+} from "../../domain/projects.ts";
 import { isOccupying } from "../../domain/transitions.ts";
 import type { HistoryKind, WorldState } from "../../domain/types.ts";
-import { CUSTOM_PROJECT_ID } from "../../rules/project-planner.ts";
+import { CUSTOM_PROJECT_ID, requirementLabel } from "../../rules/project-planner.ts";
 import { DC_ADJUSTMENTS, formatCopper, levelBasedDC } from "../../rules/tables.ts";
 
 /**
@@ -14,21 +24,31 @@ import { DC_ADJUSTMENTS, formatCopper, levelBasedDC } from "../../rules/tables.t
 export interface PhaseView {
   id: string;
   name: string;
+  description: string;
+  /** Hundredths of a work-day, for the progress bar. */
   progress: number;
   target: number;
+  progressLabel: string;
   percent: number;
   completed: boolean;
   /** Waiting on another phase. */
   locked: boolean;
+  /** Unlocked, not complete and started: characters can be assigned. */
   workable: boolean;
-  cadenceLabel: string;
+  started: boolean;
+  needsStart: boolean;
+  /** The GM can start it now: unlocked, not started, and the stockpile holds its materials. */
+  canStart: boolean;
+  checkLabel: string;
   dcLabel: string;
   skillsLabel: string;
-  costsLabel: string;
-  costsPaid: boolean;
+  requirementsLabel: string;
+  materialsLabel: string;
+  missingLabel: string;
   rewardsLabel: string;
   rewardsGranted: boolean;
   contributorsLabel: string;
+  workersLabel: string;
   skills: string[];
 }
 
@@ -39,6 +59,7 @@ export interface ProjectView {
   statusLabel: string;
   isActive: boolean;
   canManage: boolean;
+  stockpileLabel: string;
   phases: PhaseView[];
   workers: string[];
 }
@@ -51,14 +72,27 @@ export interface TemplateRow {
   phaseCount: number;
 }
 
-function entryLabel(entry: ProjectEntry): string {
+type ItemName = (uuid: string) => string;
+
+function entryLabel(entry: ProjectEntry, itemName: ItemName): string {
   switch (entry.type) {
     case "currency":
       return formatCopper(entry.copper);
     case "item":
-      return `${entry.quantity} × ${entry.itemUuid}`;
+      return `${entry.quantity} × ${itemName(entry.itemUuid) || entry.itemUuid}`;
     case "note":
       return entry.text;
+  }
+}
+
+function materialLabel(material: ProjectMaterial): string {
+  switch (material.type) {
+    case "currency":
+      return formatCopper(material.copper);
+    case "item":
+      return `${material.quantity} × ${material.name}`;
+    case "note":
+      return material.text;
   }
 }
 
@@ -77,27 +111,39 @@ function dcLabel(phase: ProjectPhase, localize: Localize): string {
   }
 }
 
-function phaseView(rec: ProjectRecord, phase: ProjectPhase, localize: Localize): PhaseView {
-  const state = rec.project.phases[phase.id] ?? { progress: 0, completed: false, completedAt: null };
+function phaseView(rec: ProjectRecord, phase: ProjectPhase, workers: number, options: { canManage: boolean; localize: Localize; itemName: ItemName }): PhaseView {
+  const { localize } = options;
+  const state = rec.project.phases[phase.id] ?? { progress: 0, completed: false, completedAt: null, started: false };
   const locked = !phase.dependsOn.every((dep) => rec.project.phases[dep]?.completed === true);
   const contributors = new Set(Object.values(rec.project.contributions).filter((c) => c.phaseId === phase.id).map((c) => c.actorUuid)).size;
+  const target = phaseTarget(phase);
+  const active = rec.project.status === "active";
+  const missing = !state.started && !state.completed ? missingMaterials(rec.project, phase) : [];
   return {
     id: phase.id,
     name: phase.name,
+    description: phase.description,
     progress: state.progress,
-    target: phase.target,
-    percent: phase.target > 0 ? Math.min(100, Math.round((state.progress / phase.target) * 100)) : 0,
+    target,
+    progressLabel: localize("PF2EAM.Project.workProgress", { done: formatWorkDays(state.progress), total: phase.workDays }),
+    percent: target > 0 ? Math.min(100, Math.round((state.progress / target) * 100)) : 0,
     completed: state.completed,
     locked,
-    workable: rec.project.status === "active" && !state.completed && !locked,
-    cadenceLabel: localize("PF2EAM.Project.cadence", { days: phase.cadenceDays }),
+    workable: active && !state.completed && !locked && state.started,
+    started: state.started,
+    needsStart: needsStart(phase),
+    canStart: options.canManage && active && !state.completed && !locked && !state.started && missing.length === 0,
+    checkLabel: localize("PF2EAM.Project.checkEvery", { days: phase.checkEvery }),
     dcLabel: dcLabel(phase, localize),
     skillsLabel: phase.skills.length ? phase.skills.join(", ") : localize("PF2EAM.Project.anySkill"),
-    costsLabel: phase.costs.map(entryLabel).join("; "),
-    costsPaid: rec.costsPaid.includes(phase.id),
-    rewardsLabel: phase.rewards.map(entryLabel).join("; "),
+    requirementsLabel: phase.requirements.map(requirementLabel).join("; "),
+    materialsLabel: phase.materials.map(materialLabel).join("; "),
+    missingLabel: missing.map(materialLabel).join("; "),
+    rewardsLabel: phase.rewards.map((r) => entryLabel(r, options.itemName)).join("; "),
     rewardsGranted: rec.project.rewardsGranted.includes(phase.id),
     contributorsLabel: localize("PF2EAM.Project.contributors", { count: contributors, required: phase.requiredContributors }),
+    workersLabel:
+      phase.maxWorkers !== undefined ? localize("PF2EAM.Project.workersMax", { count: workers, max: phase.maxWorkers }) : localize("PF2EAM.Project.workers", { count: workers }),
     skills: [...phase.skills],
   };
 }
@@ -107,11 +153,13 @@ export function projectViews(
   state: WorldState,
   rosterKey: string | null,
   names: ReadonlyMap<string, string>,
-  options: { isGM: boolean; canWrite: boolean; localize: Localize },
+  options: { isGM: boolean; canWrite: boolean; localize: Localize; itemName?: ItemName },
 ): ProjectView[] {
   if (!rosterKey) return [];
   const { localize } = options;
+  const itemName = options.itemName ?? (() => "");
   const workers = new Map<string, string[]>();
+  const perPhase = new Map<string, number>();
   for (const assignment of Object.values(state.rosterStates[rosterKey]?.assignments ?? {})) {
     if (assignment.activityId !== CUSTOM_PROJECT_ID || !isOccupying(assignment.status)) continue;
     const id = typeof assignment.inputs.projectId === "string" ? assignment.inputs.projectId : "";
@@ -119,20 +167,28 @@ export function projectViews(
     const list = workers.get(id) ?? [];
     list.push(`${names.get(assignment.actorUuid) ?? assignment.actorUuid} (${phase})`);
     workers.set(id, list);
+    perPhase.set(`${id}|${phase}`, (perPhase.get(`${id}|${phase}`) ?? 0) + 1);
   }
   return Object.values(state.projects)
     .filter((rec) => rec.project.rosterKey === rosterKey)
     .sort((a, b) => a.project.createdWorldTime - b.project.createdWorldTime || a.project.name.localeCompare(b.project.name))
-    .map((rec) => ({
-      id: rec.project.id,
-      name: rec.project.name,
-      templateLabel: localize("PF2EAM.Project.fromTemplate", { name: rec.template.name, version: rec.template.version }),
-      statusLabel: localize(`PF2EAM.Project.status.${rec.project.status}`),
-      isActive: rec.project.status === "active",
-      canManage: options.isGM && options.canWrite && rec.project.status === "active",
-      phases: rec.template.phases.map((phase) => phaseView(rec, phase, localize)),
-      workers: workers.get(rec.project.id) ?? [],
-    }));
+    .map((rec) => {
+      const canManage = options.isGM && options.canWrite && rec.project.status === "active";
+      const totals = stockpileTotals(rec.project);
+      const stock = [totals.copper > 0 ? formatCopper(totals.copper) : "", ...Object.values(totals.items).map((i) => `${i.quantity} × ${i.name}`)].filter(Boolean);
+      const pending = Object.values(rec.project.stockpile.deposits).some((d) => d.status === "pending");
+      return {
+        id: rec.project.id,
+        name: rec.project.name,
+        templateLabel: localize("PF2EAM.Project.fromTemplate", { name: rec.template.name, version: rec.template.version }),
+        statusLabel: localize(`PF2EAM.Project.status.${rec.project.status}`),
+        isActive: rec.project.status === "active",
+        canManage,
+        stockpileLabel: `${stock.length ? stock.join("; ") : localize("PF2EAM.Project.stockpileEmpty")}${pending ? ` ${localize("PF2EAM.Project.stockpilePending")}` : ""}`,
+        phases: rec.template.phases.map((phase) => phaseView(rec, phase, perPhase.get(`${rec.project.id}|${phase.id}`) ?? 0, { canManage, localize, itemName })),
+        workers: workers.get(rec.project.id) ?? [],
+      };
+    });
 }
 
 export function templateRows(templates: Readonly<Record<string, ProjectTemplate>>): TemplateRow[] {

@@ -4,6 +4,13 @@ All notable changes to this module.
 
 ## Unreleased
 
+- **Projects, reworked:** phases now need a number of work-days; everyone working on a phase adds
+  their own days, so more helpers finish it sooner without moving the world clock. Each check covers
+  a configurable number of work-days and scales them by degree (configurable percentages).
+  Materials (coins and items) come from a per-project **stockpile** that party members put things
+  into from their sheets; **Start phase** uses them. Phases can require a skill rank, a level, a
+  feat, or a tool held or worn. A form-based **template editor** with drag and drop replaces the JSON
+  editor. Old templates and projects are converted (world state schema 4).
 - **Downtime calendar:** plan several days of downtime per character, one activity per day (Earn
   Income, Craft, Long-Term Rest, Subsist, Treat Disease, Retraining, Learn a Spell), with Fill all
   days. Planning the days grants them. Every check the days need is gathered first (players roll

@@ -1,0 +1,153 @@
+<div class="pf2eam-editor-root">
+  <div class="pf2eam-editor-body">
+    <p class="pf2eam-hint"><span class="pf2eam-tag pf2eam-tag--muted">{{localize "PF2EAM.HouseRule"}}</span> {{localize "PF2EAM.Template.editorHint"}}</p>
+    {{#if hasProblems}}
+      <div class="pf2eam-banner pf2eam-banner--warn" role="alert">
+        <p>{{localize "PF2EAM.Template.problems"}}</p>
+        <ul>{{#each problems}}<li>{{this}}</li>{{/each}}</ul>
+      </div>
+    {{/if}}
+    <div class="form-group">
+      <label for="pf2eam-tpl-name">{{localize "PF2EAM.Template.name"}}</label>
+      <div class="form-fields"><input id="pf2eam-tpl-name" type="text" name="templateName" value="{{name}}" maxlength="100"></div>
+    </div>
+    <div class="form-group stacked">
+      <label for="pf2eam-tpl-description">{{localize "PF2EAM.Template.description"}}</label>
+      <textarea id="pf2eam-tpl-description" name="templateDescription" rows="2" maxlength="2000">{{description}}</textarea>
+    </div>
+    <p class="pf2eam-hint">{{versionLabel}}</p>
+
+    {{#each phases as |phase|}}
+      <fieldset class="pf2eam-phase-card" data-phase="{{phase.index}}">
+        <legend>{{localize "PF2EAM.Template.phase" number=phase.number}} · {{phase.name}}</legend>
+        <div class="pf2eam-row pf2eam-phase-tools">
+          <button type="button" data-action="movePhase" data-direction="up" {{#if phase.first}}disabled{{/if}} aria-label="{{localize "PF2EAM.Template.moveUp"}}"><i class="fa-solid fa-arrow-up" inert></i></button>
+          <button type="button" data-action="movePhase" data-direction="down" {{#if phase.last}}disabled{{/if}} aria-label="{{localize "PF2EAM.Template.moveDown"}}"><i class="fa-solid fa-arrow-down" inert></i></button>
+          <span class="pf2eam-spacer"></span>
+          <button type="button" data-action="removePhase" {{#unless phase.canRemove}}disabled{{/unless}}><i class="fa-solid fa-trash" inert></i> {{localize "PF2EAM.Template.removePhase"}}</button>
+        </div>
+
+        <div data-phase-fields>
+          <div class="form-group"><label>{{localize "PF2EAM.Template.phaseName"}}</label><div class="form-fields"><input type="text" data-f="name" value="{{phase.name}}" maxlength="100"></div></div>
+        </div>
+        <div class="form-group stacked"><label>{{localize "PF2EAM.Template.phaseDescription"}}</label><textarea data-f="description" rows="2" maxlength="500">{{phase.description}}</textarea></div>
+
+        {{#if phase.dependsOn.length}}
+          <div class="form-group"><label>{{localize "PF2EAM.Template.dependsOn"}}</label>
+            <div class="form-fields pf2eam-wrap">{{#each phase.dependsOn}}<label class="pf2eam-radio"><input type="checkbox" data-f="dependsOn" value="{{id}}" {{#if checked}}checked{{/if}}> {{name}}</label>{{/each}}</div>
+          </div>
+        {{/if}}
+
+        <h4>{{localize "PF2EAM.Template.time"}}</h4>
+        <div class="pf2eam-row">
+          <label class="pf2eam-inline"><span>{{localize "PF2EAM.Template.workDays"}}</span><input type="number" data-f="workDays" value="{{phase.workDays}}" min="1" max="3650" step="1" class="pf2eam-num"></label>
+          <label class="pf2eam-inline"><span>{{localize "PF2EAM.Template.checkEvery"}}</span><input type="number" data-f="checkEvery" value="{{phase.checkEvery}}" min="1" max="365" step="1" class="pf2eam-num"></label>
+          <label class="pf2eam-inline"><span>{{localize "PF2EAM.Template.requiredContributors"}}</span><input type="number" data-f="requiredContributors" value="{{phase.requiredContributors}}" min="1" max="20" step="1" class="pf2eam-num"></label>
+          <label class="pf2eam-inline"><span>{{localize "PF2EAM.Template.maxWorkers"}}</span><input type="number" data-f="maxWorkers" value="{{phase.maxWorkers}}" min="1" max="20" step="1" class="pf2eam-num" placeholder="—"></label>
+        </div>
+        <p class="pf2eam-hint">{{localize "PF2EAM.Template.timeHint"}}</p>
+        <div class="pf2eam-row">
+          <span>{{localize "PF2EAM.Template.workByDegree"}}</span>
+          {{#each phase.work}}<label class="pf2eam-inline"><span>{{label}}</span><input type="number" data-f="work{{degree}}" value="{{value}}" min="-500" max="500" step="1" class="pf2eam-num">%</label>{{/each}}
+        </div>
+
+        <h4>{{localize "PF2EAM.Template.checks"}}</h4>
+        <div class="pf2eam-wrap">
+          {{#each phase.skills}}<label class="pf2eam-radio"><input type="checkbox" data-f="skill" value="{{slug}}" {{#if checked}}checked{{/if}}> {{label}}</label>{{/each}}
+        </div>
+        <div class="form-group"><label>{{localize "PF2EAM.Template.otherSkills"}}</label><div class="form-fields"><input type="text" data-f="otherSkills" value="{{phase.otherSkills}}" placeholder="sailing-lore, engineering-lore"></div></div>
+        <div class="pf2eam-row">
+          <label class="pf2eam-inline"><span>{{localize "PF2EAM.Template.dc"}}</span>
+            <select data-f="dcType">
+              <option value="level" {{#if phase.dcIsLevel}}selected{{/if}}>{{localize "PF2EAM.Template.dcLevel"}}</option>
+              <option value="fixed" {{#if phase.dcIsFixed}}selected{{/if}}>{{localize "PF2EAM.Template.dcFixed"}}</option>
+              <option value="gm" {{#unless phase.dcIsLevel}}{{#unless phase.dcIsFixed}}selected{{/unless}}{{/unless}}>{{localize "PF2EAM.Template.dcGM"}}</option>
+            </select>
+          </label>
+          <label class="pf2eam-inline"><span>{{localize "PF2EAM.Template.dcLevelValue"}}</span><input type="number" data-f="dcLevel" value="{{phase.dcLevel}}" min="-1" max="25" step="1" class="pf2eam-num"></label>
+          <label class="pf2eam-inline"><span>{{localize "PF2EAM.Template.difficulty"}}</span><select data-f="dcAdjustment">{{#each phase.adjustments}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select></label>
+          <label class="pf2eam-inline"><span>{{localize "PF2EAM.Template.dcFixedValue"}}</span><input type="number" data-f="dcValue" value="{{phase.dcValue}}" min="0" max="100" step="1" class="pf2eam-num"></label>
+        </div>
+
+        <h4>{{localize "PF2EAM.Template.materials"}}</h4>
+        <div class="pf2eam-drop" data-drop="materials">
+          {{#each phase.materials as |m|}}
+            <div class="pf2eam-row pf2eam-entry" data-material data-kind="{{#if m.isCurrency}}currency{{else if m.isItem}}item{{else}}note{{/if}}">
+              {{#if m.isCurrency}}
+                <label class="pf2eam-inline"><input type="number" data-f="gp" value="{{m.gp}}" min="0" step="1" class="pf2eam-num"> gp</label>
+                <label class="pf2eam-inline"><input type="number" data-f="sp" value="{{m.sp}}" min="0" step="1" class="pf2eam-num"> sp</label>
+                <label class="pf2eam-inline"><input type="number" data-f="cp" value="{{m.cp}}" min="0" step="1" class="pf2eam-num"> cp</label>
+              {{else if m.isItem}}
+                <input type="hidden" data-f="slug" value="{{m.slug}}"><input type="hidden" data-f="name" value="{{m.name}}">
+                <span class="pf2eam-entry-name">{{m.name}}</span>
+                <label class="pf2eam-inline">× <input type="number" data-f="quantity" value="{{m.quantity}}" min="1" max="9999" step="1" class="pf2eam-num"></label>
+              {{else}}
+                <input type="text" data-f="text" value="{{m.text}}" maxlength="500" class="pf2eam-grow">
+              {{/if}}
+              <button type="button" class="pf2eam-icon-button" data-action="removeRow" data-list="materials" data-index="{{m.i}}" aria-label="{{localize "PF2EAM.Template.remove"}}"><i class="fa-solid fa-trash" inert></i></button>
+            </div>
+          {{/each}}
+          <p class="pf2eam-hint">{{localize "PF2EAM.Template.dropItems"}}</p>
+          <div class="pf2eam-row">
+            <button type="button" data-action="addRow" data-list="materials" data-kind="currency">{{localize "PF2EAM.Template.addCoins"}}</button>
+            <button type="button" data-action="addRow" data-list="materials" data-kind="note">{{localize "PF2EAM.Template.addNote"}}</button>
+          </div>
+        </div>
+
+        <h4>{{localize "PF2EAM.Template.requirements"}}</h4>
+        <div class="pf2eam-drop" data-drop="requirements">
+          {{#each phase.requirements as |r|}}
+            <div class="pf2eam-row pf2eam-entry" data-requirement data-kind="{{r.type}}">
+              {{#if r.isSkill}}
+                <select data-f="rank">{{#each r.rankOptions}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select>
+                <span>{{localize "PF2EAM.Template.in"}}</span>
+                <select data-f="skill">{{#each r.skillOptions}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select>
+              {{else if r.isLevel}}
+                <label class="pf2eam-inline"><span>{{localize "PF2EAM.Template.minLevel"}}</span><input type="number" data-f="min" value="{{r.min}}" min="-1" max="25" step="1" class="pf2eam-num"></label>
+              {{else}}
+                <input type="hidden" data-f="slug" value="{{r.slug}}"><input type="hidden" data-f="name" value="{{r.name}}">
+                <span class="pf2eam-entry-name">{{#if r.isFeat}}{{localize "PF2EAM.Template.featLabel" name=r.name}}{{else}}{{localize "PF2EAM.Template.itemLabel" name=r.name}}{{/if}}</span>
+              {{/if}}
+              <button type="button" class="pf2eam-icon-button" data-action="removeRow" data-list="requirements" data-index="{{r.i}}" aria-label="{{localize "PF2EAM.Template.remove"}}"><i class="fa-solid fa-trash" inert></i></button>
+            </div>
+          {{/each}}
+          <p class="pf2eam-hint">{{localize "PF2EAM.Template.dropRequirements"}}</p>
+          <div class="pf2eam-row">
+            <button type="button" data-action="addRow" data-list="requirements" data-kind="skill-rank">{{localize "PF2EAM.Template.addSkillRank"}}</button>
+            <button type="button" data-action="addRow" data-list="requirements" data-kind="level">{{localize "PF2EAM.Template.addLevel"}}</button>
+          </div>
+        </div>
+
+        <h4>{{localize "PF2EAM.Template.rewards"}}</h4>
+        <div class="pf2eam-drop" data-drop="rewards">
+          {{#each phase.rewards as |r|}}
+            <div class="pf2eam-row pf2eam-entry" data-reward data-kind="{{#if r.isCurrency}}currency{{else if r.isItem}}item{{else}}note{{/if}}">
+              {{#if r.isCurrency}}
+                <label class="pf2eam-inline"><input type="number" data-f="gp" value="{{r.gp}}" min="0" step="1" class="pf2eam-num"> gp</label>
+                <label class="pf2eam-inline"><input type="number" data-f="sp" value="{{r.sp}}" min="0" step="1" class="pf2eam-num"> sp</label>
+                <label class="pf2eam-inline"><input type="number" data-f="cp" value="{{r.cp}}" min="0" step="1" class="pf2eam-num"> cp</label>
+              {{else if r.isItem}}
+                <input type="hidden" data-f="itemUuid" value="{{r.itemUuid}}">
+                <span class="pf2eam-entry-name">{{r.itemName}}</span>
+                <label class="pf2eam-inline">× <input type="number" data-f="quantity" value="{{r.quantity}}" min="1" max="9999" step="1" class="pf2eam-num"></label>
+              {{else}}
+                <input type="text" data-f="text" value="{{r.text}}" maxlength="500" class="pf2eam-grow">
+              {{/if}}
+              <button type="button" class="pf2eam-icon-button" data-action="removeRow" data-list="rewards" data-index="{{r.i}}" aria-label="{{localize "PF2EAM.Template.remove"}}"><i class="fa-solid fa-trash" inert></i></button>
+            </div>
+          {{/each}}
+          <p class="pf2eam-hint">{{localize "PF2EAM.Template.dropRewards"}}</p>
+          <div class="pf2eam-row">
+            <button type="button" data-action="addRow" data-list="rewards" data-kind="currency">{{localize "PF2EAM.Template.addCoins"}}</button>
+            <button type="button" data-action="addRow" data-list="rewards" data-kind="note">{{localize "PF2EAM.Template.addNote"}}</button>
+          </div>
+        </div>
+      </fieldset>
+    {{/each}}
+    <button type="button" data-action="addPhase"><i class="fa-solid fa-plus" inert></i> {{localize "PF2EAM.Template.addPhase"}}</button>
+  </div>
+  <footer class="pf2eam-editor-footer">
+    <button type="button" data-action="cancel">{{localize "PF2EAM.Template.cancel"}}</button>
+    <button type="button" data-action="save"><i class="fa-solid fa-floppy-disk" inert></i> {{localize "PF2EAM.Template.save"}}</button>
+  </footer>
+</div>

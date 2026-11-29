@@ -5,15 +5,20 @@ import {
   availablePhases,
   cancelProject,
   contribute,
-  costSteps,
   createProject,
+  openDeposits,
+  openPhases,
   parseProject,
   rewardSteps,
+  settleDeposits,
+  startPhase,
+  upgradeProjectV1,
+  type DepositInput,
   type Project,
   type ProjectTemplate,
   type ProjectVisibility,
 } from "./projects.ts";
-import type { StepPlan } from "./resolution.ts";
+import { validateSteps, type StepPlan } from "./resolution.ts";
 import { DomainError, type Degree, type OperationContext, type WorldState } from "./types.ts";
 import { isId, isPlainObject } from "./validation.ts";
 
@@ -24,9 +29,9 @@ import { isId, isPlainObject } from "./validation.ts";
  * pins a copy of the template it was started from: editing a template later changes new projects
  * only, and an old project keeps working with the exact rules it was started under.
  *
- * Every change to a project (a contribution, costs paid, rewards granted) is made in the same world
- * state write that records the check and opens the operation for its document changes, so it
- * happens exactly once.
+ * Every change to a project (a check's work, a phase started, a deposit, rewards granted) is made
+ * in the same world state write that records it and opens the operation for its document changes,
+ * so it happens exactly once.
  */
 
 export const PROJECT_STATE_LIMITS = Object.freeze({ templates: 100, projects: 50 });
@@ -35,8 +40,6 @@ export interface ProjectRecord {
   project: Project;
   /** The template exactly as it was when the project started. */
   template: ProjectTemplate;
-  /** Phase IDs whose costs were charged. */
-  costsPaid: string[];
 }
 
 /** One check's worth of work on a phase, declared by the planner and applied by resolution. */
@@ -46,15 +49,10 @@ export interface ProjectWork {
   /** Project revision the preview was worked out against. A different revision is stale. */
   projectRevision: number;
   degree: Degree;
-  /** Gets the phase's rewards if this check completes it. */
+  /** Work-days the check covers. */
+  days: number;
+  /** The character who worked; gets the phase's rewards if this check completes it. */
   recipientUuid: string;
-}
-
-export interface ProjectCosts {
-  projectId: string;
-  phaseId: string;
-  projectRevision: number;
-  payerUuid: string;
 }
 
 /** A placeholder contribution ID for previews; the real one is the operation ID. */
@@ -73,18 +71,14 @@ export function projectWorkEffect(
   ids: { contributionId: string; operationId: string },
   worldTime: number,
 ): { record: ProjectRecord; steps: StepPlan[]; progressAdded: number; phaseCompleted: boolean; projectCompleted: boolean } {
-  const phase = rec.template.phases.find((p) => p.id === work.phaseId);
-  if (!phase) throw new DomainError("unknown-phase", "That phase is not part of this project.");
   const result = contribute(rec.project, rec.template, {
     contributionId: ids.contributionId,
     phaseId: work.phaseId,
     actorUuid: work.recipientUuid,
-    days: phase.cadenceDays,
+    days: work.days,
     degree: work.degree,
     worldTime,
     operationId: ids.operationId,
-    // The planner's day bank makes each check cover different days.
-    repeatAllowed: true,
   });
   let project = result.project;
   let steps: StepPlan[] = [];
@@ -107,13 +101,6 @@ export function previewProjectWork(rec: ProjectRecord, work: Omit<ProjectWork, "
   return projectWorkEffect(rec, work, { contributionId: PREVIEW_ID, operationId: PREVIEW_ID }, worldTime);
 }
 
-/** Cost steps for a phase that has not been paid for. */
-export function projectCostEffect(rec: ProjectRecord, phaseId: string, payerUuid: string): StepPlan[] {
-  if (rec.project.status !== "active") throw new DomainError("project-not-active", "This project is no longer active.");
-  if (rec.costsPaid.includes(phaseId)) throw new DomainError("costs-paid", "This phase's costs were already paid.");
-  return costSteps(rec.template, phaseId, payerUuid);
-}
-
 function requireStepsPlanned(derived: readonly StepPlan[], planned: readonly StepPlan[]): void {
   const plannedIds = new Set(planned.map((s) => s.id));
   for (const step of derived) {
@@ -122,35 +109,22 @@ function requireStepsPlanned(derived: readonly StepPlan[], planned: readonly Ste
 }
 
 /**
- * Applies project work and costs inside a resolution draft. Throws if the project moved on since
+ * Applies a check's project work inside a resolution draft. Throws if the project moved on since
  * the preview, or if the planned steps do not include every change the project now calls for.
  */
 export function applyProjectChanges(
   draft: WorldState,
-  changes: { work?: ProjectWork; costs?: ProjectCosts },
+  changes: { work?: ProjectWork },
   plannedSteps: readonly StepPlan[],
   ctx: OperationContext,
 ): { progressAdded: number; phaseCompleted: boolean; projectCompleted: boolean } | null {
-  let summary: { progressAdded: number; phaseCompleted: boolean; projectCompleted: boolean } | null = null;
-  if (changes.costs) {
-    const rec = record(draft, changes.costs.projectId);
-    if (rec.project.revision !== changes.costs.projectRevision) throw new DomainError("stale-revision", "The project changed since this was previewed.");
-    requireStepsPlanned(projectCostEffect(rec, changes.costs.phaseId, changes.costs.payerUuid), plannedSteps);
-    draft.projects[rec.project.id] = {
-      ...rec,
-      costsPaid: [...rec.costsPaid, changes.costs.phaseId],
-      project: { ...rec.project, revision: rec.project.revision + 1, updatedWorldTime: ctx.worldTime },
-    };
-  }
-  if (changes.work) {
-    const rec = record(draft, changes.work.projectId);
-    if (rec.project.revision !== changes.work.projectRevision) throw new DomainError("stale-revision", "The project changed since this was previewed.");
-    const effect = projectWorkEffect(rec, changes.work, { contributionId: ctx.operationId, operationId: ctx.operationId }, ctx.worldTime);
-    requireStepsPlanned(effect.steps, plannedSteps);
-    draft.projects[rec.project.id] = effect.record;
-    summary = { progressAdded: effect.progressAdded, phaseCompleted: effect.phaseCompleted, projectCompleted: effect.projectCompleted };
-  }
-  return summary;
+  if (!changes.work) return null;
+  const rec = record(draft, changes.work.projectId);
+  if (rec.project.revision !== changes.work.projectRevision) throw new DomainError("stale-revision", "The project changed since this was previewed.");
+  const effect = projectWorkEffect(rec, changes.work, { contributionId: ctx.operationId, operationId: ctx.operationId }, ctx.worldTime);
+  requireStepsPlanned(effect.steps, plannedSteps);
+  draft.projects[rec.project.id] = effect.record;
+  return { progressAdded: effect.progressAdded, phaseCompleted: effect.phaseCompleted, projectCompleted: effect.projectCompleted };
 }
 
 /** Puts a validated template into a draft. False when it is identical to the stored one. */
@@ -213,7 +187,7 @@ export function startProject(state: WorldState, command: StartProjectCommand, ct
   if (duplicate) return { ...unchanged(state), projectId: null };
   const id = ctx.newId();
   const project = createProject(template, { id, rosterKey: command.rosterKey, name: command.name, visibility: "public", worldTime: ctx.worldTime });
-  draft.projects[id] = { project, template: structuredClone(template), costsPaid: [] };
+  draft.projects[id] = { project, template: structuredClone(template) };
   appendHistory(draft, ctx, ctx.operationId, "project-created", { rosterKey: command.rosterKey, reasonCode: id, note: project.name });
   return { ...finish(draft), projectId: id };
 }
@@ -229,9 +203,90 @@ export function cancelProjectInState(state: WorldState, projectId: string, ctx: 
   return finish(draft);
 }
 
-/** Phases a character can be assigned to now. */
+/** Starts a phase: its materials are taken from the project's stockpile. */
+export function startPhaseInState(state: WorldState, command: { projectId: string; phaseId: string }, ctx: OperationContext): OperationResult {
+  const rec = record(state, command.projectId);
+  const project = startPhase(rec.project, rec.template, command.phaseId, ctx.worldTime);
+  const { draft, duplicate } = begin(state, ctx);
+  if (duplicate) return unchanged(state);
+  draft.projects[command.projectId] = { ...rec, project };
+  const phase = rec.template.phases.find((p) => p.id === command.phaseId);
+  appendHistory(draft, ctx, ctx.operationId, "project-progress", { rosterKey: rec.project.rosterKey, reasonCode: command.projectId, note: `${rec.project.name}: ${phase?.name ?? command.phaseId} started` });
+  return finish(draft);
+}
+
+/**
+ * Puts coins and items from a character into a project's stockpile: records the deposits as
+ * pending and opens the operation that takes them from the sheet, in one write. Returns its ID.
+ */
+export function openDepositInState(
+  state: WorldState,
+  command: { projectId: string; deposit: DepositInput },
+  ctx: OperationContext,
+): OperationResult & { operationId: string | null } {
+  const rec = record(state, command.projectId);
+  const { draft, duplicate } = begin(state, ctx);
+  if (duplicate) return { ...unchanged(state), operationId: null };
+  const { project, steps } = openDeposits(rec.project, command.deposit, { operationId: ctx.operationId, newId: ctx.newId }, ctx.worldTime);
+  draft.projects[command.projectId] = { ...rec, project };
+  draft.operations[ctx.operationId] = {
+    id: ctx.operationId,
+    kind: "project-deposit",
+    rosterKey: rec.project.rosterKey,
+    assignmentId: null,
+    status: "applying",
+    summary: `Stockpile for ${rec.project.name}`,
+    steps: validateSteps(steps),
+    closesAssignment: false,
+    userId: ctx.userId,
+    createdWorldTime: ctx.worldTime,
+    updatedWorldTime: ctx.worldTime,
+  };
+  appendHistory(draft, ctx, ctx.operationId, "project-progress", { rosterKey: rec.project.rosterKey, actorUuid: command.deposit.actorUuid, reasonCode: command.projectId, note: `${rec.project.name}: stockpile` });
+  return { ...finish(draft), operationId: ctx.operationId };
+}
+
+/** Counts (or voids) a deposit operation's deposits according to its steps. */
+export function settleDepositsInState(state: WorldState, command: { operationId: string }, ctx: OperationContext): OperationResult {
+  const operation = state.operations[command.operationId];
+  if (!operation) return unchanged(state);
+  const changes: [string, ProjectRecord][] = [];
+  for (const [id, rec] of Object.entries(state.projects)) {
+    const project = settleDeposits(rec.project, operation);
+    if (project !== rec.project) changes.push([id, { ...rec, project }]);
+  }
+  if (changes.length === 0) return unchanged(state);
+  const { draft, duplicate } = begin(state, ctx);
+  if (duplicate) return unchanged(state);
+  for (const [id, rec] of changes) draft.projects[id] = rec;
+  return finish(draft);
+}
+
+/** Phases a character can be assigned to now (started, unlocked, not complete). */
 export function workablePhases(rec: ProjectRecord) {
   return availablePhases(rec.project, rec.template);
+}
+
+/** Phases unlocked and not complete, started or not. */
+export function unlockedPhases(rec: ProjectRecord) {
+  return openPhases(rec.project, rec.template);
+}
+
+/**
+ * Converts a schema 1 record ({ project, template, costsPaid }) to schema 2. Anything else is
+ * returned unchanged. Used by the state migration; also safe to run on schema 2 records.
+ */
+export function upgradeProjectRecord(raw: unknown): unknown {
+  if (!isPlainObject(raw) || !isPlainObject(raw.template) || raw.template.schema !== 1) return raw;
+  const template = (() => {
+    try {
+      return assertTemplate(raw.template);
+    } catch {
+      return null;
+    }
+  })();
+  if (!template) return raw;
+  return { project: upgradeProjectV1(raw.project, raw.template, raw.costsPaid), template };
 }
 
 /** Validates stored project records. Throws DomainError("corrupt-state"). */
@@ -242,7 +297,8 @@ export function parseProjectRecords(raw: unknown, path = "projects"): Record<str
     const at = `${path}.${id}`;
     if (!isId(id) || !isPlainObject(value)) throw new DomainError("corrupt-state", `Stored state is invalid at ${at}`);
     const keys = Object.keys(value).sort().join(",");
-    if (keys !== "costsPaid,project,template") throw new DomainError("corrupt-state", `Stored state is invalid at ${at}: unexpected keys`);
+    if (keys !== "project,template") throw new DomainError("corrupt-state", `Stored state is invalid at ${at}: unexpected keys`);
+    if (!isPlainObject(value.template) || value.template.schema !== 2) throw new DomainError("corrupt-state", `Stored state is invalid at ${at}.template: expected schema 2`);
     let template: ProjectTemplate;
     try {
       template = assertTemplate(value.template);
@@ -256,10 +312,8 @@ export function parseProjectRecords(raw: unknown, path = "projects"): Record<str
       throw new DomainError("corrupt-state", `Stored state is invalid at ${at}: template does not match`);
     }
     const phaseIds = new Set(template.phases.map((p) => p.id));
-    if (!Array.isArray(value.costsPaid) || !value.costsPaid.every((p) => typeof p === "string" && phaseIds.has(p))) {
-      throw new DomainError("corrupt-state", `Stored state is invalid at ${at}.costsPaid`);
-    }
-    out[id] = { project, template, costsPaid: [...new Set(value.costsPaid as string[])] };
+    if (Object.keys(project.phases).some((p) => !phaseIds.has(p))) throw new DomainError("corrupt-state", `Stored state is invalid at ${at}: unknown phase`);
+    out[id] = { project, template };
   }
   if (Object.keys(out).length > PROJECT_STATE_LIMITS.projects) throw new DomainError("corrupt-state", `Stored state is invalid at ${path}: too many`);
   return out;
@@ -269,6 +323,7 @@ export function parseProjectTemplates(raw: unknown, path = "projectTemplates"): 
   if (!isPlainObject(raw)) throw new DomainError("corrupt-state", `Stored state is invalid at ${path}: expected an object`);
   const out: Record<string, ProjectTemplate> = {};
   for (const [id, value] of Object.entries(raw)) {
+    if (!isPlainObject(value) || value.schema !== 2) throw new DomainError("corrupt-state", `Stored state is invalid at ${path}.${id}: expected schema 2`);
     let template: ProjectTemplate;
     try {
       template = assertTemplate(value);

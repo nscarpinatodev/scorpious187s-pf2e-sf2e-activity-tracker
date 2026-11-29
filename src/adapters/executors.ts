@@ -23,6 +23,7 @@ import type { Operation, OperationStep } from "../domain/types.ts";
  *  - Coins: treasure items with system.category "coin"; denomination is the one non-zero key of
  *    system.price.value; count is system.quantity. Compendium sources in COIN_SOURCES.
  *  - Initiative skill: system.initiative.statistic.
+ *  - Physical items: system.quantity; matched by the item's slug (ItemPF2e#slug).
  */
 
 type Doc = {
@@ -269,6 +270,59 @@ async function createItem(actor: ActorDoc, operation: Operation, step: Operation
   return { status: "done" };
 }
 
+type SluggedItem = ItemDoc & { slug?: string | null; isOfType?(type: string): boolean };
+
+/** Physical, non-coin items that carry a slug, in the order they sit in the inventory. */
+function stacksWithSlug(actor: ActorDoc, slug: string): ItemDoc[] {
+  return actor.items.contents.filter((item) => {
+    const slugged = item as SluggedItem;
+    if (denominationOf(item) !== null) return false;
+    if (typeof (item.system as { quantity?: unknown }).quantity !== "number") return false;
+    return slugged.slug === slug;
+  });
+}
+
+/**
+ * Takes a quantity of an item (matched by the system's slug) from a character, smallest stacks
+ * last. Exactly once, in this order:
+ *  1. every stack reduction and the receipt go in ONE database operation (stacks taken in full are
+ *     set to quantity 0, so they still carry the receipt);
+ *  2. the receipt is copied onto the actor;
+ *  3. the emptied stacks are deleted.
+ * A replay finds the receipt on a stack or on the actor and only finishes what is left.
+ */
+async function removeItem(actor: ActorDoc & { deleteEmbeddedDocuments?(type: "Item", ids: string[]): Promise<unknown> }, operation: Operation, step: OperationStep, at: number): Promise<StepOutcome> {
+  const key = keyOf(operation, step);
+  const slug = step.params.slug;
+  const wanted = intParam(step, "quantity");
+  if (typeof slug !== "string" || !/^[a-z0-9-]{1,80}$/.test(slug) || wanted < 1) return { status: "failed", error: "invalid-item" };
+  const cleanUp = async () => {
+    const empty = actor.items.contents.filter((item) => hasReceipt(item, key) && quantity(item) === 0).map((item) => item.id);
+    if (empty.length > 0 && actor.deleteEmbeddedDocuments) await actor.deleteEmbeddedDocuments("Item", empty);
+  };
+  if (hasReceipt(actor, key)) {
+    await cleanUp();
+    return { status: "done" };
+  }
+  if (!actor.items.contents.some((item) => hasReceipt(item, key))) {
+    const stacks = stacksWithSlug(actor, slug);
+    const held = stacks.reduce((sum, item) => sum + quantity(item), 0);
+    if (held < wanted) return { status: "failed", error: "not-enough-items" };
+    const updates: Record<string, unknown>[] = [];
+    let toTake = wanted;
+    for (const item of stacks) {
+      if (toTake <= 0) break;
+      const use = Math.min(quantity(item), toTake);
+      toTake -= use;
+      updates.push({ _id: item.id, "system.quantity": quantity(item) - use, ...receiptUpdate(key, { at, taken: use }) });
+    }
+    await actor.updateEmbeddedDocuments("Item", updates);
+  }
+  await actor.update(receiptUpdate(key, { at, slug, quantity: wanted }));
+  await cleanUp();
+  return { status: "done" };
+}
+
 async function applyEffect(actor: ActorDoc, operation: Operation, step: OperationStep): Promise<StepOutcome> {
   const key = keyOf(operation, step);
   let effect = findCreated(actor, key);
@@ -406,6 +460,8 @@ export const executor = {
             return removeCoins(actor, operation, step, worldTime);
           case "create-item":
             return createItem(actor, operation, step);
+          case "remove-item":
+            return removeItem(actor, operation, step, worldTime);
           case "apply-effect":
             return applyEffect(actor, operation, step);
           case "set-initiative-statistic":

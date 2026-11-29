@@ -1,17 +1,19 @@
-import { previewProjectWork, projectCostEffect, workablePhases, type ProjectRecord } from "../domain/project-state.ts";
-import type { ProjectPhase } from "../domain/projects.ts";
+import { previewProjectWork, unlockedPhases, type ProjectRecord } from "../domain/project-state.ts";
+import { formatWorkDays, nextCheckDays, phaseTarget, type ProjectPhase, type ProjectRequirement } from "../domain/projects.ts";
 import { DomainError, type ActivityDefinition } from "../domain/types.ts";
 import { isId } from "../domain/validation.ts";
-import { DEGREE_LABELS, type ActivityPlanner, type ParsedInputs, type PlanInput, type PlannedOutcome } from "./planners.ts";
+import { DEGREE_LABELS, type ActivityPlanner, type ActorReading, type ParsedInputs, type PlanInput, type PlannedOutcome } from "./planners.ts";
 import { DC_ADJUSTMENTS, levelBasedDC } from "./tables.ts";
 
 /**
  * Working on a GM-defined custom project. A house rule, never rules as written.
  *
- * A character is assigned to one phase of one project in their downtime lane. Days they work are
- * banked on the assignment; each time a phase's cadence is banked, the GM can make that phase's
- * check, which adds the template's progress for the degree of success. Costs are charged by a
- * separate step the GM takes; rewards are given to the character whose check completes a phase.
+ * A character is assigned to one phase of one project in their downtime lane. Each downtime day
+ * they work is one work-day banked on the assignment; every `checkEvery` work-days (or fewer, when
+ * that is all the phase still needs) the GM makes that phase's check, and the work those days count
+ * for is scaled by the degree (see domain/projects.ts). Several characters on one phase each bank
+ * and check their own days, so the phase finishes sooner while each spends only their own time.
+ * Rewards go to the character whose check completes a phase.
  *
  * Project checks are always public: progress is shared world data every player's browser has.
  */
@@ -41,9 +43,10 @@ export function customProjectActivity(): ActivityDefinition {
 }
 
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const RANKS = ["untrained", "trained", "expert", "master", "legendary"] as const;
 
 interface ProjectJob {
-  /** Downtime days worked and not yet covered by a check. */
+  /** Work-days worked and not yet covered by a check. */
   banked: number;
 }
 
@@ -55,6 +58,55 @@ function jobOf(job: Record<string, unknown>): ProjectJob {
 function phaseOf(rec: ProjectRecord | null | undefined, phaseId: unknown): ProjectPhase | null {
   if (!rec || typeof phaseId !== "string") return null;
   return rec.template.phases.find((p) => p.id === phaseId) ?? null;
+}
+
+function rankName(rank: number): string {
+  const name = RANKS[rank] ?? "trained";
+  return name[0]!.toUpperCase() + name.slice(1);
+}
+
+function skillName(slug: string): string {
+  return slug.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+/** What a phase requires of a character, in words. */
+export function requirementLabel(req: ProjectRequirement): string {
+  switch (req.type) {
+    case "skill-rank":
+      return req.skill === "used" ? `${rankName(req.rank)} in the skill used` : `${rankName(req.rank)} in ${skillName(req.skill)}`;
+    case "level":
+      return `Level ${req.min}+`;
+    case "feat":
+      return `Feat: ${req.name}`;
+    case "item":
+      return `${req.name}, held or worn`;
+  }
+}
+
+/** Requirements a character does not meet for a phase, using the skill they check with. */
+export function requirementProblems(phase: ProjectPhase, actor: ActorReading | null, statistic: string): string[] {
+  if (!actor) return phase.requirements.length > 0 ? ["The character could not be read to check the phase's requirements."] : [];
+  const problems: string[] = [];
+  for (const req of phase.requirements) {
+    switch (req.type) {
+      case "skill-rank": {
+        const skill = req.skill === "used" ? statistic : req.skill;
+        const rank = actor.skills[skill]?.rank ?? 0;
+        if (rank < req.rank) problems.push(`Needs ${rankName(req.rank)} in ${actor.skills[skill]?.label ?? skillName(skill)}.`);
+        break;
+      }
+      case "level":
+        if (actor.level < req.min) problems.push(`Needs level ${req.min} or higher.`);
+        break;
+      case "feat":
+        if (!actor.feats.includes(req.slug)) problems.push(`Needs the feat ${req.name}.`);
+        break;
+      case "item":
+        if (!actor.items.some((item) => item.slug === req.slug && (item.equipped || item.held))) problems.push(`Needs ${req.name}, held or worn.`);
+        break;
+    }
+  }
+  return problems;
 }
 
 function base(input: PlanInput, summary: string, extra: Partial<PlannedOutcome> = {}): PlannedOutcome {
@@ -85,29 +137,35 @@ export const customProject: ActivityPlanner = {
     if (!phaseId) problems.push("Choose a phase.");
     return { inputs: { projectId, phaseId, statistic }, targetUuids: [], durationSeconds: null, problems };
   },
-  eligibility({ assignment, project }) {
+  eligibility({ assignment, project, actor }) {
     const problems: string[] = [];
     const phase = phaseOf(project, assignment.inputs.phaseId);
+    const statistic = typeof assignment.inputs.statistic === "string" ? assignment.inputs.statistic : "";
     if (!project) problems.push("That project no longer exists.");
     else if (project.project.status !== "active") problems.push("That project is no longer active.");
     else if (!phase) problems.push("That phase is not part of the project.");
-    else if (!workablePhases(project).some((p) => p.id === phase.id)) problems.push("That phase is complete or still waiting on another phase.");
+    else if (!unlockedPhases(project).some((p) => p.id === phase.id)) problems.push("That phase is complete or still waiting on another phase.");
+    else {
+      if (project.project.phases[phase.id]?.started !== true) problems.push("Start the phase first: its materials come from the project's stockpile.");
+      if (statistic && !phase.skills.includes(statistic)) problems.push(`${skillName(statistic)} is not one of this phase's skills.`);
+      problems.push(...requirementProblems(phase, actor, statistic || phase.skills[0] || ""));
+    }
     return { problems, warnings: [], gmDecisions: ["Custom projects are house rules defined by the GM, not rules as written."] };
   },
   suggest({ assignment, project }) {
     const phase = phaseOf(project, assignment.inputs.phaseId);
     const chosen = typeof assignment.inputs.statistic === "string" && assignment.inputs.statistic ? [assignment.inputs.statistic] : [];
     const statistics = [...new Set([...chosen, ...(phase?.skills ?? [])])];
-    if (!phase) return { statistics, dc: null, dcNote: "Set by the GM", secret: false };
+    if (!phase) return { statistics, dc: null, dcNote: "Set by the GM", secret: false, secretAllowed: false };
     switch (phase.dc.type) {
       case "fixed":
-        return { statistics, dc: phase.dc.value, dcNote: "Fixed by the project", secret: false };
+        return { statistics, dc: phase.dc.value, dcNote: "Fixed by the project", secret: false, secretAllowed: false };
       case "level": {
         const dc = levelBasedDC(phase.dc.level) + DC_ADJUSTMENTS[phase.dc.adjustment];
-        return { statistics, dc, dcNote: `Level ${phase.dc.level} (${phase.dc.adjustment})`, secret: false };
+        return { statistics, dc, dcNote: `Level ${phase.dc.level} (${phase.dc.adjustment})`, secret: false, secretAllowed: false };
       }
       case "gm":
-        return { statistics, dc: null, dcNote: "Set by the GM", secret: false };
+        return { statistics, dc: null, dcNote: "Set by the GM", secret: false, secretAllowed: false };
     }
   },
   accrue(assignment, days) {
@@ -116,44 +174,36 @@ export const customProject: ActivityPlanner = {
   actions({ assignment, project }) {
     const phase = phaseOf(project, assignment.inputs.phaseId);
     if (!project || !phase || project.project.status !== "active") return [];
-    const actions = [];
-    if (phase.costs.length > 0 && !project.costsPaid.includes(phase.id)) actions.push({ id: "project-costs", labelKey: "PF2EAM.Action.projectCosts", needsCheck: false });
-    if (jobOf(assignment.job).banked >= phase.cadenceDays && !project.project.phases[phase.id]?.completed) {
-      actions.push({ id: "project-check", labelKey: "PF2EAM.Action.projectCheck", needsCheck: true });
-    }
-    return actions;
+    const state = project.project.phases[phase.id];
+    if (!state?.started || state.completed) return [];
+    return jobOf(assignment.job).banked >= nextCheckDays(project.project, phase) ? [{ id: "project-check", labelKey: "PF2EAM.Action.projectCheck", needsCheck: true }] : [];
   },
   planAction(input, actionId) {
     const rec = input.project ?? null;
     const phase = phaseOf(rec, input.assignment.inputs.phaseId);
     if (!rec || !phase) return base(input, "The project or phase no longer exists.", { gmDecisions: ["Reassign this character to an existing project."] });
-    if (actionId === "project-costs") {
-      const steps = projectCostEffect(rec, phase.id, input.assignment.actorUuid);
-      return base({ ...input, method: "no-check", degree: null }, `Paid the costs of ${phase.name}.`, {
-        steps,
-        projectCosts: { projectId: rec.project.id, phaseId: phase.id, projectRevision: rec.project.revision, payerUuid: input.assignment.actorUuid },
-      });
-    }
     if (actionId !== "project-check") return base(input, "Nothing to do.");
     if (input.secret) throw new DomainError("secret-leak", "Project progress is shared with players, so a project check cannot be secret.");
     if (input.degree === null) throw new DomainError("invalid-outcome", "Roll or enter the check first.");
     const job = jobOf(input.assignment.job);
-    if (job.banked < phase.cadenceDays) throw new DomainError("not-due", `This phase needs ${phase.cadenceDays} day(s) of work per check.`);
-    const effect = previewProjectWork(rec, { projectId: rec.project.id, phaseId: phase.id, degree: input.degree, recipientUuid: input.assignment.actorUuid }, input.worldTime);
+    const days = nextCheckDays(rec.project, phase);
+    if (job.banked < days) throw new DomainError("not-due", `This check needs ${days} work-day(s) of work.`);
+    const effect = previewProjectWork(rec, { projectId: rec.project.id, phaseId: phase.id, degree: input.degree, days, recipientUuid: input.assignment.actorUuid }, input.worldTime);
     const progress = effect.record.project.phases[phase.id]!;
-    const summary = `${DEGREE_LABELS[input.degree]}: ${effect.progressAdded >= 0 ? "+" : ""}${effect.progressAdded} on ${phase.name} (${progress.progress}/${phase.target})${
+    const sign = effect.progressAdded >= 0 ? "+" : "−";
+    const summary = `${DEGREE_LABELS[input.degree]}: ${sign}${formatWorkDays(Math.abs(effect.progressAdded))} work-days on ${phase.name} (${formatWorkDays(progress.progress)} of ${phase.workDays})${
       effect.phaseCompleted ? ", phase complete" : ""
     }${effect.projectCompleted ? ", project complete" : ""}.`;
     const contributors = new Set(Object.values(effect.record.project.contributions).filter((c) => c.phaseId === phase.id).map((c) => c.actorUuid)).size;
     const warnings =
-      progress.progress >= phase.target && !progress.completed
-        ? [`The target is reached, but the phase needs ${phase.requiredContributors} different contributors (${contributors} so far).`]
+      progress.progress >= phaseTarget(phase) && !progress.completed
+        ? [`The work is done, but the phase needs ${phase.requiredContributors} different characters (${contributors} so far).`]
         : [];
     return base(input, summary, {
       steps: effect.steps,
       warnings,
-      job: { ...input.assignment.job, banked: job.banked - phase.cadenceDays },
-      projectWork: { projectId: rec.project.id, phaseId: phase.id, projectRevision: rec.project.revision, degree: input.degree, recipientUuid: input.assignment.actorUuid },
+      job: { ...input.assignment.job, banked: job.banked - days },
+      projectWork: { projectId: rec.project.id, phaseId: phase.id, projectRevision: rec.project.revision, degree: input.degree, days, recipientUuid: input.assignment.actorUuid },
     });
   },
   plan(input) {
@@ -162,7 +212,7 @@ export const customProject: ActivityPlanner = {
     return {
       ...base({ ...input, method: "no-check", degree: null }, "Stopped working on the project."),
       keepOpen: false,
-      warnings: banked > 0 ? [`${banked} banked day(s) not yet covered by a check will not count.`] : [],
+      warnings: banked > 0 ? [`${banked} work-day(s) not yet covered by a check will not count.`] : [],
     };
   },
 };
