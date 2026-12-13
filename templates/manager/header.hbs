@@ -64,6 +64,20 @@
     </div>
   {{/if}}
 
+  {{#if view.inbox.length}}
+    <section class="pf2eam-banner pf2eam-banner--info pf2eam-inbox" aria-labelledby="pf2eam-inbox-title">
+      <h3 id="pf2eam-inbox-title"><i class="fa-solid fa-envelope" inert></i> {{localize "PF2EAM.Inbox.title" count=view.inbox.length}}</h3>
+      <ul class="pf2eam-inbox-list">
+        {{#each view.inbox as |item|}}
+          <li>
+            <span><strong>{{item.label}}</strong>{{#if item.detail}} <span class="pf2eam-detail">{{item.detail}}</span>{{/if}}</span>
+            <button type="button" data-action="showRequest" data-roster-key="{{item.rosterKey}}" data-target="{{item.target}}" data-actor-uuid="{{item.actorUuid}}">{{localize "PF2EAM.Inbox.show"}}</button>
+          </li>
+        {{/each}}
+      </ul>
+    </section>
+  {{/if}}
+
   {{#if view.attention.length}}
     <section class="pf2eam-banner pf2eam-banner--warn pf2eam-attention" aria-labelledby="pf2eam-attention-title">
       <h3 id="pf2eam-attention-title">{{localize "PF2EAM.Operation.attention"}}</h3>

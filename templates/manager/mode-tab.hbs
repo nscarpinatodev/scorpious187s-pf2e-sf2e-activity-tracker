@@ -6,7 +6,7 @@
     </p>
     <span class="pf2eam-spacer"></span>
     {{#unless mode.isExploration}}
-      {{#if @root.view.calendarAvailable}}<button type="button" data-action="openCalendar"><i class="fa-solid fa-calendar-days" inert></i> {{localize "PF2EAM.Calendar.open"}}</button>{{/if}}
+      {{#if @root.view.calendarAvailable}}<button type="button" data-action="openCalendar"><i class="fa-solid fa-calendar-days" inert></i> {{localize "PF2EAM.Calendar.open"}}{{#if @root.view.calendarPending}} <span class="pf2eam-tag pf2eam-cal-tab-pending"><i class="fa-solid fa-envelope" inert></i> {{localize "PF2EAM.Calendar.pendingCount" count=@root.view.calendarPending}}</span>{{/if}}</button>{{/if}}
     {{/unless}}
     {{#if @root.view.canAdvance}}
       {{#if mode.isExploration}}

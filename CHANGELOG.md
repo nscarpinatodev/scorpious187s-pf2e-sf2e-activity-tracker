@@ -2,6 +2,34 @@
 
 All notable changes to this module.
 
+## 0.3.1 — 2026-12-13
+
+- **Fixed: a player's plan that keeps an accepted activity and adds another could not be accepted.**
+  The GM's Accept failed with "That task is no longer on the calendar" (accepted activities with no
+  days worked were deleted before the new days were applied), so the player stayed at "Waiting for
+  the GM". Activities the new plan still uses are now kept.
+- **The GM always knows what players have sent.** Before, a request showed only in that
+  character's row, on the tab for its kind, in the party that was selected, and a downtime plan only
+  inside the calendar window; nothing announced either. Now:
+  - **Waiting for you**, at the top of the Activity Manager on every tab, lists every activity
+    request and downtime plan from every party, each with a **Show** button that goes to where it
+    is answered (the right party and tab, or the calendar on that character's tab).
+  - When a request or plan arrives, the GM gets a notification and a chat card only GMs see, which
+    stays in the chat log. A request that was accepted automatically says so the same way.
+  - A GM who logs in while requests are waiting gets a notification that stays until dismissed.
+  - The Downtime calendar button shows how many plans are waiting, and the calendar marks those
+    characters' tabs **Plan waiting** and opens on one of them.
+- A long "Changes that need you" list now scrolls in its own box instead of squeezing the tabs out
+  of the window.
+- **Fixed: long dialogs ran off the screen with no scroll bar.** The "Run downtime" preview for a
+  large party could be taller than the window, hiding its button. Its list of characters now
+  scrolls, with the clock choice and the button kept in view, and the dialog is wider. Every other
+  dialog of the module scrolls too when it is taller than the screen.
+- **The player is told what the GM decided.** Accepting or rejecting a plan posts a chat card to
+  the character's players, with a notification. After an accept, the player's calendar shows the
+  accepted activities instead of the old draft (which could be sent again by mistake, proposing the
+  same activities twice).
+
 ## 0.3.0 — 2026-11-29
 
 - **SF2e credits.** In an SF2e world money is shown, entered and paid in credits: income goes onto

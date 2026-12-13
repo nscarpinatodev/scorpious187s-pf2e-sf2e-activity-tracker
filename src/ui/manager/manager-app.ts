@@ -93,6 +93,7 @@ export class ManagerApp extends HandlebarsApplicationMixin(ApplicationV2) {
       openCalendar: ManagerApp.#onOpenCalendar,
       startPhase: ManagerApp.#onStartPhase,
       depositStockpile: ManagerApp.#onDepositStockpile,
+      showRequest: ManagerApp.#onShowRequest,
       addCrew: ManagerApp.#onAddCrew,
       crewCheck: ManagerApp.#onCrewCheck,
       crewResume: ManagerApp.#onCrewResume,
@@ -193,6 +194,9 @@ export class ManagerApp extends HandlebarsApplicationMixin(ApplicationV2) {
       // The handoff applies pf2e compendium effects; sf2e has not been audited for it.
       handoffSupported: game.system.id === "pf2e",
       calendarAvailable: this.#controller.calendarActivities().length > 0,
+      calendarPlans: game.user.isGM
+        ? rosters.flatMap((roster) => this.#controller.planProposals(roster.key).map((p) => ({ rosterKey: roster.key, actorUuid: p.actorUuid, attestedUserId: p.attestedUserId })))
+        : [],
       systemId: game.system.id,
       events: game.user.isGM ? { tables: listRollTables(), tableUuid: eventsTable(), every: eventsEvery() } : undefined,
       viewer: { userId: game.user.id, isGM: game.user.isGM },
@@ -713,6 +717,24 @@ export class ManagerApp extends HandlebarsApplicationMixin(ApplicationV2) {
       const ok = await foundry.applications.api.DialogV2.confirm({ window: { title: localize("PF2EAM.Crew.remove") }, content: `<p>${foundry.utils.escapeHTML(localize("PF2EAM.Crew.removeConfirm"))}</p>` });
       if (ok) await this.#controller.removeCrew(crewId);
     });
+  }
+
+  /** Goes to where a waiting request can be answered: its party and tab, or the downtime calendar. */
+  static async #onShowRequest(this: ManagerApp, _event: PointerEvent, target: HTMLElement): Promise<void> {
+    const { rosterKey, target: to, actorUuid } = target.dataset;
+    if (!rosterKey || !to) return;
+    if (to === "calendar") {
+      await CalendarApp.open(this.#controller, { rosterKey, view: actorUuid });
+      return;
+    }
+    if (!isMode(to)) return;
+    this.#selectedRosterKey = rosterKey;
+    await this.render();
+    this.changeTab(to, TAB_GROUP);
+    const row = actorUuid ? [...this.element.querySelectorAll<HTMLElement>(`section[data-tab="${to}"] [data-actor-uuid]`)].find((el) => el.dataset.actorUuid === actorUuid) : undefined;
+    // Focus the first answer button without letting focus pick the scroll position, then centre the request.
+    row?.querySelector<HTMLElement>(".pf2eam-proposal button")?.focus({ preventScroll: true });
+    (row?.querySelector<HTMLElement>(".pf2eam-proposal") ?? row)?.scrollIntoView({ block: "center" });
   }
 
   static #onOpenCalendar(this: ManagerApp): void {

@@ -635,9 +635,11 @@ export function replacePlanRow(
       "too-many-tasks",
       "A character can have at most 20 tasks on one calendar.",
     );
-  // Tasks not yet worked on are replaced by the proposal; carried work is kept.
+  // Tasks the proposal no longer uses are dropped, unless work was already done on them. Tasks its
+  // days still name are kept: a player who adds a second activity keeps the first one as it is.
+  const stillUsed = new Set(command.days.filter((d): d is string => d !== null));
   for (const [id, task] of Object.entries(row.tasks))
-    if (task.daysWorked === 0) delete row.tasks[id];
+    if (task.daysWorked === 0 && !stillUsed.has(id)) delete row.tasks[id];
   const ids = new Map<string, string>();
   for (const [key, task] of Object.entries(command.newTasks)) {
     if (!command.allowed.has(task.activityId))

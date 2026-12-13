@@ -879,3 +879,82 @@
 .pf2e-activity-manager .pf2eam-crew--halted {
   border-color: var(--color-level-error);
 }
+
+/* A player's plan is waiting for the GM. */
+.pf2e-activity-manager .pf2eam-cal-tab-pending {
+  border-color: var(--color-level-warning);
+  color: var(--color-level-warning);
+  font-weight: bold;
+}
+
+/*
+ * Dialogs never grow taller than the screen: their content scrolls and the buttons stay in view.
+ * Foundry sizes a dialog to its content, so a long preview (a downtime run for a whole party) would
+ * otherwise run off the bottom with no way to reach the button. About 12rem is left for the window
+ * header, the footer buttons and the margins.
+ */
+.pf2e-activity-manager.pf2eam-dialog {
+  max-height: calc(100vh - 12rem);
+  overflow-y: auto;
+}
+
+/* With a scrolling part of its own, the dialog is a column and only that part scrolls. */
+.pf2e-activity-manager.pf2eam-dialog:has(> .pf2eam-dialog-scroll) {
+  display: flex;
+  flex-direction: column;
+  overflow-y: hidden;
+}
+
+.pf2e-activity-manager.pf2eam-dialog:has(> .pf2eam-dialog-scroll) > * {
+  flex: 0 0 auto;
+}
+
+/* A dialog's long part scrolls by itself, so what follows it (a choice to make) stays in view. */
+.pf2e-activity-manager.pf2eam-dialog > .pf2eam-dialog-scroll {
+  flex: 1 1 auto;
+  min-height: 6rem;
+  overflow-y: auto;
+  padding-right: 0.5rem;
+  border-block: 1px solid var(--color-border);
+}
+
+/* The GM's inbox: what players have sent that waits for an answer. */
+.pf2e-activity-manager .pf2eam-inbox h3 {
+  margin: 0 0 4px;
+  font-size: var(--font-size-14);
+}
+
+.pf2e-activity-manager .pf2eam-inbox-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 9rem;
+  overflow-y: auto;
+}
+
+.pf2e-activity-manager .pf2eam-inbox-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 0;
+}
+
+.pf2e-activity-manager .pf2eam-inbox-list button {
+  flex: none;
+  width: auto;
+}
+
+/*
+ * The header's lists never squeeze the tabs out of the window: a long list of changes that need
+ * the GM scrolls inside its own box, as the inbox does.
+ */
+.pf2e-activity-manager .pf2eam-header .pf2eam-attention {
+  flex: 0 1 auto;
+  max-height: 30vh;
+  overflow-y: auto;
+}
+
+.pf2e-activity-manager .pf2eam-header .pf2eam-inbox {
+  flex: none;
+}

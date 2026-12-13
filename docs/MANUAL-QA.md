@@ -192,6 +192,73 @@ Run the whole checklist in an SF2e 1.7.2 world and record it separately, plus:
 | 2026-11-29 | Claude (GM) | 14.371 | **SF2e 1.7.2**, Calendaria 1.4.11 | working tree after 0.2.0 | Others active | Run 12: SF2e credits, Earn Income, cost of living, events, average progress, projects, sound length | Pass after fixes |
 | 2026-11-29 | Claude (GM) | 14.371 | **SF2e 1.7.2**, Calendaria 1.4.11 | working tree after e7fb3e5 | Others active | Run 13: NPC crews on projects | Pass after a fix |
 | 2026-11-29 | Claude (GM) | 14.371 | **SF2e 1.7.2**, Calendaria 1.4.11 | working tree after 732c6f9 | Others active | Run 14: Starfinder work sounds and the city clip | Pass |
+| 2026-12-12 | Claude (GM + QA Player 2) | 14.371 | PF2e 8.7.2 | working tree after 0.3.0 | Others active | Run 15: a player's plan split between activities | Fail, then pass after fixes |
+| 2026-12-12 | Claude (GM + QA Player 2) | 14.371 | PF2e 8.7.2 | working tree after 0.3.0 | Others active | Run 16: does the GM always learn of a player's selection | Fail, then pass after changes |
+| 2026-12-12 | Owner (GM, desktop app) + Claude (QA Player 2) | 14.371 | PF2e 8.7.2 | working tree after 0.3.0 | Others active | Run 17: live test of requests and plans reaching the GM | Pass |
+
+## Run 17 — 2026-12-12, live test with the owner as GM (PF2e)
+
+The owner ran Foundry (desktop app, "PF2e Bugtest World") and was the Gamemaster; Claude was QA
+Player 2 in a browser. The installed module files were compared with the build and were identical.
+What the GM saw is the owner's report; the player's side was read by Claude.
+
+| Case | Result |
+|---|---|
+| Sent while no GM was connected: a Search request and a plan adding Retrain to three accepted activities | Pass. Owner: "I see both". Both were accepted; the player then had Search active and Earn Income ×3, Long-Term Rest, Retrain, Subsist on the calendar |
+| The GM ran that calendar | Results showed on the player's calendar. Earn Income did 0 days ("Not trained in that skill"): QA C2 is trained in nothing |
+| Sent while the GM was connected: a Scout request | Pass. GM-only chat card posted 2 s later; owner confirmed it appeared; accepted, and Scout replaced Search |
+| New 7-day calendar; plan sent: Retrain (carried over) days 1–3, Subsist days 4–5, Long-Term Rest day 6, day 7 free | Pass. GM-only chat card posted the same second; accepted 5 s later |
+| The player is told | Pass. Notification "The GM has answered your downtime plan for QA C2 (Player 2). See the chat." and a chat card "The GM accepted the plan: days 1–3 Retrain; days 4–5 Subsist; day 6 Long-Term Rest; day 7 free."; the open calendar showed the accepted plan |
+| Server error log during the test | Only "Failed to refresh UPnP mapping" |
+
+Not run live: a rejected plan, automatic acceptance, two parties.
+
+## Run 16 — 2026-12-12, does the GM always learn of a player's selection (PF2e)
+
+Owner report: "there's no way for the GM to know when a player has made their activity selections.
+Sometimes it pops up in the main activity manager window, but sometimes it doesn't." World "PF2e
+Bugtest World", headless server started and stopped by Claude; GM on localhost, QA Player 2 on
+127.0.0.1.
+
+What 0.3.0 did, from the code and Run 15: a request showed only in that character's row, on the tab
+for its mode (Exploration or Downtime), in the selected party; a downtime plan only in the calendar
+window on that character's tab; nothing was announced; a request accepted automatically (the
+setting) just changed the row. That is the "sometimes".
+
+| Case | Result after the changes |
+|---|---|
+| GM not connected: the player sent a Subsist request and a downtime plan | Pass. On logging in, the GM got "Players have sent 2 request(s) that are waiting for you…" (stays until dismissed); the manager, opened on the Exploration tab, listed both under "Waiting for you (2)" |
+| "Show" on the request | Pass after a fix. Switched to the Downtime tab with the request in view and Accept focused. First try: the request was half out of view, and a long "Changes that need you" list left the tab 24 px of room; that list now scrolls in its own box |
+| "Show" on the plan | Pass. Opened the calendar on QA C2's tab, marked "Plan waiting" |
+| GM connected, manager closed: the player asked for Search (Exploration) | Pass. Notification and a chat card whispered to GMs only: "QA Player 2 asked for Search for QA C2 (Player 2) (Exploration). It is listed at the top of the Activity Manager." |
+| GM connected: the player sent a downtime plan | Pass. Notification and GM-only chat card |
+| Automatic acceptance on: the player asked for Hustle (track only) | Pass. Accepted, and the GM got "…was accepted automatically." (a chat card was added for this after the run; not re-run) |
+| Manager on the Library tab | Pass. All three waiting items listed at the top |
+| Player's view | Pass. No "Waiting for you" list for players |
+
+Not run: two parties at once (unit-tested), a second GM (the chat card is posted by the active GM
+only, by design), a request already pending when automatic acceptance is switched on (it stays in
+the list until answered).
+
+## Run 15 — 2026-12-12, a player's plan split between activities (PF2e)
+
+Owner report: "Splitting between two different activities doesn't work from the player
+standpoint, it just hangs sending to the GM." World "PF2e Bugtest World", started headless by
+Claude (`node main.js --world=pf2e-bugtest-world --noupnp`) and stopped afterwards; GM on localhost,
+QA Player 2 on 127.0.0.1. Stored state upgraded from schema 5 to 7.
+
+| Check | Result |
+|---|---|
+| New plan, two new activities (Earn Income days 1–3, Long-Term Rest days 4–6), Send | Pass on 0.3.0: "Your plan was sent to the GM"; the GM's calendar showed it and Accept worked |
+| GM is told | **Fail on 0.3.0:** no notification; the plan showed only in the calendar window on that character's tab. Fixed: a notification that stays, "1 waiting" on the Downtime calendar button, a "Plan waiting" tab marker, and the calendar opens on that tab |
+| Player's window after the GM accepts | **Fail on 0.3.0:** it kept the old draft (`n1`, `n2` as new activities) with "Send to the GM"; sending again proposed the accepted activities a second time. Fixed: the draft is dropped when the character's accepted days change |
+| Plan that keeps accepted activities and adds another (day 6 → Subsist), Send, Accept | **Fail on 0.3.0, the reported bug:** Accept warned "That task is no longer on the calendar" and changed nothing, leaving the player at "Waiting for the GM". Fixed in `replacePlanRow`. After the fix: accepted, three tasks, the first two kept by ID |
+| Player is told | Pass after the change: reject and accept each posted a chat card to the player ("The GM accepted the plan: days 1–3 Earn Income; day 4 Long-Term Rest; day 5 free; day 6 Subsist.") and a notification |
+| Activity request from the Downtime tab | Pass after the change: the GM got "QA Player 2 asked for Subsist for QA C2 (Player 2). Accept or reject it on the Downtime tab." |
+
+| "Run downtime" preview taller than the window (owner report, with a screenshot of a party of eight) | **Fail on 0.3.0:** the dialog grew with its content and had no scroll bar. Fixed in CSS. Checked with the real dialog at a 1100 × 500 window: the character list scrolled (468 px of content in 281 px), the clock checkbox and "Run the days" stayed in view, the window ended 33 px above the bottom. "Grant days" kept its layout. Not checked with eight characters: the test party has three |
+
+Left in the PF2e test world: a 6-day calendar in planning with QA C2's three accepted tasks.
 
 ## Run 14 — 2026-11-29, Starfinder work sounds (SF2e)
 

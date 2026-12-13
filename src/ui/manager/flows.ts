@@ -69,12 +69,12 @@ function readForm(form: HTMLFormElement | null | undefined): FormValues {
   return values;
 }
 
-async function formDialog(title: string, content: string, okLabel: string): Promise<FormValues | null> {
+async function formDialog(title: string, content: string, okLabel: string, width = 480): Promise<FormValues | null> {
   const result = await DialogV2.prompt({
     window: { title },
     content,
     rejectClose: false,
-    position: { width: 480 },
+    position: { width },
     ok: { label: okLabel, callback: (_event, button) => readForm(button.form) },
     render: (_event: unknown, dialog: { element: HTMLElement }) => wireItemDrops(dialog.element),
   });
@@ -844,10 +844,11 @@ export async function runCalendarFlow(controller: ActivityController, rosterKey:
   const range =
     preview.days === 1 ? dayLabel(preview.fromDay) : localize("PF2EAM.Calendar.range", { from: dayLabel(preview.fromDay), to: dayLabel(preview.toDay - 1) });
   const stops = preview.finishes ? "" : `<p class="pf2eam-hint">${esc(localize("PF2EAM.Calendar.stopsAt", { day: dayLabel(preview.toDay) }))}</p>`;
-  const content = `<div class="pf2e-activity-manager pf2eam-dialog">${stops}${sections}<label class="pf2eam-radio"><input type="checkbox" name="advanceClock" checked> ${esc(
+  // The list of characters scrolls; the clock choice stays in view under it, above the button.
+  const content = `<div class="pf2e-activity-manager pf2eam-dialog">${stops}<div class="pf2eam-dialog-scroll" tabindex="0">${sections}</div><label class="pf2eam-radio"><input type="checkbox" name="advanceClock" checked> ${esc(
     localize(dawn ? "PF2EAM.Calendar.advanceClockDawn" : "PF2EAM.Calendar.advanceClock", { days: preview.days }),
   )}</label></div>`;
-  const values = await formDialog(localize("PF2EAM.Calendar.runTitle", { days: preview.days, range }), content, localize("PF2EAM.Calendar.run"));
+  const values = await formDialog(localize("PF2EAM.Calendar.runTitle", { days: preview.days, range }), content, localize("PF2EAM.Calendar.run"), 640);
   if (!values) return;
   await controller.applyPlanRun(preview, { advanceClock: values.advanceClock === true });
 }

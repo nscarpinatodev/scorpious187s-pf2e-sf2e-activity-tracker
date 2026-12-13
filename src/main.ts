@@ -2,13 +2,14 @@ import {
   AttestationTracker,
   clearCalendarProposal,
   clearProposal,
+  proposalChanges,
   readCalendarProposals,
   readProposals,
   userOwnsActor,
   writeCalendarProposal,
   writeProposal,
 } from "./adapters/authority.ts";
-import { postResultCard } from "./adapters/cards.ts";
+import { postGmNotice, postResultCard } from "./adapters/cards.ts";
 import { CalendarApp } from "./ui/calendar/calendar-app.ts";
 import { evaluateEnvironment, localize, log, logError, newId, notify, readEnvironment } from "./adapters/foundry.ts";
 import { snapshotRosters } from "./adapters/pf2e.ts";
@@ -27,7 +28,7 @@ import { DOWNTIME_PLANNERS, SF2E_PLANNERS } from "./rules/downtime-planners.ts";
 import { customProject, customProjectActivity } from "./rules/project-planner.ts";
 import { createApi } from "./api.ts";
 import { ActivityController } from "./app/controller.ts";
-import { isSupportedSystem, MODULE_ID, TEMPLATES } from "./constants.ts";
+import { isSupportedSystem, MODULE_ID, PROPOSAL_FLAG_KEYS, TEMPLATES } from "./constants.ts";
 import { ActivityRegistry } from "./domain/registry.ts";
 import { currencyOf, setCurrency } from "./domain/money.ts";
 import { builtinActivities } from "./rules/builtin.ts";
@@ -52,6 +53,55 @@ const attestations = new AttestationTracker();
 let controller: ActivityController | null = null;
 let emitStatus: () => void = () => undefined;
 let onChange: () => void = () => undefined;
+
+/**
+ * A request that sits on an actor is easy to miss, so say so: a GM is told when a player sends a
+ * downtime plan or asks for an activity (unless it was accepted automatically), and a player is told
+ * when the GM answers their plan. Notifications only; nothing here changes anything.
+ */
+function announceProposals(actor: FoundryActor, changed: unknown, userId: string): void {
+  if (userId === game.user.id) return;
+  const sender = game.users.get(userId)?.name ?? localize("PF2EAM.Calendar.aPlayer");
+  for (const change of proposalChanges(actor, changed)) {
+    if (game.user.isGM && change.state === "set") {
+      if (change.slot === "calendar") {
+        tellGMs(localize("PF2EAM.Alert.planSent", { user: sender, actor: actor.name }));
+        continue;
+      }
+      // An activity request may be accepted automatically a moment later: say which it was.
+      const id = (change.raw as { id?: unknown }).id;
+      const activityId = (change.raw as { activityId?: unknown }).activityId;
+      const slot = change.slot;
+      setTimeout(() => {
+        const activity = typeof activityId === "string" ? localize(registry.get(activityId)?.labelKey ?? "PF2EAM.UnknownActivity") : localize("PF2EAM.UnknownActivity");
+        const still = (actor.flags[MODULE_ID]?.[PROPOSAL_FLAG_KEYS[slot]] as { id?: unknown } | undefined)?.id;
+        if (still === id) {
+          tellGMs(localize("PF2EAM.Alert.requestSent", { user: sender, actor: actor.name, activity, tab: localize(`PF2EAM.Tab.${slot}`) }));
+        } else if (typeof id === "string" && controller?.snapshot().load.state.processedProposals.includes(id)) {
+          tellGMs(localize("PF2EAM.Alert.autoAccepted", { user: sender, actor: actor.name, activity }));
+        }
+      }, 1500);
+    } else if (!game.user.isGM && change.state === "cleared" && change.slot === "calendar" && actor.isOwner) {
+      ui.notifications.info(localize("PF2EAM.Alert.planAnswered", { actor: actor.name }));
+    }
+  }
+}
+
+/**
+ * Tells the GMs something is waiting: a notification on this client and, from the one active GM
+ * only (so it is posted once), a chat card whispered to the GMs, which stays in the log.
+ */
+function tellGMs(text: string): void {
+  ui.notifications.info(text);
+  if (game.user.isActiveGM) postGmNotice(localize("PF2EAM.Title"), text).catch((error: unknown) => logError("Could not post the notice to chat.", error));
+}
+
+/** What players have sent that still waits for the GM: activity requests and downtime plans, over all parties. */
+function waitingCount(active: ActivityController): number {
+  const { rosters, proposals } = active.snapshot();
+  const plans = new Set(rosters.flatMap((roster) => active.planProposals(roster.key).map((p) => p.actorUuid)));
+  return new Set(proposals.map((p) => `${p.actorUuid}|${p.slot}`)).size + plans.size;
+}
 
 function open(options?: { rosterKey?: string; tab?: string }): Promise<void> {
   if (!controller || !game.ready) {
@@ -191,6 +241,7 @@ Hooks.once("ready", () => {
     attestations.observe(actor, changed, userId);
     onChange();
     process();
+    announceProposals(actor, changed, userId);
   });
   Hooks.on("createActor", () => onChange());
   Hooks.on("deleteActor", () => onChange());
@@ -213,5 +264,12 @@ Hooks.once("ready", () => {
 
   process();
   sync();
+  // A GM who was away when requests came in is told on arriving (after automatic acceptance has run).
+  if (game.user.isGM) {
+    setTimeout(() => {
+      const count = waitingCount(active);
+      if (count > 0) ui.notifications.info(localize("PF2EAM.Alert.waitingAtLogin", { count }), { permanent: true });
+    }, 2000);
+  }
   log(`ready (state schema v${active.snapshot().load.state.schemaVersion}, ${registry.all().length} activities)`);
 });

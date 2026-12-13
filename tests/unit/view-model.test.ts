@@ -437,3 +437,45 @@ describe("formatDuration", () => {
     expect(formatDuration(seconds, localizeEcho)).toBe(expected);
   });
 });
+
+describe("the GM's inbox: everything players sent that waits for an answer", () => {
+  const request = (actorUuid: string, slot: "exploration" | "downtime", activityId: string, id: string): SlotProposal => ({
+    actorUuid,
+    slot,
+    raw: proposal({ id, mode: slot, activityId }),
+    attestedUserId: PLAYER_ONE,
+  });
+
+  it("lists requests from every party and both tabs, whatever party and tab are showing", () => {
+    const proposals = [request(VALEROS, "exploration", "pf2e.search", "PROPOSAL00000001"), request(EZREN, "downtime", "pf2e.subsist", "PROPOSAL00000002")];
+    // Party A is selected; Ezren is in Party B and his request is for the other tab.
+    const view = buildManagerView(input({ viewer: GM, proposals, selectedRosterKey: PARTY_A }));
+    const by = `PF2EAM.History.requestedBy{"name":"user:${PLAYER_ONE}"}`;
+    expect(view.inbox).toEqual([
+      { kind: "request", rosterKey: PARTY_A, actorUuid: VALEROS, target: "exploration", label: "Valeros: PF2EAM.Activity.search", detail: `PF2EAM.Tab.exploration · ${by} · Party A` },
+      { kind: "request", rosterKey: PARTY_B, actorUuid: EZREN, target: "downtime", label: "Ezren: PF2EAM.Activity.subsist", detail: `PF2EAM.Tab.downtime · ${by} · Party B` },
+    ]);
+  });
+
+  it("lists downtime plans sent from the calendar", () => {
+    const view = buildManagerView(input({ viewer: GM, calendarPlans: [{ rosterKey: PARTY_A, actorUuid: KYRA, attestedUserId: null }] }));
+    expect(view.inbox).toEqual([{ kind: "plan", rosterKey: PARTY_A, actorUuid: KYRA, target: "calendar", label: "Kyra: PF2EAM.Inbox.plan", detail: "PF2EAM.Calendar.title · Party A" }]);
+    expect(view.calendarPending).toBe(1);
+  });
+
+  it("still lists a request the GM cannot accept as it is, with what is wrong", () => {
+    // A request based on an assignment that has since changed.
+    const stale: SlotProposal = { actorUuid: VALEROS, slot: "exploration", raw: proposal({ baseAssignmentId: "GONE000000000001", baseRevision: 3 }), attestedUserId: null };
+    const [item] = buildManagerView(input({ viewer: GM, proposals: [stale] })).inbox;
+    expect(item).toMatchObject({ kind: "request", actorUuid: VALEROS });
+    expect(item!.detail).toContain("PF2EAM.Rejection.stale");
+  });
+
+  it("lists a character once, even in two rosters, and is empty for players and when nothing waits", () => {
+    const both = [roster(PARTY_A, "Party A", [actor(VALEROS, "Valeros")]), roster("roster:CUSTOM0000000001", "Shore party", [actor(VALEROS, "Valeros")])];
+    const proposals = [request(VALEROS, "exploration", "pf2e.search", "PROPOSAL00000001")];
+    expect(buildManagerView(input({ viewer: GM, rosters: both, proposals })).inbox).toHaveLength(1);
+    expect(buildManagerView(input({ viewer: PLAYER, proposals })).inbox).toEqual([]);
+    expect(buildManagerView(input({ viewer: GM })).inbox).toEqual([]);
+  });
+});

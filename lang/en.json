@@ -921,7 +921,10 @@
       "progress": "{ran} of {days} days run",
       "advanceClockDawn": "Also move the world clock on, day by day to each dawn (Calendaria)",
       "stopsAt": "The run stops before {day}, which needs a check. It is asked for after these days.",
-      "checksDue": "{day} needs {count} check(s). They are listed under Checks; run on once they are in."
+      "checksDue": "{day} needs {count} check(s). They are listed under Checks; run on once they are in.",
+      "planWaiting": "Plan waiting",
+      "plansWaiting": "Plans waiting for you: {names}. Open each character's tab to accept or reject it.",
+      "pendingCount": "{count} waiting"
     },
     "Money": {
       "credstick": "Credstick"
@@ -973,6 +976,18 @@
         "halted": "Halted",
         "done": "Done"
       }
+    },
+    "Alert": {
+      "planSent": "{user} sent a downtime plan for {actor}. It is listed at the top of the Activity Manager.",
+      "requestSent": "{user} asked for {activity} for {actor} ({tab}). It is listed at the top of the Activity Manager.",
+      "planAnswered": "The GM has answered your downtime plan for {actor}. See the chat.",
+      "autoAccepted": "{user}'s request for {activity} for {actor} was accepted automatically.",
+      "waitingAtLogin": "Players have sent {count} request(s) that are waiting for you. Open the Activity Manager: they are listed at the top."
+    },
+    "Inbox": {
+      "title": "Waiting for you ({count})",
+      "plan": "downtime plan",
+      "show": "Show"
     }
   }
 }

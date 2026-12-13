@@ -272,4 +272,54 @@ describe("downtime calendar", () => {
     expect(row.tasks[taskId!]).toMatchObject({ activityId: "pf2e.earn-income", inputs: { taskLevel: 2 } });
     expect(rig.flags.size).toBe(0);
   });
+
+  it("accepts a plan split between two activities, and tells the player what was decided", async () => {
+    const rig = makeRig();
+    await rig.controller.createPlan(PARTY_A, 5);
+    rig.asPlayer();
+    await rig.controller.proposePlan(PARTY_A, KYRA, ["n1", "n1", "n2", "n2", null], {
+      n1: { activityId: "pf2e.earn-income", values: { taskLevel: "2", retryAfter: "0" } },
+      n2: { activityId: "pf2e.long-term-rest", values: {} },
+    });
+    rig.asGM();
+    await rig.controller.acceptPlanProposal(PARTY_A, KYRA);
+    const row = rig.plan().rows[KYRA]!;
+    const [earn, rest] = Object.values(row.tasks).map((t) => t.id);
+    expect(row.days).toEqual([earn, earn, rest, rest, null]);
+    expect(Object.values(row.tasks).map((t) => t.activityId)).toEqual(["pf2e.earn-income", "pf2e.long-term-rest"]);
+    // The player's window only says "waiting" until the GM acts: a card says what was accepted.
+    expect(rig.cards.at(-1)).toMatchObject({ actorUuid: KYRA, activityId: null, lines: ["The GM accepted the plan: days 1–2 pf2e.earn-income; days 3–4 pf2e.long-term-rest; day 5 free."] });
+
+    // The player keeps both accepted activities and gives the free day to a third. Accepting used
+    // to fail ("That task is no longer on the calendar"): accepted tasks with no days worked were
+    // deleted before the new days were applied, which left the player waiting for ever.
+    rig.asPlayer();
+    await rig.controller.proposePlan(PARTY_A, KYRA, [earn!, earn!, rest!, rest!, "n1"], { n1: { activityId: "pf2e.subsist", values: {} } });
+    rig.asGM();
+    await rig.controller.acceptPlanProposal(PARTY_A, KYRA);
+    const kept = rig.plan().rows[KYRA]!;
+    expect(kept.days.slice(0, 4)).toEqual([earn, earn, rest, rest]);
+    expect(kept.tasks[earn!]).toMatchObject({ activityId: "pf2e.earn-income", inputs: { taskLevel: 2 } });
+    expect(kept.tasks[kept.days[4]!]).toMatchObject({ activityId: "pf2e.subsist" });
+    expect(Object.keys(kept.tasks)).toHaveLength(3);
+    // A plan that drops an accepted activity removes it.
+    rig.asPlayer();
+    await rig.controller.proposePlan(PARTY_A, KYRA, [earn!, earn!, rest!, rest!, null], {});
+    rig.asGM();
+    await rig.controller.acceptPlanProposal(PARTY_A, KYRA);
+    expect(Object.keys(rig.plan().rows[KYRA]!.tasks).sort()).toEqual([earn, rest].sort());
+
+    // A second plan that changes some of the accepted days to another activity.
+    rig.asPlayer();
+    await rig.controller.proposePlan(PARTY_A, KYRA, [earn!, earn!, rest!, "n1", "n1"], { n1: { activityId: "pf2e.subsist", values: {} } });
+    rig.asGM();
+    await rig.controller.rejectPlanProposal(PARTY_A, KYRA);
+    expect(rig.flags.size).toBe(0);
+    expect(rig.plan().rows[KYRA]!.days).toEqual([earn, earn, rest, rest, null]);
+    expect(rig.cards.at(-1)!.lines[0]).toMatch(/^The GM did not accept the plan/);
+    // Rejecting with nothing pending says nothing.
+    const cards = rig.cards.length;
+    await rig.controller.rejectPlanProposal(PARTY_A, KYRA);
+    expect(rig.cards).toHaveLength(cards);
+  });
 });

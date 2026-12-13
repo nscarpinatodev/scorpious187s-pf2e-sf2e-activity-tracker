@@ -84,9 +84,12 @@
             <button type="button" role="tab" class="pf2eam-cal-tab {{#if active}}active{{/if}}" aria-selected="{{#if active}}true{{else}}false{{/if}}" data-action="viewTab" data-view="{{key}}">
               {{#if img}}<img class="pf2eam-portrait" src="{{img}}" alt="" width="24" height="24" loading="lazy">{{else}}<i class="fa-solid fa-users" inert></i>{{/if}}
               <span>{{label}}</span>
+              {{#if pending}}<span class="pf2eam-tag pf2eam-cal-tab-pending"><i class="fa-solid fa-envelope" inert></i> {{localize "PF2EAM.Calendar.planWaiting"}}</span>{{/if}}
             </button>
           {{/each}}
         </nav>
+
+        {{#if waiting}}<p class="pf2eam-banner pf2eam-banner--info"><i class="fa-solid fa-envelope" inert></i> {{waiting}}</p>{{/if}}
 
         {{#if month}}
           <div class="pf2eam-month" data-actor-uuid="{{month.row.actorUuid}}">

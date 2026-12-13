@@ -2,7 +2,7 @@
 
 How Scorpious187's PF2e & SF2e Activity Manager works at the table, from the GM's side.
 
-This guide describes version 0.3.0. Where it says "PF2e only",
+This guide describes version 0.3.1. Where it says "PF2e only",
 Starfinder (SF2e) worlds track the activity but never roll or change anything. In SF2e, Earn Income,
 custom projects, cost of living and downtime events do work, in credits.
 
@@ -376,9 +376,13 @@ What each activity does with its days on the calendar:
 | Create Forgery, custom projects | Not on the calendar: assign them as before |
 
 **Players** open the same calendar. They can change only their own character's days, as a draft,
-then **Send to the GM**. You see "Proposed by …" under that character's row with their days;
-**Accept** puts them on the calendar (if a requirement is not met, you are asked for a reason), or
-**Reject**. Their task details are checked with the activity's rules on your side when you accept.
+then **Send to the GM**. You get a notification and a GM-only chat card, the plan is listed under
+**Waiting for you** at the top of the manager, the **Downtime calendar** button shows how many plans
+are waiting, and the calendar opens on that character's tab (marked **Plan waiting**). There you see "Proposed by …" with their days; **Accept** puts them on
+the calendar (if a requirement is not met, you are asked for a reason), or **Reject**. Either way
+the player gets a chat card saying what you decided. A plan can keep activities you already
+accepted and add others. Their task details are checked with the activity's rules on your side
+when you accept.
 
 ## Downtime activities (PF2e)
 
@@ -490,8 +494,13 @@ calendar yet: use Work days and Project check for them.
 Players see the Exploration, Downtime and History tabs (no Library), for the rosters they belong to.
 The setting **What players see** limits this further to characters they can observe.
 
+- **Waiting for you.** Everything players have sent that you have not answered is listed at the
+  top of the manager, on every tab and for every party: activity requests and downtime plans. Each
+  has a **Show** button that takes you to it. When one arrives you also get a notification and a
+  chat card only GMs see; if you were not connected, you are told when you log in.
 - To choose an activity for a character they own, a player picks it and clicks **Propose**. The
-  proposal appears in that character's row for you: **Accept** or **Reject**. A player can
+  proposal appears in that character's row for you: **Accept** or **Reject**. A character has one downtime activity at a time on this tab; to split days between
+  activities, players use the **Downtime calendar**. A player can
   **Withdraw** it before you decide. If the character is busy and the request cannot be queued
   after the current work, the row says "Accepting this replaces the character's current work":
   **Accept** then asks for a reason, which is logged, and the current work is cancelled. Such

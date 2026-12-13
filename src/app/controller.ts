@@ -1769,12 +1769,30 @@ export class ActivityController {
       replacePlanRow(state, { rosterKey, actorUuid, newTasks, days: proposal.proposal.days, allowed: new Set(this.calendarActivities()), originUserId: userId }, ctx),
     );
     await this.#port("calendarProposals").clear(actorUuid);
+    // Tell the player: their window only says "waiting" until the GM acts.
+    const row = this.plan(rosterKey)?.rows[actorUuid];
+    const label = (taskId: string | null): string => {
+      const task = taskId ? row?.tasks[taskId] : undefined;
+      return task ? (this.#ports.activityLabel?.(task.activityId) ?? task.activityId) : "free";
+    };
+    const runs: string[] = [];
+    (row?.days ?? []).forEach((taskId, day, days) => {
+      if (day > 0 && days[day - 1] === taskId) return;
+      let end = day;
+      while (end + 1 < days.length && days[end + 1] === taskId) end += 1;
+      runs.push(`${end > day ? `days ${day + 1}–${end + 1}` : `day ${day + 1}`} ${label(taskId)}`);
+    });
+    await this.#postCard(actorUuid, null, this.#ports.activityLabel?.("calendar") ?? "Downtime calendar", [`The GM accepted the plan: ${runs.join("; ")}.`]);
   }
 
   async rejectPlanProposal(rosterKey: string, actorUuid: string): Promise<void> {
     this.#requireGM();
     void rosterKey;
+    const pending = this.#port("calendarProposals").read([actorUuid]).length > 0;
     await this.#port("calendarProposals").clear(actorUuid);
+    if (pending) {
+      await this.#postCard(actorUuid, null, this.#ports.activityLabel?.("calendar") ?? "Downtime calendar", ["The GM did not accept the plan. Change it and send it again, or talk to your GM."]);
+    }
   }
 
   /* ---------------------------------------- Chat cards ---------------------------------------- */

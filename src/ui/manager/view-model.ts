@@ -82,6 +82,8 @@ export interface ViewInput {
   handoffSupported?: boolean;
   /** True when the downtime calendar can run at least one activity in this world. */
   calendarAvailable?: boolean;
+  /** Players' downtime plans waiting for the GM, over all parties (GM only). */
+  calendarPlans?: readonly { rosterKey: string; actorUuid: string; attestedUserId: string | null }[];
   /** The world's system, for its own cost-of-living table. Defaults to "pf2e". */
   systemId?: string;
   /** Downtime events: the world's roll tables, the chosen one, and days per event (GM only). */
@@ -319,6 +321,10 @@ export interface ManagerView {
   canHandoff: boolean;
   /** The downtime calendar has activities it can run in this world. */
   calendarAvailable: boolean;
+  /** Players' downtime plans waiting for the GM. 0 for players. */
+  calendarPending: number;
+  /** Everything players have sent that waits for the GM, in every party and on every tab. Empty for players. */
+  inbox: InboxItem[];
   /** Custom projects exist in this world (paid in the world's own currency). */
   projectsAvailable: boolean;
   /** Downtime events controls, GM only. */
@@ -757,6 +763,63 @@ function readOnlyLabel(input: ViewInput): string | null {
   return null;
 }
 
+/**
+ * Something a player sent that waits for the GM: an activity request, or a downtime plan. Listed at
+ * the top of the manager whatever party and tab are showing, so nothing waits unseen.
+ */
+export interface InboxItem {
+  kind: "request" | "plan";
+  rosterKey: string;
+  actorUuid: string;
+  /** Where to act on it: the tab for its mode, or the downtime calendar. */
+  target: ActivityMode | "calendar";
+  /** "Kyra: Craft", "Kyra: downtime plan". */
+  label: string;
+  /** The tab, who asked, the party, and anything wrong with it. */
+  detail: string;
+}
+
+/** Every request and plan waiting for the GM, over all parties. A character in two rosters is listed once. */
+export function inboxItems(input: ViewInput): InboxItem[] {
+  if (!input.viewer.isGM) return [];
+  const { localize } = input;
+  const items: InboxItem[] = [];
+  const seen = new Set<string>();
+  const several = input.rosters.length > 1;
+  for (const roster of input.rosters) {
+    for (const member of roster.members) {
+      for (const proposal of input.proposals) {
+        const key = `${proposal.actorUuid}|${proposal.slot}`;
+        if (proposal.actorUuid !== member.uuid || seen.has(key)) continue;
+        seen.add(key);
+        const view = proposalView(proposal, roster, member, input);
+        items.push({
+          kind: "request",
+          rosterKey: roster.key,
+          actorUuid: member.uuid,
+          target: proposal.slot,
+          label: `${member.name}: ${view.activityLabel}`,
+          detail: [localize(`PF2EAM.Tab.${proposal.slot}`), view.proposedByLabel, several ? roster.name : null, view.problemLabel ?? view.replacesLabel].filter(Boolean).join(" · "),
+        });
+      }
+      for (const plan of input.calendarPlans ?? []) {
+        const key = `${plan.actorUuid}|calendar`;
+        if (plan.rosterKey !== roster.key || plan.actorUuid !== member.uuid || seen.has(key)) continue;
+        seen.add(key);
+        items.push({
+          kind: "plan",
+          rosterKey: roster.key,
+          actorUuid: member.uuid,
+          target: "calendar",
+          label: `${member.name}: ${localize("PF2EAM.Inbox.plan")}`,
+          detail: [localize("PF2EAM.Calendar.title"), requestedByLabel(plan.attestedUserId, input), several ? roster.name : null].filter(Boolean).join(" · "),
+        });
+      }
+    }
+  }
+  return items;
+}
+
 export function buildManagerView(input: ViewInput): ManagerView {
   const { viewer, localize } = input;
   const visible = visibleRosters(viewer, input.rosters);
@@ -784,6 +847,8 @@ export function buildManagerView(input: ViewInput): ManagerView {
     canAdvance: viewer.isGM && input.canWrite,
     canHandoff: viewer.isGM && input.canWrite && input.handoffSupported === true,
     calendarAvailable: input.calendarAvailable === true,
+    calendarPending: input.viewer.isGM ? (input.calendarPlans?.length ?? 0) : 0,
+    inbox: inboxItems(input),
     projectsAvailable: input.registry.has(CUSTOM_PROJECT_ID),
     events: eventsView(input),
     nextEventLabel: (() => {

@@ -74,6 +74,38 @@ export class AttestationTracker {
   }
 }
 
+export interface ProposalChange {
+  /** The slot that changed: an activity request for a mode, or a downtime calendar plan. */
+  slot: ActivityMode | "calendar";
+  /** "set": a proposal is in the slot now. "cleared": the slot was emptied (withdrawn, accepted or rejected). */
+  state: "set" | "cleared";
+  /** The proposal now in the slot (raw, unvalidated), when set. */
+  raw: unknown;
+}
+
+/** True when an update's flag scope names a key: set, or removed (Foundry's `-=key` and `==key` forms). */
+function mentions(scope: Record<string, unknown>, key: string): boolean {
+  return Object.hasOwn(scope, key) || Object.hasOwn(scope, `-=${key}`) || Object.hasOwn(scope, `==${key}`);
+}
+
+/**
+ * Which proposal slots an actor update touched, read from the actor as it is after the update.
+ * Call from the `updateActor` hook, to tell a GM that a request arrived and a player that theirs
+ * was answered. Tells nothing about who wrote it: use the hook's own `userId` for that.
+ */
+export function proposalChanges(actor: Pick<FoundryActor, "flags">, changed: unknown): ProposalChange[] {
+  const scope = isRecord(changed) && isRecord(changed.flags) ? changed.flags[MODULE_ID] : undefined;
+  if (!isRecord(scope)) return [];
+  const slots: [ProposalChange["slot"], string][] = [...MODES.map((mode): [ProposalChange["slot"], string] => [mode, PROPOSAL_FLAG_KEYS[mode]]), ["calendar", CALENDAR_PROPOSAL_FLAG]];
+  const changes: ProposalChange[] = [];
+  for (const [slot, key] of slots) {
+    if (!mentions(scope, key)) continue;
+    const raw = actor.flags[MODULE_ID]?.[key];
+    changes.push(isRecord(raw) ? { slot, state: "set", raw } : { slot, state: "cleared", raw: null });
+  }
+  return changes;
+}
+
 /** Reads the pending proposals on the given actors. Contents are raw and unvalidated. */
 export function readProposals(actorUuids: readonly string[], attestations: AttestationTracker): SlotProposal[] {
   const proposals: SlotProposal[] = [];

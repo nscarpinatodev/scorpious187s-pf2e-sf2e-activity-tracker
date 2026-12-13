@@ -38,6 +38,17 @@ const { ApplicationV2, HandlebarsApplicationMixin, DialogV2 } = foundry.applicat
 interface Draft {
   days: (string | null)[];
   tasks: Record<string, { activityId: string; values: Record<string, unknown> }>;
+  /** The character's accepted days and tasks when the draft was started (see `rowSignature`). */
+  base: string;
+}
+
+/**
+ * A character's accepted row, as text. A draft started from one row is dropped when the row
+ * changes (the GM accepted the plan, or changed the days): the player then sees what is accepted
+ * now, not a stale draft that would send the accepted activities again as new ones.
+ */
+function rowSignature(row: { days: readonly (string | null)[]; tasks: Readonly<Record<string, unknown>> } | undefined): string {
+  return JSON.stringify([row?.days ?? [], Object.keys(row?.tasks ?? {}).sort()]);
 }
 
 type CellOption = { value: string; label: string; selected?: boolean };
@@ -97,9 +108,13 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this.#controller = controller;
   }
 
-  static async open(controller: ActivityController, options: { rosterKey?: string } = {}): Promise<CalendarApp> {
+  static async open(controller: ActivityController, options: { rosterKey?: string; view?: string } = {}): Promise<CalendarApp> {
     const app = (CalendarApp.#instance ??= new CalendarApp(controller));
-    if (options.rosterKey) app.#rosterKey = options.rosterKey;
+    if (options.rosterKey && options.rosterKey !== app.#rosterKey) {
+      app.#rosterKey = options.rosterKey;
+      app.#drafts.clear();
+    }
+    if (options.view) app.#view = options.view;
     await app.render({ force: true });
     app.bringToFront();
     return app;
@@ -145,11 +160,12 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   #draftFor(plan: DowntimePlan, actorUuid: string, proposal: CalendarProposalView | undefined): Draft {
     let draft = this.#drafts.get(actorUuid);
-    if (!draft || draft.days.length !== plan.days) {
+    const base = rowSignature(plan.rows[actorUuid]);
+    if (!draft || draft.days.length !== plan.days || draft.base !== base) {
       draft =
         proposal?.ok && proposal.proposal.planId === plan.id
-          ? { days: [...proposal.proposal.days], tasks: structuredClone(proposal.proposal.tasks) }
-          : { days: [...(plan.rows[actorUuid]?.days ?? [])], tasks: {} };
+          ? { days: [...proposal.proposal.days], tasks: structuredClone(proposal.proposal.tasks), base }
+          : { days: [...(plan.rows[actorUuid]?.days ?? [])], tasks: {}, base };
       this.#drafts.set(actorUuid, draft);
     }
     return draft;
@@ -292,10 +308,13 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
     // Tabs: each character (players: their own first), then the whole party.
     const ordered = [...rows].sort((a, b) => Number(b.isDraft) - Number(a.isDraft));
+    // A GM opening the calendar lands on a character whose plan is waiting for them.
+    const waiting = isGM ? rows.filter((r) => r.proposal !== null) : [];
+    if (this.#view === null && waiting.length > 0) this.#view = waiting[0]!.actorUuid;
     if (this.#view !== "party" && !rows.some((r) => r.actorUuid === this.#view)) this.#view = ordered[0]?.actorUuid ?? "party";
     const tabs = [
-      ...ordered.map((r) => ({ key: r.actorUuid, label: r.name, img: r.img, active: this.#view === r.actorUuid })),
-      { key: "party", label: localize("PF2EAM.Calendar.party"), img: null, active: this.#view === "party" },
+      ...ordered.map((r) => ({ key: r.actorUuid, label: r.name, img: r.img, active: this.#view === r.actorUuid, pending: isGM && r.proposal !== null })),
+      { key: "party", label: localize("PF2EAM.Calendar.party"), img: null, active: this.#view === "party", pending: false },
     ];
     const selected = rows.find((r) => r.actorUuid === this.#view) ?? null;
     const weekdays = source?.weekdays ?? [];
@@ -346,6 +365,7 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
         progress: localize("PF2EAM.Calendar.progress", { ran: plan.ranDays, days: plan.days }),
       },
       tabs,
+      waiting: waiting.length > 0 ? localize("PF2EAM.Calendar.plansWaiting", { names: waiting.map((r) => r.name).join(", ") }) : "",
       month,
       showParty: this.#view === "party",
       rows,
@@ -428,7 +448,7 @@ export class CalendarApp extends HandlebarsApplicationMixin(ApplicationV2) {
       // Player: change the local draft only; it is sent with "Send to the GM".
       const plan = this.#controller.plan(rosterKey);
       if (!plan) return;
-      const draft = this.#draftFor(plan, actorUuid, undefined);
+      const draft = this.#draftFor(plan, actorUuid, this.#controller.planProposals(rosterKey).find((p) => p.actorUuid === actorUuid));
       let entry: string | null = null;
       if (value.startsWith("new:")) {
         const activityId = value.slice(4);

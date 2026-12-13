@@ -1,6 +1,6 @@
 # Implementation status
 
-Last updated: 2026-11-29 (version 0.3.0). Current phase: **Phase 7 (audit, QA and release preparation).**
+Last updated: 2026-12-13 (version 0.3.1). Current phase: **Phase 7 (audit, QA and release preparation).**
 
 | System | State |
 |---|---|
@@ -61,13 +61,13 @@ and the secret query handlers. Planners and `pf2eam.custom-project` are register
 | `npm install` | Installs dev dependencies. There are no runtime dependencies | OK when last run. Not re-run for this update |
 | `npm run lint` | ESLint over source, tests and tools | Pass, 0 problems (re-run for this update) |
 | `npm run typecheck` | `tsc --noEmit`, strict | Pass, 0 errors (re-run for this update) |
-| `npm run test` | Vitest, unit and integration | **32 files, 937 passed, 3 todo, 0 failed, 0 skipped** (re-run for this update) |
+| `npm run test` | Vitest, unit and integration | **33 files, 948 passed, 3 todo, 0 failed, 0 skipped** (re-run for 0.3.1) |
 | `npm run build` | Bundles to `dist/scripts/main.js`, copies manifest, templates, styles, lang | Pass (re-run for this update) |
 | `npm run validate:manifest -- "<Foundry app dir>"` | Validates `module.json` with Foundry's real `BaseModule` schema | Pass against 14.371 when last run. Needs a local Foundry install (`FOUNDRY_APP_DIR` or an argument). Availability: `UNKNOWN` (expected: no `verified` field) |
 | `npm run package` | Builds and zips `dist/` to `package/pf2e-activity-manager.zip` | Pass when last run (18 files including the source map). Not re-run for this update |
 | `npm run check` | lint + typecheck + test + build | Pass when last run |
 
-Every one of the 826 tests is a mock test: in-memory fakes for Foundry, the system, documents and
+Every one of the 948 tests is a mock test: in-memory fakes for Foundry, the system, documents and
 storage. None runs inside Foundry.
 
 The 3 todo tests are known open gaps, written down as tests that do not run yet (the old "SF2e
