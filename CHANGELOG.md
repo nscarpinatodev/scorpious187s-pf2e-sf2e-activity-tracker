@@ -2,6 +2,12 @@
 
 All notable changes to this module.
 
+## Unreleased
+
+- **Now requires Scorpious187's Module Library** (`scorpious187s-lib` 0.3.0 or later). Foundry
+  offers to install it when you install or update this module. It tells a GM when a newer version of
+  this module is out; nothing else about the module changes.
+
 ## 0.3.1 — 2026-12-13
 
 - **Fixed: a player's plan that keeps an accepted activity and adds another could not be accepted.**

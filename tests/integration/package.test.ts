@@ -21,7 +21,10 @@ const manifest = JSON.parse(read("module.json")) as {
   id: string;
   version: string;
   compatibility: Record<string, string>;
-  relationships: { systems: { id: string; type: string; compatibility?: Record<string, string> }[]; requires?: unknown[] };
+  relationships: {
+    systems: { id: string; type: string; compatibility?: Record<string, string> }[];
+    requires?: { id: string; type: string; manifest?: string; compatibility?: Record<string, string> }[];
+  };
   esmodules: string[];
   styles: string[];
   languages: { lang: string; path: string }[];
@@ -72,8 +75,17 @@ describe("module.json (A1, F1)", () => {
     expect(manifest.authors).toEqual([{ name: "Scorpious187", discord: "scorpious187" }]);
   });
 
-  it("depends on no other module", () => {
-    expect(manifest.relationships.requires ?? []).toEqual([]);
+  it("depends on no module but the family library", () => {
+    // Owner decision: scorpious187s-lib is required because it runs the update notifier, which
+    // only checks modules loaded alongside it. No code in src/ calls it.
+    expect(manifest.relationships.requires ?? []).toEqual([
+      {
+        id: "scorpious187s-lib",
+        type: "module",
+        manifest: "https://github.com/nscarpinatodev/scorpious187s-lib/releases/latest/download/module.json",
+        compatibility: { minimum: "0.3.0" },
+      },
+    ]);
   });
 
   it("references only files that exist", () => {

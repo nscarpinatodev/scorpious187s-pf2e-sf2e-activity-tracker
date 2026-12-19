@@ -37,7 +37,8 @@ to the GM as decisions. See `docs/RULES-TRACEABILITY.md`.
 
 - Foundry VTT 14 (audited and tested against 14.371)
 - PF2e system (audited and partly tested against 8.7.2) or SF2e system (audited against 1.7.2, not tested)
-- No other modules required
+- [Scorpious187's Module Library](https://github.com/nscarpinatodev/scorpious187s-lib) 0.3.0 or later, for
+  update notifications. Foundry offers to install it with this module. No other modules required
 
 ## Install
 
